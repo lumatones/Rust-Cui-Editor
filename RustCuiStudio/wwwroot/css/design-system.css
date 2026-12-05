@@ -1,0 +1,175 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Rust CUI Studio — shared design system
+   Palette, typography, spacing, elevation and motion for the editor.
+   The launcher mirrors these tokens in MainWindow.xaml resources.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+:root {
+    /* Color system */
+    --bg-root: #0e1014;
+    --bg-panel: #171a20;
+    --bg-elevated: #20242c;
+    --bg-input: #11141a;
+    --bg-hover: #2a303b;
+    --border: #2a2f39;
+    --border-strong: #3b4250;
+    --text-main: #f2f5fa;
+    --text-muted: #9aa3b2;
+    --text-dim: #697283;
+    --accent: #38a8ff;
+    --accent-hover: #62bcff;
+    --accent-soft: rgba(56, 168, 255, 0.14);
+    --rust-red: #d4553f;
+    --rust-green: #9ad64a;
+    --rust-gold: #f5ca45;
+    --danger: #ef5b60;
+    --success: #3ecf8e;
+    --warning: #f0b429;
+
+    /* Spacing rhythm */
+    --space-1: 4px;
+    --space-2: 6px;
+    --space-3: 8px;
+    --space-4: 10px;
+    --space-5: 12px;
+    --space-6: 14px;
+    --space-7: 16px;
+    --space-8: 20px;
+    --space-9: 24px;
+
+    /* Shape */
+    --radius-xs: 4px;
+    --radius-sm: 6px;
+    --radius: 9px;
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+    --radius-pill: 999px;
+
+    /* Typography */
+    --font-ui: 'Segoe UI Variable', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    --font-mono: 'Cascadia Code', 'Consolas', 'Liberation Mono', monospace;
+    --text-xs: 10px;
+    --text-sm: 11px;
+    --text-md: 12px;
+    --text-lg: 13px;
+
+    /* Elevation */
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.18);
+    --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.22);
+    --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.32);
+    --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.46);
+    --shadow-xl: 0 28px 80px rgba(0, 0, 0, 0.58);
+
+    /* Motion: quick, confident, never blocking the editor */
+    --motion-fast: 120ms;
+    --motion-base: 180ms;
+    --motion-slow: 300ms;
+    --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-exit: cubic-bezier(0.7, 0, 0.84, 0);
+}
+
+html, body {
+    font-family: var(--font-ui);
+}
+
+::selection {
+    background: rgba(56, 168, 255, 0.32);
+    color: #fff;
+}
+
+input::placeholder, textarea::placeholder {
+    color: #687385;
+}
+
+/* ── Motion primitives ─────────────────────────────────────────────── */
+@keyframes ds-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes ds-fade-up {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ds-scale-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes ds-slide-in-right {
+    from { opacity: 0; transform: translateX(12px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes ds-pulse {
+    0%, 100% { opacity: 0.5; transform: scale(0.86); }
+    50% { opacity: 1; transform: scale(1.12); }
+}
+
+@keyframes ds-shimmer {
+    from { transform: translateX(-110%); }
+    to { transform: translateX(110%); }
+}
+
+/* Panes and main surfaces */
+.left-pane.active { animation: ds-fade-up var(--motion-base) var(--ease-enter); }
+.right-pane.active { animation: ds-fade-up var(--motion-base) var(--ease-enter); }
+.code-viewport:not(.hidden) { animation: ds-fade-in var(--motion-base) var(--ease-enter); }
+
+/* Modal / menu / toast entrances */
+.modal-dialog { animation: ds-scale-in 220ms var(--ease-enter); }
+.context-menu { animation: ds-scale-in 140ms var(--ease-enter); }
+.toast { animation: ds-fade-up 180ms var(--ease-enter); }
+.preview-tooltip { animation: ds-fade-in 140ms var(--ease-enter); }
+.floating-bar { animation: ds-fade-up 220ms var(--ease-enter); }
+.preview-hud-bar { animation: ds-fade-up 220ms var(--ease-enter); }
+
+/* Status motion */
+.live-dot { animation: ds-pulse 1.8s ease-in-out infinite; }
+.warn-pill:not(.hidden) { animation: ds-fade-in 180ms var(--ease-enter); }
+
+/* Interactive feedback */
+.tb-btn, .tb-icon-btn, .tb-primary-btn, .mini-btn, .zoom-btn,
+.fb-btn, .palette-card, .tpl-card, .item-tile, .photo-card,
+.code-tab, .panel-tab, .mode-tab, .handle {
+    transition-duration: var(--motion-base);
+    transition-timing-function: var(--ease-standard);
+}
+
+.tb-btn:active, .tb-icon-btn:active, .tb-primary-btn:active, .mini-btn:active,
+.zoom-btn:active, .fb-btn:active, .palette-card:active, .tpl-card:active,
+.item-tile:active, .photo-card:active, .code-tab:active {
+    transform: translateY(0) scale(0.985);
+}
+
+.tb-btn:focus-visible, .tb-icon-btn:focus-visible, .tb-primary-btn:focus-visible,
+.mini-btn:focus-visible, .zoom-btn:focus-visible, .mode-tab:focus-visible,
+.panel-tab:focus-visible, .palette-card:focus-visible, .tpl-card:focus-visible,
+.item-tile:focus-visible, .photo-card:focus-visible, .code-tab:focus-visible {
+    outline: 2px solid rgba(91, 190, 255, 0.82);
+    outline-offset: 2px;
+}
+
+.handle:hover { transform: scale(1.18); }
+.handle-rot:hover { transform: rotate(18deg); }
+
+/* Code and quick-code surfaces */
+.code-pre, .quickcode-pre { font-family: var(--font-mono); }
+.code-tab.active { animation: ds-fade-in 140ms var(--ease-enter); }
+.panel-tab.active { animation: ds-fade-in 140ms var(--ease-enter); }
+.mode-tab.active { animation: ds-fade-in 140ms var(--ease-enter); }
+
+/* Selection and anchor guide should remain immediate while dragging. */
+.selection-box, .anchor-guide-box { transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease; }
+
+/* Respect OS/browser reduced-motion preference. */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

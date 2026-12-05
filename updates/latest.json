@@ -1,10 +1,10 @@
 {
-    "size":  334312,
-    "version":  "1.0.2",
-    "appSha256":  "f716a67405ebf56df1979335207b61015cabb011c840f3217eaf765e10d1ab95",
-    "assetName":  "RustCuiStudio-Portable-v1.0.2.zip",
-    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.2.zip",
-    "zipSha256":  "17535087074ec8c10a95835d075f99b43c71aaedabfc9637c9544e900a083bfd",
-    "notes":  "Rust CUI Studio v1.0.2 — импорт CUI-плагинов и обновлённый интерфейс.\n\n- Рекурсивная экспансия helper-методов: AddBox/AddBg/AddLabel/AddButton/AddRaw и Create* с подстановкой параметров.\n- Учёт локальных const/var, конфигов, Dictionary-цветов, enum-значений и DefaultConfig.\n- Корректная иерархия для VRMainMenu, TrollTax, EnchantedCup, RaidBlock, RFTeleports и Trade.\n- Выбор активной ветки if/else при импорте и разделение повторяющихся экранов/вариантов.\n- Плейсхолдеры отсутствующих ImageLibrary-картинок больше не заливают макет белыми блоками.\n- Обновлённый дизайн: стеклянные панели, адаптивный topbar и улучшенный инспектор.\n- Планы развития: ROADMAP.md.",
-    "updatedAt":  "2026-12-05T20:33:08.3776738Z"
+    "size":  346649,
+    "version":  "1.0.3",
+    "appSha256":  "6636f5861672fded4cf7fcd8f65ea8241cfad4d91ef4ed03890b38257fa8c2b0",
+    "assetName":  "RustCuiStudio-Portable-v1.0.3.zip",
+    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.3.zip",
+    "zipSha256":  "1e95acb6d78124ac71271d51881ee8170d5ea2809fc50609259d72e0e4a63501",
+    "notes":  "Rust CUI Studio v1.0.3 — новый лаунчер с настоящим 3D и редакционный редизайн.\n\n- Hero с огранённым 3D-кристаллом: гироскопические кольца, парящие осколки и инерционный наклон за курсором.\n- Display-заголовок с градиентной линейкой, meta-строкой и масштабируемой 3D-сценой.\n- Нижняя панель: LATEST RELEASE и системный список Editor / Runtime / Updates.\n- Settings: двухколоночный центр управления с диагностикой и About.\n- Rust-gradient CTA с мягкой тенью и hover-анимацией.\n- Все декоративные анимации отключаются при reduced motion.\n- Импорт .cs, Oxide / Carbon codegen и атомарные обновления сохранены.",
+    "updatedAt":  "2026-12-05T22:01:58.6642855Z"
 }
