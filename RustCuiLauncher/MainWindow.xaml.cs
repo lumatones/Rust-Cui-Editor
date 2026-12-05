@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         _http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
 
         LoadState();
+        Log.Write($"Launcher started: baseDir={_baseDir}, installed=v{GetInstalledVersionInfo().Version}");
 
         Loaded += async (_, _) =>
         {
@@ -70,9 +71,10 @@ public partial class MainWindow : Window
                 var loaded = JsonSerializer.Deserialize<LauncherConfig>(File.ReadAllText(_configPath), JsonOpts);
                 if (loaded != null) _config = loaded;
             }
-            catch
+            catch (Exception ex)
             {
                 // Keep defaults on malformed config
+                Log.Write("Config load failed: " + ex.Message);
             }
         }
 
@@ -223,7 +225,7 @@ public partial class MainWindow : Window
 
                         if (name.Contains(filter, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(url))
                         {
-                            return new ReleaseInfo(NormalizeVerString(tag), url, name, sz, id, updAt, null, notes);
+                            return new ReleaseInfo(NormalizeVerString(tag), url, name, sz, id, updAt, null, null, notes);
                         }
                     }
                 }
@@ -248,7 +250,7 @@ public partial class MainWindow : Window
 
             string ver = NormalizeVerString(string.IsNullOrWhiteSpace(m.Version) ? "1.0.0" : m.Version);
             string assetName = string.IsNullOrWhiteSpace(m.AssetName) ? $"RustCuiStudio-Portable-v{ver}.zip" : m.AssetName;
-            return new ReleaseInfo(ver, m.DownloadUrl, assetName, m.Size, 0, m.UpdatedAt, m.AppSha256, m.Notes ?? "");
+            return new ReleaseInfo(ver, m.DownloadUrl, assetName, m.Size, 0, m.UpdatedAt, m.AppSha256, m.ZipSha256, m.Notes ?? "");
         }
         catch
         {
@@ -316,6 +318,7 @@ public partial class MainWindow : Window
 
             bool needsUpdate = !hasApp || verCmp > 0 || hashChanged || assetRepublished;
 
+            Log.Write($"Candidate v{candidate.Version} ({candidate.AssetName}, assetId={candidate.AssetId}), installed v{currentStr}, needsUpdate={needsUpdate}");
             TxtLatestBadge.Text = $"Последняя версия: v{candidate.Version}";
             TxtReleaseNotes.Text = string.IsNullOrWhiteSpace(candidate.Notes)
                 ? $"Релиз v{candidate.Version} ({candidate.AssetName})."
@@ -341,8 +344,9 @@ public partial class MainWindow : Window
                 SetStatus("АКТУАЛЬНАЯ ВЕРСИЯ", $"Установлена последняя версия v{currentStr}. Приложение готово к запуску.", DotReady);
             }
         }
-        catch
+        catch (Exception ex)
         {
+            Log.Write("Update check failed: " + ex);
             SetStatus(
                 hasApp ? "ОФЛАЙН РЕЖИМ" : "НЕТ ПОДКЛЮЧЕНИЯ",
                 hasApp ? "Не удалось проверить обновления. Можно запустить установленную версию." : "Проверьте подключение к интернету для загрузки приложения.",
@@ -364,6 +368,7 @@ public partial class MainWindow : Window
         if (_isBusy || _latestRelease == null) return;
 
         SetBusy(true, "ЗАГРУЗКА ОБНОВЛЕНИЯ", $"Загрузка версии v{_latestRelease.Version}...");
+        Log.Write($"Downloading v{_latestRelease.Version} from {_latestRelease.DownloadUrl}");
         BtnUpdate.IsEnabled = false;
         BtnLaunch.IsEnabled = false;
 
@@ -401,16 +406,16 @@ public partial class MainWindow : Window
                 }
             }
 
+            if (!string.IsNullOrWhiteSpace(_latestRelease.ZipSha256))
+            {
+                string? downloadSha = ComputeFileSha256(downloadPath);
+                if (!string.Equals(downloadSha, _latestRelease.ZipSha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Контрольная сумма загруженного архива не совпала с манифестом. Обновление отменено.");
+            }
+
             ProgressBar.IsIndeterminate = false;
             ProgressBar.Value = 100;
             SetStatus("РАСПАКОВКА", "Обновление файлов приложения...", DotBusy);
-
-            foreach (var proc in Process.GetProcessesByName("RustCuiStudio"))
-            {
-                try { proc.Kill(true); proc.WaitForExit(2000); } catch { }
-            }
-
-            Directory.CreateDirectory(_appDir);
 
             if (downloadPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
             {
@@ -421,10 +426,21 @@ public partial class MainWindow : Window
                     ? Path.Combine(extractStage, "app")
                     : extractStage;
 
-                CopyDirectoryOverwrite(sourceAppDir, _appDir);
+                // Verify the payload before it can replace a working install.
+                if (!string.IsNullOrWhiteSpace(_latestRelease.AppSha256))
+                {
+                    string? stagedDllSha = ComputeFileSha256(Path.Combine(sourceAppDir, "RustCuiStudio.dll"));
+                    if (stagedDllSha == null || !string.Equals(stagedDllSha, _latestRelease.AppSha256, StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidDataException("Хеш RustCuiStudio.dll не совпал с манифестом. Обновление отменено.");
+                }
+
+                KillRunningStudio();
+                ApplyUpdateAtomically(sourceAppDir);
             }
             else if (downloadPath.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
             {
+                KillRunningStudio();
+                Directory.CreateDirectory(_appDir);
                 File.Copy(downloadPath, Path.Combine(_appDir, "RustCuiStudio.exe"), overwrite: true);
             }
 
@@ -440,6 +456,7 @@ public partial class MainWindow : Window
             File.WriteAllText(_versionPath, JsonSerializer.Serialize(vInfo, PrettyJsonOpts));
 
             TxtCurrentVersion.Text = $"v{_latestRelease.Version}";
+            Log.Write($"Update v{_latestRelease.Version} installed successfully");
             SetStatus("ОБНОВЛЕНИЕ УСТАНОВЛЕНО", $"Версия v{_latestRelease.Version} установлена и готова к запуску.", DotReady);
             UpdateIdleProgressLabel();
             ProgressBar.Value = 0;
@@ -448,6 +465,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            Log.Write("Update failed: " + ex);
             SetStatus("ОШИБКА ОБНОВЛЕНИЯ", ex.Message, DotError);
             ProgressBar.IsIndeterminate = false;
             ProgressBar.Value = 0;
@@ -458,6 +476,69 @@ public partial class MainWindow : Window
             try { Directory.Delete(tempDir, true); } catch { }
             BtnLaunch.IsEnabled = File.Exists(GetStudioExePath());
             SetBusy(false);
+        }
+    }
+
+    private static void KillRunningStudio()
+    {
+        foreach (var proc in Process.GetProcessesByName("RustCuiStudio"))
+        {
+            try { proc.Kill(true); proc.WaitForExit(2000); } catch { }
+        }
+    }
+
+    /// <summary>
+    /// Stages the new payload next to the live install and swaps directories, so an
+    /// interrupted update leaves the previous working version in place.
+    /// </summary>
+    private void ApplyUpdateAtomically(string sourceAppDir)
+    {
+        string newDir = _appDir + ".new";
+        string backupDir = _appDir + ".bak";
+
+        if (Directory.Exists(newDir))
+        {
+            try { Directory.Delete(newDir, true); } catch { }
+        }
+        CopyDirectoryOverwrite(sourceAppDir, newDir);
+
+        bool movedOld = false;
+        bool success = false;
+        try
+        {
+            if (Directory.Exists(backupDir))
+            {
+                try { Directory.Delete(backupDir, true); } catch { }
+            }
+
+            if (Directory.Exists(_appDir))
+            {
+                Directory.Move(_appDir, backupDir);
+                movedOld = true;
+            }
+            else
+            {
+                Directory.CreateDirectory(_appDir);
+            }
+
+            Directory.Move(newDir, _appDir);
+            success = true;
+        }
+        catch
+        {
+            if (movedOld && !Directory.Exists(_appDir) && Directory.Exists(backupDir))
+            {
+                try { Directory.Move(backupDir, _appDir); } catch { }
+            }
+            try { if (Directory.Exists(newDir)) Directory.Delete(newDir, true); } catch { }
+            throw;
+        }
+        finally
+        {
+            if (success)
+            {
+                try { if (Directory.Exists(backupDir)) Directory.Delete(backupDir, true); } catch { }
+            }
         }
     }
 
@@ -533,6 +614,22 @@ public partial class MainWindow : Window
         TxtSavedNotice.Visibility = Visibility.Visible;
     }
 
+    private void BtnOpenLog_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Log.Write("Log opened from settings");
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{Log.FilePath}\"")
+            {
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Не удалось открыть лог: {ex.Message}\n{Log.FilePath}", "Rust CUI Studio");
+        }
+    }
+
     private void BtnOpenFolder_Click(object sender, RoutedEventArgs e)
     {
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{_baseDir}\"") { UseShellExecute = true });
@@ -580,6 +677,7 @@ public partial class MainWindow : Window
         public string? UpdatedAt { get; set; }
         public string? AppSha256 { get; set; }
         public long Size { get; set; }
+        public string? ZipSha256 { get; set; }
         public string? AssetName { get; set; }
         public string? DownloadUrl { get; set; }
         public string? Notes { get; set; }
@@ -593,5 +691,6 @@ public partial class MainWindow : Window
         long AssetId,
         string? AssetUpdatedAt,
         string? AppSha256,
+        string? ZipSha256,
         string Notes);
 }

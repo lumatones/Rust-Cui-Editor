@@ -1,0 +1,525 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Windows;
+using Microsoft.Win32;
+
+namespace RustCuiStudio;
+
+public partial class App : Application
+{
+    private HttpListener? _listener;
+    private CancellationTokenSource? _cts;
+    private int _port;
+    private readonly Assembly _assembly = Assembly.GetExecutingAssembly();
+    private IReadOnlyDictionary<string, byte[]>? _vaultAssets;
+    private DateTime _lastHeartbeat = DateTime.UtcNow;
+    private volatile bool _hasClientConnected;
+    private string _sessionToken = string.Empty;
+    private const long MaxApiBodyBytes = 64L * 1024 * 1024;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        DispatcherUnhandledException += (_, unhandled) =>
+            StudioLog.Write("Unhandled exception: " + unhandled.Exception);
+
+        bool isSelfTest = e.Args.Any(a => a.Equals("--self-test", StringComparison.OrdinalIgnoreCase));
+
+        try
+        {
+            _vaultAssets = AssetVault.LoadInMemory(_assembly);
+
+            if (isSelfTest)
+            {
+                byte[]? idx = GetStaticAsset("/index.html");
+                byte[]? js = GetStaticAsset("/js/app.js");
+                byte[]? items = GetStaticAsset("/data/rust-items.js");
+                if (idx == null || idx.Length == 0 || js == null || js.Length == 0 || items == null || items.Length == 0)
+                    throw new InvalidOperationException("Required UI assets failed self-test.");
+                Environment.Exit(0);
+                return;
+            }
+
+            _port = GetFreeTcpPort();
+            _sessionToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+            _cts = new CancellationTokenSource();
+            StartEmbeddedServer(_port, _cts.Token);
+
+            string url = $"http://127.0.0.1:{_port}/index.html?t={_sessionToken}";
+            StudioLog.Write($"Host started on 127.0.0.1:{_port} (pid {Environment.ProcessId})");
+            LaunchAppWindow(url);
+        }
+        catch (Exception ex)
+        {
+            if (isSelfTest)
+            {
+                Console.Error.WriteLine(ex.ToString());
+                Environment.Exit(1);
+                return;
+            }
+
+            StudioLog.Write("Startup failed: " + ex);
+            MessageBox.Show(
+                $"Ошибка запуска Rust CUI Studio:\n{ex.Message}",
+                "Rust CUI Studio",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Shutdown(1);
+        }
+    }
+
+    private static int GetFreeTcpPort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+
+    private void StartEmbeddedServer(int port, CancellationToken ct)
+    {
+        _listener = new HttpListener();
+        _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+        _listener.Start();
+
+        Task.Run(async () =>
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                try
+                {
+                    var ctx = await _listener.GetContextAsync();
+                    _ = Task.Run(() => HandleRequestAsync(ctx), ct);
+                }
+                catch (HttpListenerException) when (ct.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (ObjectDisposedException)
+                {
+                    break;
+                }
+                catch
+                {
+                    // Ignore transient listener errors
+                }
+            }
+        }, ct);
+    }
+
+    private async Task HandleRequestAsync(HttpListenerContext ctx)
+    {
+        string path = ctx.Request.Url?.AbsolutePath ?? "/";
+        if (path == "/") path = "/index.html";
+
+        ctx.Response.AddHeader("Cache-Control", "no-store");
+        AddSecurityHeaders(ctx.Response, path);
+
+        if (path.StartsWith("/api/", StringComparison.Ordinal) && !IsAuthorizedApiRequest(ctx))
+        {
+            ctx.Response.StatusCode = 403;
+            byte[] denied = Encoding.UTF8.GetBytes("Forbidden");
+            ctx.Response.ContentType = "text/plain; charset=utf-8";
+            ctx.Response.ContentLength64 = denied.Length;
+            await ctx.Response.OutputStream.WriteAsync(denied);
+            ctx.Response.Close();
+            return;
+        }
+
+        try
+        {
+            if (path == "/api/heartbeat")
+            {
+                _hasClientConnected = true;
+                _lastHeartbeat = DateTime.UtcNow;
+                await WriteJsonAsync(ctx.Response, new { ok = true });
+                return;
+            }
+
+            if (path == "/api/dialog/save" && ctx.Request.HttpMethod == "POST")
+            {
+                string body = await ReadBodyAsync(ctx.Request);
+                var req = JsonSerializer.Deserialize<SaveFileRequest>(body, JsonOptions);
+                string? savedPath = await Dispatcher.InvokeAsync(() => ShowSaveDialog(req));
+                await WriteJsonAsync(ctx.Response, new { saved = savedPath != null, path = savedPath });
+                return;
+            }
+
+            if (path == "/api/dialog/open" && ctx.Request.HttpMethod == "POST")
+            {
+                string body = await ReadBodyAsync(ctx.Request);
+                var req = JsonSerializer.Deserialize<OpenFileRequest>(body, JsonOptions);
+                var result = await Dispatcher.InvokeAsync(() => ShowOpenDialog(req));
+                await WriteJsonAsync(ctx.Response, result);
+                return;
+            }
+
+            if (path == "/api/dialog/open-image" && ctx.Request.HttpMethod == "POST")
+            {
+                var result = await Dispatcher.InvokeAsync(ShowOpenImagesDialog);
+                await WriteJsonAsync(ctx.Response, result);
+                return;
+            }
+
+            if (path == "/api/clipboard" && ctx.Request.HttpMethod == "POST")
+            {
+                string body = await ReadBodyAsync(ctx.Request);
+                var req = JsonSerializer.Deserialize<ClipboardRequest>(body, JsonOptions);
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    if (!string.IsNullOrEmpty(req?.Text))
+                        Clipboard.SetText(req.Text);
+                });
+                await WriteJsonAsync(ctx.Response, new { ok = true });
+                return;
+            }
+
+            if (path == "/api/exit" && ctx.Request.HttpMethod == "POST")
+            {
+                await WriteJsonAsync(ctx.Response, new { ok = true });
+                _ = Dispatcher.BeginInvoke(() => Shutdown(0));
+                return;
+            }
+
+            // Serve static files strictly from encrypted in-memory vault in Release (or dev embedded/disk in Debug)
+            byte[]? bytes = GetStaticAsset(path);
+
+            if (bytes == null)
+            {
+                ctx.Response.StatusCode = 404;
+                byte[] notFound = Encoding.UTF8.GetBytes("Not Found");
+                await ctx.Response.OutputStream.WriteAsync(notFound);
+                ctx.Response.Close();
+                return;
+            }
+
+            ctx.Response.ContentType = GetContentType(path);
+            ctx.Response.ContentLength64 = bytes.Length;
+            await ctx.Response.OutputStream.WriteAsync(bytes);
+            ctx.Response.Close();
+        }
+        catch (InvalidDataException)
+        {
+            try
+            {
+                ctx.Response.StatusCode = 413;
+                byte[] tooLarge = Encoding.UTF8.GetBytes("Payload Too Large");
+                await ctx.Response.OutputStream.WriteAsync(tooLarge);
+                ctx.Response.Close();
+            }
+            catch
+            {
+                // Ignore response close errors
+            }
+        }
+        catch (Exception ex)
+        {
+            StudioLog.Write($"Request {path} failed: {ex}");
+            try
+            {
+                ctx.Response.StatusCode = 500;
+                byte[] err = Encoding.UTF8.GetBytes(ex.Message);
+                await ctx.Response.OutputStream.WriteAsync(err);
+                ctx.Response.Close();
+            }
+            catch
+            {
+                // Ignore response close errors
+            }
+        }
+    }
+
+    private static void AddSecurityHeaders(HttpListenerResponse resp, string path)
+    {
+        resp.AddHeader("X-Content-Type-Options", "nosniff");
+        resp.AddHeader("X-Frame-Options", "DENY");
+        resp.AddHeader("Referrer-Policy", "no-referrer");
+        if (path.EndsWith(".html", StringComparison.OrdinalIgnoreCase))
+        {
+            resp.AddHeader("Content-Security-Policy",
+                "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; " +
+                "script-src 'self'; connect-src 'self'; font-src 'self' data:; object-src 'none'; " +
+                "base-uri 'none'; frame-ancestors 'none'");
+        }
+    }
+
+    /// <summary>
+    /// Only the page opened by this process may call the local API. Requests must carry the
+    /// per-session token (so other local pages cannot forge them) and must not come from a
+    /// foreign Origin (so websites cannot POST to the loopback port).
+    /// </summary>
+    private bool IsAuthorizedApiRequest(HttpListenerContext ctx)
+    {
+        string? origin = ctx.Request.Headers["Origin"];
+        if (!string.IsNullOrEmpty(origin))
+        {
+            string expected = $"http://127.0.0.1:{_port}";
+            if (!string.Equals(origin.TrimEnd('/'), expected, StringComparison.OrdinalIgnoreCase))
+                return false;
+        }
+
+        string? token = ctx.Request.Headers["X-Session-Token"];
+        if (string.IsNullOrEmpty(token) || string.IsNullOrEmpty(_sessionToken))
+            return false;
+
+        return CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(token),
+            Encoding.UTF8.GetBytes(_sessionToken));
+    }
+
+    private static async Task<string> ReadBodyAsync(HttpListenerRequest request)
+    {
+        if (request.ContentLength64 > MaxApiBodyBytes)
+            throw new InvalidDataException("Request body is too large.");
+
+        using var buffer = new MemoryStream();
+        byte[] chunk = new byte[81920];
+        int read;
+        while ((read = await request.InputStream.ReadAsync(chunk)) > 0)
+        {
+            buffer.Write(chunk, 0, read);
+            if (buffer.Length > MaxApiBodyBytes)
+                throw new InvalidDataException("Request body is too large.");
+        }
+
+        return Encoding.UTF8.GetString(buffer.ToArray());
+    }
+
+    private byte[]? GetStaticAsset(string urlPath)
+    {
+        if (_vaultAssets != null)
+        {
+            return _vaultAssets.TryGetValue(urlPath, out byte[]? data) ? data : null;
+        }
+#if DEBUG
+        string relative = urlPath.TrimStart('/').Replace('/', Path.DirectorySeparatorChar);
+        return TryReadEmbeddedResource(urlPath) ?? TryReadLocalFile(relative);
+#else
+        return null;
+#endif
+    }
+
+    private byte[]? TryReadEmbeddedResource(string urlPath)
+    {
+        // Embedded resource names use dots for directory separators under root namespace
+        string clean = urlPath.TrimStart('/').Replace('/', '.').Replace('\\', '.');
+        string targetSuffix = $".wwwroot.{clean}";
+
+        string? resName = _assembly
+            .GetManifestResourceNames()
+            .FirstOrDefault(n => n.Equals($"RustCuiStudio.wwwroot.{clean}", StringComparison.OrdinalIgnoreCase)
+                              || n.EndsWith(targetSuffix, StringComparison.OrdinalIgnoreCase));
+
+        if (resName == null) return null;
+
+        using var stream = _assembly.GetManifestResourceStream(resName);
+        if (stream == null) return null;
+        using var ms = new MemoryStream();
+        stream.CopyTo(ms);
+        return ms.ToArray();
+    }
+
+    private static byte[]? TryReadLocalFile(string relative)
+    {
+        string baseDir = AppContext.BaseDirectory;
+        string candidate = Path.Combine(baseDir, "wwwroot", relative);
+        if (File.Exists(candidate)) return File.ReadAllBytes(candidate);
+        return null;
+    }
+
+    private static string GetContentType(string path)
+    {
+        return Path.GetExtension(path).ToLowerInvariant() switch
+        {
+            ".html" => "text/html; charset=utf-8",
+            ".css" => "text/css; charset=utf-8",
+            ".js" => "application/javascript; charset=utf-8",
+            ".json" => "application/json; charset=utf-8",
+            ".svg" => "image/svg+xml",
+            ".png" => "image/png",
+            ".cs" => "text/plain; charset=utf-8",
+            ".ico" => "image/x-icon",
+            _ => "application/octet-stream"
+        };
+    }
+
+    private static string? ShowSaveDialog(SaveFileRequest? req)
+    {
+        var dlg = new SaveFileDialog
+        {
+            FileName = req?.DefaultFileName ?? "MyRustPluginUI",
+            Filter = req?.Filter ?? "All Files (*.*)|*.*",
+            Title = req?.Title ?? "Сохранить файл"
+        };
+        if (dlg.ShowDialog() == true)
+        {
+            File.WriteAllText(dlg.FileName, req?.Content ?? string.Empty, new UTF8Encoding(false));
+            return dlg.FileName;
+        }
+        return null;
+    }
+
+    private static object ShowOpenImagesDialog()
+    {
+        var dlg = new OpenFileDialog
+        {
+            Filter = "Изображения (*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.webp;*.bmp;*.gif|All Files (*.*)|*.*",
+            Title = "Импорт фотографий / картинок",
+            Multiselect = true
+        };
+        if (dlg.ShowDialog() == true)
+        {
+            var files = new List<object>();
+            foreach (var filePath in dlg.FileNames)
+            {
+                byte[] bytes = File.ReadAllBytes(filePath);
+                string ext = Path.GetExtension(filePath).ToLowerInvariant().TrimStart('.');
+                string mime = ext switch
+                {
+                    "jpg" or "jpeg" => "image/jpeg",
+                    "webp" => "image/webp",
+                    "gif" => "image/gif",
+                    "bmp" => "image/bmp",
+                    _ => "image/png"
+                };
+                string base64 = Convert.ToBase64String(bytes);
+                string cleanKey = Path.GetFileNameWithoutExtension(filePath)
+                    .ToLowerInvariant()
+                    .Replace(' ', '_');
+                files.Add(new
+                {
+                    fileName = Path.GetFileName(filePath),
+                    key = cleanKey,
+                    base64,
+                    dataUrl = $"data:{mime};base64,{base64}"
+                });
+            }
+            return new { opened = true, files };
+        }
+        return new { opened = false };
+    }
+
+    private static object ShowOpenDialog(OpenFileRequest? req)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Filter = req?.Filter ?? "Project & CUI Files (*.rcui.json;*.json)|*.rcui.json;*.json|All Files (*.*)|*.*",
+            Title = req?.Title ?? "Открыть файл"
+        };
+        if (dlg.ShowDialog() == true)
+        {
+            string content = File.ReadAllText(dlg.FileName, Encoding.UTF8);
+            return new { opened = true, path = dlg.FileName, fileName = Path.GetFileName(dlg.FileName), content };
+        }
+        return new { opened = false };
+    }
+
+    private void LaunchAppWindow(string url)
+    {
+        string? browserPath = FindChromiumAppBrowser();
+        if (browserPath != null)
+        {
+            string profileDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "RustCuiStudio",
+                "AppProfile");
+            Directory.CreateDirectory(profileDir);
+
+            var psi = new ProcessStartInfo
+            {
+                FileName = browserPath,
+                Arguments = $"--app=\"{url}\" --user-data-dir=\"{profileDir}\" --window-size=1540,940 --no-first-run --no-default-browser-check --disable-features=msEdgeFirstRunExperience",
+                UseShellExecute = false
+            };
+
+            var proc = Process.Start(psi);
+            if (proc != null)
+            {
+                Task.Run(async () =>
+                {
+                    await proc.WaitForExitAsync();
+                    // Give a brief grace period in case Chromium handed off to an existing profile window
+                    await Task.Delay(1500);
+                    if (!_hasClientConnected || (DateTime.UtcNow - _lastHeartbeat).TotalSeconds > 3.5)
+                    {
+                        _ = Dispatcher.BeginInvoke(() => Shutdown(0));
+                        return;
+                    }
+
+                    // Otherwise monitor client heartbeats until all windows close
+                    while (!_cts!.IsCancellationRequested)
+                    {
+                        await Task.Delay(1500);
+                        if ((DateTime.UtcNow - _lastHeartbeat).TotalSeconds > 5.0)
+                        {
+                            _ = Dispatcher.BeginInvoke(() => Shutdown(0));
+                            break;
+                        }
+                    }
+                });
+                return;
+            }
+        }
+
+        // Fallback: open in default browser and monitor heartbeat
+        Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        Task.Run(async () =>
+        {
+            await Task.Delay(10000);
+            while (!_cts!.IsCancellationRequested)
+            {
+                await Task.Delay(2000);
+                if (_hasClientConnected && (DateTime.UtcNow - _lastHeartbeat).TotalSeconds > 6.0)
+                {
+                    _ = Dispatcher.BeginInvoke(() => Shutdown(0));
+                    break;
+                }
+            }
+        });
+    }
+
+    private static string? FindChromiumAppBrowser()
+    {
+        string[] candidates =
+        [
+            @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            @"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+            @"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            @"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"
+        ];
+        return candidates.FirstOrDefault(File.Exists);
+    }
+
+    private static async Task WriteJsonAsync(HttpListenerResponse resp, object payload)
+    {
+        string json = JsonSerializer.Serialize(payload, JsonOptions);
+        byte[] bytes = Encoding.UTF8.GetBytes(json);
+        resp.ContentType = "application/json; charset=utf-8";
+        resp.ContentLength64 = bytes.Length;
+        await resp.OutputStream.WriteAsync(bytes);
+        resp.Close();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _cts?.Cancel();
+        try { _listener?.Stop(); } catch { }
+        try { _listener?.Close(); } catch { }
+        base.OnExit(e);
+    }
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    private sealed record SaveFileRequest(string? DefaultFileName, string? Filter, string? Title, string? Content);
+    private sealed record OpenFileRequest(string? Filter, string? Title);
+    private sealed record ClipboardRequest(string? Text);
+}

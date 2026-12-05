@@ -1,0 +1,8 @@
+{
+  "name": "rust-cui-studio-tests",
+  "private": true,
+  "description": "Node-based tests for the Rust CUI Studio browser modules",
+  "scripts": {
+    "test": "node --test tests/model.test.js tests/codegen.test.js"
+  }
+}

@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" />
+    <title>Rust CUI Studio — Визуальный редактор интерфейсов для плагинов Rust</title>
+    <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+    <div id="app" class="studio-shell">
+        <!-- TOP TOOLBAR -->
+        <header class="topbar">
+            <div class="topbar-left">
+                <div class="brand">
+                    <span class="brand-logo">R</span>
+                    <div class="brand-text">
+                        <strong>Rust CUI Studio</strong>
+                        <span>Figma → Oxide CUI</span>
+                    </div>
+                </div>
+
+                <div class="divider-v"></div>
+
+                <div class="menu-group">
+                    <button class="tb-btn" id="btnNewProject" title="Новый проект / Шаблоны">
+                        <span class="ico">＋</span> Шаблоны
+                    </button>
+                    <button class="tb-btn" id="btnOpenFile" title="Открыть проект (.rcui.json)">
+                        Открыть
+                    </button>
+                    <button class="tb-btn" id="btnSaveFile" title="Сохранить проект (.rcui.json)">
+                        Сохранить
+                    </button>
+                    <button class="tb-btn" id="btnImportJson" title="Импортировать готовый CUI JSON">
+                        Импорт JSON
+                    </button>
+                    <button class="tb-btn" id="btnImportPhoto" title="Загрузить свои фото/картинки для CUI и ImageLibrary">
+                        🖼 Импорт фото
+                    </button>
+                </div>
+
+                <div class="divider-v"></div>
+
+                <div class="menu-group">
+                    <button class="tb-icon-btn" id="btnUndo" title="Отменить (Ctrl+Z)">↶</button>
+                    <button class="tb-icon-btn" id="btnRedo" title="Повторить (Ctrl+Y)">↷</button>
+                </div>
+            </div>
+
+            <div class="topbar-center">
+                <div class="mode-tabs">
+                    <button class="mode-tab active" data-mode="editor">
+                        <span class="dot dot-blue"></span> Редактор
+                    </button>
+                    <button class="mode-tab" data-mode="preview">
+                        <span class="dot dot-green"></span> Предпросмотр ▶
+                    </button>
+                    <button class="mode-tab" data-mode="code">
+                        <span class="dot dot-orange"></span> Код C# / JSON
+                    </button>
+                </div>
+            </div>
+
+            <div class="topbar-right">
+                <select id="selResolution" class="tb-select" title="Разрешение экрана Rust"></select>
+                <select id="selBackdrop" class="tb-select" title="Фон игры для предпросмотра">
+                    <option value="rust-night">Фон: Ночной Rust</option>
+                    <option value="rust-day">Фон: Дневной Rust</option>
+                    <option value="rust-inv">Фон: Инвентарь</option>
+                    <option value="dark-grid">Фон: Сетка</option>
+                </select>
+                <div class="zoom-pill">
+                    <button class="zoom-btn" id="btnZoomOut">−</button>
+                    <span id="lblZoom">65%</span>
+                    <button class="zoom-btn" id="btnZoomIn">+</button>
+                    <button class="zoom-btn" id="btnZoomFit" title="Вписать в экран">Fit</button>
+                </div>
+                <button class="tb-primary-btn" id="btnAutoAnalyze" title="Определить роли слоёв, исправить привязки и открыть код">
+                    ⚡ Определить слои → Код
+                </button>
+            </div>
+        </header>
+
+        <!-- MAIN WORKSPACE -->
+        <div class="workspace">
+            <!-- LEFT SIDEBAR -->
+            <aside class="sidebar-left">
+                <div class="panel-tabs">
+                    <button class="panel-tab active" data-left-tab="layers">Слои</button>
+                    <button class="panel-tab" data-left-tab="elements">Элементы</button>
+                    <button class="panel-tab" data-left-tab="assets">Предметы</button>
+                    <button class="panel-tab" data-left-tab="photos">Фото / IL</button>
+                </div>
+
+                <!-- TAB: LAYERS -->
+                <div class="left-pane active" id="leftPaneLayers">
+                    <div class="pane-toolbar">
+                        <input type="text" id="inpLayerSearch" class="search-input" placeholder="Поиск слоя..." />
+                        <button class="mini-btn" id="btnAddRootPanel" title="Добавить корневую панель">+ Панель</button>
+                    </div>
+                    <div id="layersTree" class="layers-tree"></div>
+                    <div class="layers-footer">
+                        <span id="lblLayerCount">0 слоёв</span>
+                        <span id="lblWarnBadge" class="warn-pill hidden">0 замечаний</span>
+                    </div>
+                </div>
+
+                <!-- TAB: ELEMENTS PALETTE -->
+                <div class="left-pane" id="leftPaneElements">
+                    <div class="palette-section">
+                        <div class="palette-title">Базовые элементы</div>
+                        <div class="palette-grid">
+                            <button class="palette-card" data-add-kind="panel">
+                                <div class="p-ico">▭</div>
+                                <strong>Panel</strong>
+                                <span>Фон / Контейнер</span>
+                            </button>
+                            <button class="palette-card" data-add-kind="button">
+                                <div class="p-ico">▣</div>
+                                <strong>Button</strong>
+                                <span>Кнопка с текстом</span>
+                            </button>
+                            <button class="palette-card" data-add-kind="label">
+                                <div class="p-ico">T</div>
+                                <strong>Label</strong>
+                                <span>Текст / Заголовок</span>
+                            </button>
+                            <button class="palette-card" data-add-kind="image">
+                                <div class="p-ico">▨</div>
+                                <strong>Image</strong>
+                                <span>Спрайт / 9-Slice</span>
+                            </button>
+                            <button class="palette-card" data-add-kind="rawimage">
+                                <div class="p-ico">🖼</div>
+                                <strong>RawImage</strong>
+                                <span>URL / PNG / Steam</span>
+                            </button>
+                            <button class="palette-card" data-add-kind="itemicon">
+                                <div class="p-ico">🔫</div>
+                                <strong>ItemIcon</strong>
+                                <span>Предмет Rust</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="palette-section">
+                        <div class="palette-title">Интерактив и таймеры</div>
+                        <div class="palette-grid">
+                            <button class="palette-card" data-add-kind="input">
+                                <div class="p-ico">⌨</div>
+                                <strong>InputField</strong>
+                                <span>Поле ввода</span>
+                            </button>
+                            <button class="palette-card" data-add-kind="countdown">
+                                <div class="p-ico">⏱</div>
+                                <strong>Countdown</strong>
+                                <span>Клиентский таймер</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="palette-section">
+                        <div class="palette-title">Контейнеры и раскладка (Auto-Layout)</div>
+                        <div class="palette-grid">
+                            <button class="palette-card" data-add-kind="scrollview">
+                                <div class="p-ico">⇵</div>
+                                <strong>ScrollView</strong>
+                                <span>Список с прокруткой</span>
+                            </button>
+                            <button class="palette-card" data-add-kind="hlayout">
+                                <div class="p-ico">⫴</div>
+                                <strong>Horizontal</strong>
+                                <span>Ряд элементов</span>
+                            </button>
+                            <button class="palette-card" data-add-kind="vlayout">
+                                <div class="p-ico">☰</div>
+                                <strong>Vertical</strong>
+                                <span>Колонка элементов</span>
+                            </button>
+                            <button class="palette-card" data-add-kind="gridlayout">
+                                <div class="p-ico">⊞</div>
+                                <strong>GridLayout</strong>
+                                <span>Сетка карточек</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB: RUST ITEMS -->
+                <div class="left-pane" id="leftPaneAssets">
+                    <div class="pane-toolbar" style="flex-direction:column;gap:6px;">
+                        <input type="text" id="inpItemSearch" class="search-input" placeholder="Поиск (название, shortname, ID)..." />
+                        <div style="display:flex;gap:6px;align-items:center;">
+                            <select id="selItemCategory" class="tb-select" style="flex:1;">
+                                <option value="all">Все категории (1064)</option>
+                                <option value="weapon">Оружие и боеприпасы</option>
+                                <option value="armor">Одежда и броня</option>
+                                <option value="resource">Ресурсы и компоненты</option>
+                                <option value="medical">Медицина и еда</option>
+                                <option value="deployable">Строительство и мебель</option>
+                                <option value="electric">Электрика и турели</option>
+                                <option value="vehicle">Транспорт и сёдла</option>
+                                <option value="misc">Прочее</option>
+                            </select>
+                            <button class="mini-btn" id="btnShowAllItems" title="Показать все найденные предметы сразу">Все</button>
+                        </div>
+                    </div>
+                    <div class="assets-hint" id="lblItemsCount">Показано 0 из 1064</div>
+                    <div id="itemsGrid" class="items-browser"></div>
+                </div>
+
+                <!-- TAB: CUSTOM PHOTOS & IMAGELIBRARY -->
+                <div class="left-pane" id="leftPanePhotos">
+                    <div class="pane-toolbar" style="flex-direction:column;gap:6px;">
+                        <div style="display:flex;gap:6px;">
+                            <button class="tb-primary-btn" id="btnUploadPhotos" style="flex:1;justify-content:center;">+ Фото с ПК</button>
+                            <button class="tb-btn" id="btnAddUrlPhoto" title="Добавить картинку по HTTPS URL">+ URL</button>
+                        </div>
+                        <button class="tb-btn" id="btnExportImageLibrary" style="width:100%;justify-content:center;" title="Сохранить плагин ImageLibrary.cs для сервера Oxide/Carbon">
+                            📦 Скачать плагин ImageLibrary.cs
+                        </button>
+                    </div>
+                    <div class="assets-hint">Загрузите свои логотипы, фоны или баннеры — они автоматически подключатся к ImageLibrary.</div>
+                    <div id="photosGrid" class="photos-browser"></div>
+                </div>
+            </aside>
+
+            <!-- CENTER VIEWPORT (CANVAS / PREVIEW / CODE) -->
+            <main class="center-stage">
+                <!-- EDITOR & PREVIEW VIEWPORT -->
+                <div id="canvasViewport" class="canvas-viewport">
+                    <div id="canvasWorld" class="canvas-world">
+                        <div id="rustFrame" class="rust-frame backdrop-rust-night">
+                            <div id="cuiStage" class="cui-stage"></div>
+                            <div id="editorOverlay" class="editor-overlay">
+                                <div id="anchorGuideBox" class="anchor-guide-box hidden"></div>
+                                <div id="selectionBox" class="selection-box hidden">
+                                    <div class="sel-label" id="selLabel">Element</div>
+                                    <div class="handle h-nw" data-handle="nw"></div>
+                                    <div class="handle h-n" data-handle="n"></div>
+                                    <div class="handle h-ne" data-handle="ne"></div>
+                                    <div class="handle h-e" data-handle="e"></div>
+                                    <div class="handle h-se" data-handle="se"></div>
+                                    <div class="handle h-s" data-handle="s"></div>
+                                    <div class="handle h-sw" data-handle="sw"></div>
+                                    <div class="handle h-w" data-handle="w"></div>
+                                    <div class="handle-rot" data-handle="rot" title="Поворот (Rotation)">⟳</div>
+                                </div>
+                                <div id="snapGuides" class="snap-guides"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Floating quick bar in Editor Mode -->
+                    <div id="editorFloatingBar" class="floating-bar">
+                        <button class="fb-btn" data-quick-add="panel" title="Добавить Panel">+ Panel</button>
+                        <button class="fb-btn" data-quick-add="button" title="Добавить Button">+ Button</button>
+                        <button class="fb-btn" data-quick-add="label" title="Добавить Label">+ Label</button>
+                        <button class="fb-btn" data-quick-add="itemicon" title="Добавить ItemIcon">+ Item</button>
+                        <button class="fb-btn" data-quick-add="input" title="Добавить InputField">+ Input</button>
+                        <div class="divider-v"></div>
+                        <label class="snap-toggle">
+                            <input type="checkbox" id="chkSnap" checked /> Магнит
+                        </label>
+                        <label class="snap-toggle">
+                            <input type="checkbox" id="chkAnchors" checked /> Якоря
+                        </label>
+                    </div>
+
+                    <!-- Preview Mode HUD Banner & Console Log -->
+                    <div id="previewHudBar" class="preview-hud-bar hidden">
+                        <div class="preview-status">
+                            <span class="live-dot"></span>
+                            <strong>РЕЖИМ ПРЕДПРОСМОТРА (Интерактивный макет)</strong>
+                            <span id="previewResInfo">1920 × 1080</span>
+                        </div>
+                        <div class="preview-actions">
+                            <button class="tb-btn" id="btnPreviewReset">↺ Сбросить закрытые панели</button>
+                            <button class="tb-primary-btn" id="btnBackToEditor">✎ Вернуться в редактор</button>
+                        </div>
+                    </div>
+
+                    <div id="previewConsole" class="preview-console hidden">
+                        <div class="pc-head">
+                            <span>Консоль команд Rust (имитация нажатий)</span>
+                            <button class="mini-btn" id="btnClearConsole">Очистить</button>
+                        </div>
+                        <div id="previewLogList" class="pc-logs"></div>
+                    </div>
+
+                    <div id="previewTooltip" class="preview-tooltip hidden"></div>
+                </div>
+
+                <!-- CODE VIEWPORT -->
+                <div id="codeViewport" class="code-viewport hidden">
+                    <div class="code-toolbar">
+                        <div class="code-format-tabs">
+                            <button class="code-tab active" data-code-fmt="plugin">Полный плагин (.cs)</button>
+                            <button class="code-tab" data-code-fmt="cuibuilder">CuiBuilder C#</button>
+                            <button class="code-tab" data-code-fmt="rawcs">Oxide C# (CuiElement)</button>
+                            <button class="code-tab" data-code-fmt="json">CUI JSON</button>
+                            <button class="code-tab" data-code-fmt="imagelibrary">ImageLibrary.cs</button>
+                        </div>
+                        <div class="code-meta-inputs">
+                            <label>Плагин: <input type="text" id="inpPluginName" value="CustomRustMenu" /></label>
+                            <label>Команда: <input type="text" id="inpChatCmd" value="menu" /></label>
+                            <label class="chk-inline"><input type="checkbox" id="chkUseCuiBuilder" /> CuiBuilder</label>
+                            <label class="chk-inline"><input type="checkbox" id="chkUseImageLibrary" checked /> ImageLibrary</label>
+                            <label class="chk-inline" title="Сжимать повторяющиеся карточки/кнопки в хелпер-методы"><input type="checkbox" id="chkSmartLoops" checked /> Сжатие повторов</label>
+                        </div>
+                        <div class="code-actions">
+                            <button class="tb-btn" id="btnCopyCode">📋 Копировать</button>
+                            <button class="tb-primary-btn" id="btnSaveCode">💾 Сохранить файл</button>
+                        </div>
+                    </div>
+
+                    <div class="code-split">
+                        <div class="analyzer-drawer">
+                            <div class="ad-header">
+                                <strong>🧠 Авто-анализ слоёв</strong>
+                                <button class="mini-btn" id="btnApplyAllFixes">Исправить всё</button>
+                            </div>
+                            <div id="analyzerReport" class="ad-body"></div>
+                        </div>
+                        <div class="code-editor-wrap">
+                            <pre id="codePreviewPre" class="code-pre"><code id="codePreviewOut"></code></pre>
+                        </div>
+                    </div>
+                </div>
+            </main>
+
+            <!-- RIGHT SIDEBAR (DEEP INSPECTOR) -->
+            <aside class="sidebar-right">
+                <div class="panel-tabs">
+                    <button class="panel-tab active" data-right-tab="inspector">Свойства элемента</button>
+                    <button class="panel-tab" data-right-tab="quickcode">Быстрый код</button>
+                </div>
+
+                <div class="right-pane active" id="rightPaneInspector">
+                    <div id="inspectorEmpty" class="inspector-empty">
+                        <div class="ie-icon">✦</div>
+                        <strong>Ничего не выбрано</strong>
+                        <p>Кликните по элементу на холсте или в дереве слоёв слева, чтобы настроить его геометрию, цвета, спрайты, команды и модификаторы.</p>
+                    </div>
+                    <div id="inspectorContent" class="inspector-content hidden"></div>
+                </div>
+
+                <div class="right-pane" id="rightPaneQuickCode">
+                    <div class="quickcode-head">
+                        <span>Выбранный элемент / проект (JSON / C#)</span>
+                        <button class="mini-btn" id="btnCopyQuickCode">Копировать</button>
+                    </div>
+                    <pre id="quickCodeOut" class="quickcode-pre"></pre>
+                </div>
+            </aside>
+        </div>
+
+        <!-- MODALS -->
+        <div id="modalBackdrop" class="modal-backdrop hidden">
+            <div id="modalDialog" class="modal-dialog">
+                <div class="modal-header">
+                    <strong id="modalTitle">Модальное окно</strong>
+                    <button class="mini-btn" id="btnCloseModal">×</button>
+                </div>
+                <div id="modalBody" class="modal-body"></div>
+            </div>
+        </div>
+
+        <!-- CONTEXT MENU -->
+        <div id="contextMenu" class="context-menu hidden"></div>
+
+        <!-- TOAST -->
+        <div id="toastContainer" class="toast-container"></div>
+    </div>
+
+    <script src="data/rust-items.js"></script>
+    <script src="data/rust-assets.js"></script>
+    <script src="js/cui-model.js"></script>
+    <script src="js/cui-analyzer.js"></script>
+    <script src="js/cui-codegen.js"></script>
+    <script src="js/cui-renderer.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>

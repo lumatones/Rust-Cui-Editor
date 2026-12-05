@@ -502,6 +502,10 @@
                             <Button x:Name="BtnSaveConfig" Content="Сохранить настройки" Style="{StaticResource RustCtaBtn}" Height="36" Padding="18,0" Click="BtnSaveConfig_Click"/>
                             <TextBlock x:Name="TxtSavedNotice" Text="✓ Настройки сохранены" FontSize="12.5" Foreground="#3ECF8E" VerticalAlignment="Center" Margin="14,0,0,0" Visibility="Collapsed"/>
                         </StackPanel>
+
+                        <Button x:Name="BtnOpenLog" Content="Открыть лог" Style="{StaticResource SecondaryBtn}" Height="36" Padding="18,0"
+                                HorizontalAlignment="Left" Margin="0,14,0,0" Click="BtnOpenLog_Click"
+                                ToolTip="Открыть файл журнала лаунчера для диагностики"/>
                     </StackPanel>
                 </ScrollViewer>
             </Grid>

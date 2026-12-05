@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>RustCuiStudio</AssemblyName>
+    <RootNamespace>RustCuiStudio</RootNamespace>
+    <Version>1.0.0</Version>
+    <Authors>RustCuiStudio</Authors>
+    <Description>Figma-style Visual CUI Designer &amp; Oxide C# / JSON Code Generator for Rust</Description>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+    <Optimize>true</Optimize>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="wwwroot\**\*" />
+    <None Remove="pack-assets.ps1" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Configuration)' != 'Release'">
+    <EmbeddedResource Include="wwwroot\**\*" />
+  </ItemGroup>
+
+  <Target Name="PackEncryptedAssets" BeforeTargets="AssignTargetPaths;BeforeCompile" Condition="'$(Configuration)' == 'Release'">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\pack-assets.ps1&quot; -WwwRootDir &quot;$(MSBuildProjectDirectory)\wwwroot&quot; -VaultPath &quot;$(IntermediateOutputPath)wwwroot.vault&quot; -KeyCsPath &quot;$(IntermediateOutputPath)AssetVaultKey.g.cs&quot;" />
+    <ItemGroup>
+      <Compile Include="$(IntermediateOutputPath)AssetVaultKey.g.cs" />
+      <EmbeddedResource Include="$(IntermediateOutputPath)wwwroot.vault" LogicalName="RustCuiStudio.wwwroot.vault" />
+    </ItemGroup>
+  </Target>
+
+</Project>

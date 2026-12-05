@@ -1,22 +1,39 @@
-# Ignore everything in the workspace except the Launcher, README, and update packages
+# Ignore everything by default, then allow the shipped product sources and release assets
 *
 
-# Allow .gitignore, README.md, GitHub Actions workflow, RustCuiLauncher source, and updates/ binary packages
+# Repo meta and CI
 !.gitignore
+!.gitattributes
 !README.md
 !.github/
 !.github/workflows/
 !.github/workflows/*
+!build-release.ps1
+
+# Application sources
+!RustCuiStudio/
+!RustCuiStudio/**
 !RustCuiLauncher/
-!RustCuiLauncher/*
-!RustCuiLauncher/**/*
+!RustCuiLauncher/**
+!RustCuiInstaller/
+!RustCuiInstaller/**
+
+# Release payloads published from the repo (Launcher.exe / Setup.exe / ZIP / latest.json)
 !updates/
 !updates/*
 
-# Ignore build artifacts, IDE files, and user-specific files inside RustCuiLauncher
+# Build output, IDE state and generated secrets
+RustCuiStudio/bin/
+RustCuiStudio/obj/
+RustCuiStudio/dist/
+RustCuiStudio/.vs/
 RustCuiLauncher/bin/
 RustCuiLauncher/obj/
 RustCuiLauncher/dist/
 RustCuiLauncher/.vs/
 RustCuiLauncher/*.user
 RustCuiLauncher/*.pdb
+RustCuiInstaller/payload.zip
+RustCuiInstaller/launcher-host.zip
+*.vault
+AssetVaultKey.g.cs

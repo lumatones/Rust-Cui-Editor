@@ -1,4 +1,4 @@
-name: Publish Release
+name: Build & Publish Release
 
 on:
   push:
@@ -6,42 +6,114 @@ on:
       - main
     paths:
       - "updates/**"
+      - "RustCuiStudio/**"
+      - "RustCuiLauncher/**"
+      - "RustCuiInstaller/**"
+      - "build-release.ps1"
       - ".github/workflows/release.yml"
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build (defaults to updates/latest.json)"
+        required: false
 
 permissions:
   contents: write
 
 jobs:
-  publish-release:
+  build:
+    runs-on: windows-latest
+    outputs:
+      version: ${{ steps.version.outputs.value }}
+      release: ${{ steps.changes.outputs.release }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Detect release bump
+        id: changes
+        shell: pwsh
+        run: |
+          $release = "${{ github.event_name }}" -eq "workflow_dispatch"
+          $before = "${{ github.event.before }}"
+          if (-not $release -and $before -and $before -notmatch '^0+$') {
+            $files = git diff --name-only $before "${{ github.sha }}"
+            $release = [bool]($files | Where-Object { $_ -like 'updates/*' })
+          }
+          "release=$($release.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+
+      - name: Resolve version
+        id: version
+        shell: pwsh
+        run: |
+          $version = "${{ inputs.version }}"
+          if (-not $version) {
+            $version = (Get-Content "updates/latest.json" -Raw | ConvertFrom-Json).version
+          }
+          "value=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Build portable package (with self-tests)
+        shell: pwsh
+        run: ./build-release.ps1 -Version "${{ steps.version.outputs.value }}"
+
+      - name: Upload release assets
+        uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            Release/RustCuiLauncher.exe
+            Release/RustCuiStudio-Portable-v*.zip
+            Release/RustCuiStudio-Portable-Setup-v*.exe
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: needs.build.outputs.release == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: release
+          path: assets
+
       - name: Publish GitHub Release from updates/latest.json
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          python3 - << 'EOF'
+          set -euo pipefail
+
+          NOTES_FILE=$(mktemp)
+          python3 - "$NOTES_FILE" <<'EOF'
           import json
+          import sys
+
           with open("updates/latest.json", "r", encoding="utf-8-sig") as f:
               data = json.load(f)
-          version = str(data["version"]).strip()
-          notes = str(data.get("notes") or "Rust CUI Studio").strip()
-          with open("/tmp/version.txt", "w", encoding="utf-8") as vf:
-              vf.write(version)
-          with open("/tmp/notes.txt", "w", encoding="utf-8") as nf:
+          notes = str(data.get("notes") or f"Rust CUI Studio v{data.get('version')}").strip()
+          with open(sys.argv[1], "w", encoding="utf-8") as nf:
               nf.write(notes)
           EOF
 
-          VERSION=$(cat /tmp/version.txt)
           TAG="v${VERSION}"
-          ZIP="updates/RustCuiStudio-Portable-v${VERSION}.zip"
-          SETUP="updates/RustCuiStudio-Portable-Setup-v${VERSION}.exe"
-          LAUNCHER="updates/RustCuiLauncher.exe"
+          ASSETS=(
+            "assets/RustCuiLauncher.exe"
+            "assets/RustCuiStudio-Portable-Setup-v${VERSION}.exe"
+            "assets/RustCuiStudio-Portable-v${VERSION}.zip"
+          )
 
-          for f in "$LAUNCHER" "$SETUP" "$ZIP"; do
+          for f in "${ASSETS[@]}"; do
             if [ ! -f "$f" ]; then
               echo "Missing release asset: $f"
               exit 1
@@ -49,10 +121,12 @@ jobs:
           done
 
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$LAUNCHER" "$SETUP" "$ZIP" --clobber
-            gh release edit "$TAG" --title "Rust CUI Studio ${TAG}" --notes-file /tmp/notes.txt
+            gh release upload "$TAG" "${ASSETS[@]}" --clobber
+            gh release edit "$TAG" --title "Rust CUI Studio ${TAG}" --notes-file "$NOTES_FILE"
           else
-            gh release create "$TAG" "$LAUNCHER" "$SETUP" "$ZIP" \
+            gh release create "$TAG" "${ASSETS[@]}" \
               --title "Rust CUI Studio ${TAG}" \
-              --notes-file /tmp/notes.txt
+              --notes-file "$NOTES_FILE"
           fi
+
+          rm -f "$NOTES_FILE"
