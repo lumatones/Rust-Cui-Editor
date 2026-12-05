@@ -49,7 +49,7 @@ jobs:
               # Unknown base (force push or shallow history): fall back to the last commit
               $files = @(git diff --name-only HEAD~1 HEAD 2>$null)
             }
-            $release = [bool]($files | Where-Object { $_ -like 'updates/*' })
+            $release = [bool]($files | Where-Object { $_ -like 'updates/*' -or $_ -like '.github/workflows/release.yml' })
           }
           "release=$($release.ToString().ToLower())" >> $env:GITHUB_OUTPUT
           $global:LASTEXITCODE = 0
@@ -105,18 +105,6 @@ jobs:
         run: |
           set -euo pipefail
 
-          NOTES_FILE=$(mktemp)
-          python3 - "$NOTES_FILE" <<'EOF'
-          import json
-          import sys
-
-          with open("updates/latest.json", "r", encoding="utf-8-sig") as f:
-              data = json.load(f)
-          notes = str(data.get("notes") or f"Rust CUI Studio v{data.get('version')}").strip()
-          with open(sys.argv[1], "w", encoding="utf-8") as nf:
-              nf.write(notes)
-          EOF
-
           TAG="v${VERSION}"
           ASSETS=(
             "assets/RustCuiLauncher.exe"
@@ -133,14 +121,47 @@ jobs:
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${ASSETS[@]}" --clobber
-            gh release edit "$TAG" --title "Rust CUI Studio ${TAG}" --notes-file "$NOTES_FILE"
+            gh release edit "$TAG" --title "Rust CUI Studio ${TAG}" --notes ""
           else
             gh release create "$TAG" "${ASSETS[@]}" \
               --title "Rust CUI Studio ${TAG}" \
-              --notes-file "$NOTES_FILE"
+              --notes ""
           fi
 
-          rm -f "$NOTES_FILE"
+      - name: Set release notes from manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          python3 - <<'EOF'
+          import json
+          import os
+          import urllib.request
+
+          repo = os.environ["REPO"]
+          tag = "v" + os.environ["VERSION"]
+
+          with open("assets/latest.json", "r", encoding="utf-8-sig") as f:
+              data = json.load(f)
+          body = str(data.get("notes") or f"Rust CUI Studio v{data.get('version')}").strip()
+
+          # json.dumps escapes non-ASCII, so the payload is unambiguous UTF-8
+          payload = json.dumps({"body": body}).encode("utf-8")
+          request = urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/releases/tags/{tag}",
+              data=payload,
+              method="PATCH",
+              headers={
+                  "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                  "Accept": "application/vnd.github+json",
+                  "Content-Type": "application/json",
+                  "User-Agent": "rust-cui-release",
+              },
+          )
+          with urllib.request.urlopen(request) as response:
+              print("release notes updated:", response.status)
+          EOF
 
       - name: Commit published package and manifest
         env:
