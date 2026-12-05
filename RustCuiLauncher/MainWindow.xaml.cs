@@ -28,8 +28,8 @@ public partial class MainWindow : Window
     private LauncherConfig _config = new();
     private ReleaseInfo? _latestRelease;
     private bool _isBusy;
-    private const double HeroBaseTiltX = 8;
-    private const double HeroBaseTiltY = 20;
+    private const double HeroBaseTiltX = 6;
+    private const double HeroBaseTiltY = 18;
     private AxisAngleRotation3D? _heroSpin;
     private AxisAngleRotation3D? _heroTiltX;
     private AxisAngleRotation3D? _heroTiltY;
@@ -279,92 +279,70 @@ public partial class MainWindow : Window
             IsHitTestVisible = false,
             Camera = new PerspectiveCamera
             {
-                Position = new Point3D(0, 0.35, 4.6),
-                LookDirection = new Vector3D(0, -0.07, -1),
+                Position = new Point3D(0, 0.9, 5.15),
+                LookDirection = new Vector3D(0, -0.17, -1),
                 UpDirection = new Vector3D(0, 1, 0),
                 FieldOfView = 38
             }
         };
 
-        // Cinematic three-point lighting: warm key, cool rim and ember bounce.
-        viewport.Children.Add(new ModelVisual3D { Content = new AmbientLight(Color.FromRgb(26, 24, 28)) });
+        // Moody studio lighting: warm key, dim cool fill, forge rim.
+        viewport.Children.Add(new ModelVisual3D { Content = new AmbientLight(Color.FromRgb(24, 20, 20)) });
         viewport.Children.Add(new ModelVisual3D
         {
-            Content = new DirectionalLight(Color.FromRgb(255, 240, 224), new Vector3D(-0.8, -1.3, -1.2))
+            Content = new DirectionalLight(Color.FromRgb(216, 184, 160), new Vector3D(-0.65, -1.15, -1.05))
         });
         viewport.Children.Add(new ModelVisual3D
         {
-            Content = new DirectionalLight(Color.FromRgb(127, 208, 255), new Vector3D(1.1, 0.2, -1.0))
+            Content = new DirectionalLight(Color.FromRgb(42, 58, 72), new Vector3D(1.1, 0.25, -0.8))
         });
         viewport.Children.Add(new ModelVisual3D
         {
-            Content = new DirectionalLight(Color.FromRgb(255, 106, 60), new Vector3D(0.1, 1.0, 0.8))
+            Content = new DirectionalLight(Color.FromRgb(200, 90, 48), new Vector3D(0.15, 0.9, 0.7))
         });
         viewport.Children.Add(new ModelVisual3D
         {
-            Content = new PointLight(Color.FromRgb(255, 128, 82), new Point3D(-1.8, 1.8, 2.5)) { Range = 15 }
+            Content = new PointLight(Color.FromRgb(150, 100, 72), new Point3D(-1.9, 1.8, 2.4)) { Range = 8 }
         });
         viewport.Children.Add(new ModelVisual3D
         {
-            Content = new PointLight(Color.FromRgb(150, 220, 255), new Point3D(1.9, 0.4, 2.8)) { Range = 11 }
+            Content = new PointLight(Color.FromRgb(52, 78, 96), new Point3D(2.0, 0.6, 2.6)) { Range = 7 }
+        });
+        viewport.Children.Add(new ModelVisual3D
+        {
+            Content = new PointLight(Color.FromRgb(56, 216, 255), new Point3D(0.8, -0.05, 1.5)) { Range = 2.2 }
+        });
+        viewport.Children.Add(new ModelVisual3D
+        {
+            Content = new PointLight(Color.FromRgb(60, 96, 120), new Point3D(0, 0.6, -2.4)) { Range = 8 }
         });
 
-        _heroSpin = new AxisAngleRotation3D(new Vector3D(0, 1, 0), 18);
+        _heroSpin = new AxisAngleRotation3D(new Vector3D(0, 1, 0), -35);
         _heroTiltX = new AxisAngleRotation3D(new Vector3D(1, 0, 0), HeroBaseTiltX);
         _heroTiltY = new AxisAngleRotation3D(new Vector3D(0, 1, 0), HeroBaseTiltY);
         _heroSway = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0);
         _heroBob = new TranslateTransform3D();
 
         var transforms = new Transform3DGroup();
+        transforms.Children.Add(new ScaleTransform3D(1.1, 1.1, 1.1));
+        transforms.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 0, 1), 16)));
         transforms.Children.Add(new RotateTransform3D(_heroSway));
         transforms.Children.Add(new RotateTransform3D(_heroTiltX));
         transforms.Children.Add(new RotateTransform3D(_heroTiltY));
         transforms.Children.Add(new RotateTransform3D(_heroSpin));
         transforms.Children.Add(_heroBob);
+        transforms.Children.Add(new TranslateTransform3D(0, 0.08, 0));
 
-        var gemGeometry = CreateGemGeometry();
-        var gemMaterial = CreateGemMaterial();
-        var gem = new GeometryModel3D
-        {
-            Geometry = gemGeometry,
-            Material = gemMaterial,
-            BackMaterial = gemMaterial,
-            Transform = transforms
-        };
-        viewport.Children.Add(new ModelVisual3D { Content = gem });
-
-        // A faint mirrored copy reads as a glossy floor reflection.
-        var reflectionMaterial = new MaterialGroup();
-        reflectionMaterial.Children.Add(new DiffuseMaterial(new SolidColorBrush(Color.FromArgb(46, 112, 18, 26))));
-        reflectionMaterial.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromArgb(24, 255, 240, 230)), 80));
-        reflectionMaterial.Children.Add(new EmissiveMaterial(new SolidColorBrush(Color.FromArgb(6, 255, 42, 30))));
-
-        var reflectionTransforms = new Transform3DGroup();
-        reflectionTransforms.Children.Add(new RotateTransform3D(_heroSway));
-        reflectionTransforms.Children.Add(new RotateTransform3D(_heroTiltX));
-        reflectionTransforms.Children.Add(new RotateTransform3D(_heroTiltY));
-        reflectionTransforms.Children.Add(new RotateTransform3D(_heroSpin));
-        reflectionTransforms.Children.Add(_heroBob);
-        reflectionTransforms.Children.Add(new ScaleTransform3D(1, -1, 1));
-        reflectionTransforms.Children.Add(new TranslateTransform3D(0, -2.6, 0));
-
-        var reflection = new GeometryModel3D
-        {
-            Geometry = gemGeometry,
-            Material = reflectionMaterial,
-            BackMaterial = reflectionMaterial,
-            Transform = reflectionTransforms
-        };
-        viewport.Children.Add(new ModelVisual3D { Content = reflection });
-
-        Hero3DHost.Content = viewport;
+        var heroModel = CreateRustHammer();
+        heroModel.Transform = transforms;
+        viewport.Children.Add(new ModelVisual3D { Content = heroModel });
 
         Hero3DHost.Content = viewport;
 
         if (!MotionEnabled) return;
 
         _heroSpin.BeginAnimation(AxisAngleRotation3D.AngleProperty,
-            new DoubleAnimation(18, 378, new Duration(TimeSpan.FromSeconds(22)))
+            new DoubleAnimation(-35, 325, new Duration(TimeSpan.FromSeconds(26)))
             {
                 RepeatBehavior = RepeatBehavior.Forever
             });
@@ -384,60 +362,235 @@ public partial class MainWindow : Window
             });
     }
 
-    private static MeshGeometry3D CreateGemGeometry()
+    private static Model3DGroup CreateRustHammer()
     {
-        // A 16-sided brilliant cut with three crown tiers and two pavilion
-        // tiers. Many small flat facets read like a real cut stone under the
-        // moving studio lights.
-        const int sides = 24;
-        const double tableY = 0.62;
-        const double tableRadius = 0.42;
-        const double crownRingY = 0.4;
-        const double crownRingRadius = 0.72;
-        const double bezelY = 0.16;
-        const double bezelRadius = 0.94;
-        const double girdleRadius = 1.0;
-        const double pavilionRingY = -0.5;
-        const double pavilionRingRadius = 0.62;
-        const double culetY = -1.22;
+        var group = new Model3DGroup();
 
-        var table = CreateGemRing(tableY, tableRadius, sides, 0.5);
-        var crown = CreateGemRing(crownRingY, crownRingRadius, sides, 0);
-        var bezel = CreateGemRing(bezelY, bezelRadius, sides, 0.5);
-        var girdleTop = CreateGemRing(0.035, girdleRadius, sides, 0);
-        var girdleBottom = CreateGemRing(-0.035, girdleRadius, sides, 0);
-        var pavilion = CreateGemRing(pavilionRingY, pavilionRingRadius, sides, 0);
-        var tableCenter = new Point3D(0, tableY, 0);
-        var culet = new Point3D(0, culetY, 0);
-        var interior = new Point3D(0, 0, 0);
+        var leather = CreatePbrMaterial(0x1A100A, 0x3A2A1E, 6, 0x00000000);
+        var steel = CreatePbrMaterial(0x3A3430, 0xD8C8B8, 70, 0x06080608);
+        var rust = CreatePbrMaterial(0x5A3222, 0xA06A4A, 20, 0x00000000);
+        var stencil = CreatePbrMaterial(0xC8B89A, 0xFFFFFF, 16, 0x0AFFFFFF);
+
+        var handleBrush = new LinearGradientBrush
+        {
+            StartPoint = new Point(0, 0),
+            EndPoint = new Point(1, 0)
+        };
+        handleBrush.GradientStops.Add(new GradientStop(Color.FromRgb(0x2A, 0x1A, 0x0E), 0));
+        handleBrush.GradientStops.Add(new GradientStop(Color.FromRgb(0x4A, 0x32, 0x20), 0.14));
+        handleBrush.GradientStops.Add(new GradientStop(Color.FromRgb(0x2E, 0x1E, 0x12), 0.28));
+        handleBrush.GradientStops.Add(new GradientStop(Color.FromRgb(0x5A, 0x3E, 0x28), 0.44));
+        handleBrush.GradientStops.Add(new GradientStop(Color.FromRgb(0x2A, 0x1A, 0x0E), 0.6));
+        handleBrush.GradientStops.Add(new GradientStop(Color.FromRgb(0x4A, 0x32, 0x20), 0.76));
+        handleBrush.GradientStops.Add(new GradientStop(Color.FromRgb(0x2E, 0x1E, 0x12), 0.9));
+        handleBrush.GradientStops.Add(new GradientStop(Color.FromRgb(0x2A, 0x1A, 0x0E), 1));
+        var handleMaterial = new MaterialGroup();
+        handleMaterial.Children.Add(new DiffuseMaterial(handleBrush));
+        handleMaterial.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromRgb(0x8A, 0x6A, 0x4A)), 12));
+
+        // Wooden handle with a leather grip and steel end cap.
+        AddCylinder(group, new Point3D(0, -0.4, 0), 0.075, 1.9, 16, handleMaterial);
+        AddCylinder(group, new Point3D(0, -1.0, 0), 0.09, 0.6, 16, leather);
+        AddCylinder(group, new Point3D(0, -1.36, 0), 0.1, 0.06, 16, steel);
+        AddCylinder(group, new Point3D(0, -1.15, 0), 0.096, 0.025, 16, steel);
+        AddCylinder(group, new Point3D(0, -1.0, 0), 0.096, 0.025, 16, steel);
+        AddCylinder(group, new Point3D(0, -0.85, 0), 0.096, 0.025, 16, steel);
+
+        // Collar and octagonal forged head.
+        AddCylinder(group, new Point3D(0, 0.56, 0), 0.135, 0.18, 16, steel);
+        var headRotation = new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 0, 1), 90));
+        AddCylinder(group, new Point3D(0, 0.78, 0), 0.18, 0.95, 8, steel, headRotation);
+        AddCylinder(group, new Point3D(0.51, 0.78, 0), 0.2, 0.08, 8, steel, headRotation);
+        AddCylinder(group, new Point3D(-0.51, 0.78, 0), 0.2, 0.08, 8, rust, headRotation);
+        AddCylinder(group, new Point3D(0, 0.78, 0), 0.19, 0.22, 8, rust, headRotation);
+
+        // Stencilled R on the head side.
+        AddBox(group, new Point3D(-0.08, 0.78, 0.132), 0.028, 0.18, 0.012, stencil);
+        AddBox(group, new Point3D(-0.04, 0.86, 0.132), 0.1, 0.025, 0.012, stencil);
+        AddBox(group, new Point3D(0.005, 0.82, 0.132), 0.025, 0.08, 0.012, stencil);
+        AddBox(group, new Point3D(-0.04, 0.78, 0.132), 0.09, 0.022, 0.012, stencil);
+        var legRotation = new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 0, 1), -38));
+        AddBox(group, new Point3D(-0.02, 0.74, 0.132), 0.025, 0.13, 0.012, stencil, legRotation);
+
+        // Rivets on the striking faces.
+        AddBox(group, new Point3D(0.55, 0.78, 0.14), 0.05, 0.05, 0.02, rust);
+        AddBox(group, new Point3D(-0.55, 0.78, 0.14), 0.05, 0.05, 0.02, rust);
+
+        return group;
+    }
+
+    private static void AddCylinder(
+        Model3DGroup group,
+        Point3D center,
+        double radius,
+        double height,
+        int segments,
+        Material material,
+        Transform3D? rotation = null)
+    {
+        var model = new GeometryModel3D
+        {
+            Geometry = CreateCylinderMesh(radius, height, segments),
+            Material = material,
+            BackMaterial = material
+        };
+        var transform = new Transform3DGroup();
+        if (rotation != null) transform.Children.Add(rotation);
+        transform.Children.Add(new TranslateTransform3D(center.X, center.Y, center.Z));
+        model.Transform = transform;
+        group.Children.Add(model);
+    }
+
+    private static MeshGeometry3D CreateCylinderMesh(double radius, double height, int segments)
+    {
+        double h = height / 2;
+        var positions = new Point3DCollection();
+        var normals = new Vector3DCollection();
+        var indices = new Int32Collection();
+        var tex = new PointCollection();
+
+        for (int i = 0; i <= segments; i++)
+        {
+            double angle = 2 * Math.PI * i / segments;
+            double cos = Math.Cos(angle);
+            double sin = Math.Sin(angle);
+            positions.Add(new Point3D(cos * radius, -h, sin * radius));
+            positions.Add(new Point3D(cos * radius, h, sin * radius));
+            normals.Add(new Vector3D(cos, 0, sin));
+            normals.Add(new Vector3D(cos, 0, sin));
+            tex.Add(new Point((double)i / segments, 0));
+            tex.Add(new Point((double)i / segments, 1));
+        }
+
+        for (int i = 0; i < segments; i++)
+        {
+            int a = i * 2;
+            int b = a + 1;
+            int c = a + 2;
+            int d = a + 3;
+            indices.Add(a);
+            indices.Add(b);
+            indices.Add(d);
+            indices.Add(a);
+            indices.Add(d);
+            indices.Add(c);
+        }
+
+        int bottomCenter = positions.Count;
+        positions.Add(new Point3D(0, -h, 0));
+        normals.Add(new Vector3D(0, -1, 0));
+        tex.Add(new Point(0.5, 0.5));
+        int bottomStart = positions.Count;
+        for (int i = 0; i <= segments; i++)
+        {
+            double angle = 2 * Math.PI * i / segments;
+            positions.Add(new Point3D(Math.Cos(angle) * radius, -h, Math.Sin(angle) * radius));
+            normals.Add(new Vector3D(0, -1, 0));
+            tex.Add(new Point(0.5 + 0.45 * Math.Cos(angle), 0.5 + 0.45 * Math.Sin(angle)));
+        }
+
+        int topCenter = positions.Count;
+        positions.Add(new Point3D(0, h, 0));
+        normals.Add(new Vector3D(0, 1, 0));
+        tex.Add(new Point(0.5, 0.5));
+        int topStart = positions.Count;
+        for (int i = 0; i <= segments; i++)
+        {
+            double angle = 2 * Math.PI * i / segments;
+            positions.Add(new Point3D(Math.Cos(angle) * radius, h, Math.Sin(angle) * radius));
+            normals.Add(new Vector3D(0, 1, 0));
+            tex.Add(new Point(0.5 + 0.45 * Math.Cos(angle), 0.5 + 0.45 * Math.Sin(angle)));
+        }
+
+        for (int i = 0; i < segments; i++)
+        {
+            indices.Add(bottomCenter);
+            indices.Add(bottomStart + i);
+            indices.Add(bottomStart + i + 1);
+
+            indices.Add(topCenter);
+            indices.Add(topStart + i + 1);
+            indices.Add(topStart + i);
+        }
+
+        return new MeshGeometry3D
+        {
+            Positions = positions,
+            Normals = normals,
+            TextureCoordinates = tex,
+            TriangleIndices = indices
+        };
+    }
+
+    private static Material CreatePbrMaterial(int diffuse, int specular, double power, int emissive)
+    {
+        var material = new MaterialGroup();
+        material.Children.Add(new DiffuseMaterial(new SolidColorBrush(Rgb(diffuse))));
+        if ((specular & 0xFFFFFF) != 0)
+            material.Children.Add(new SpecularMaterial(new SolidColorBrush(Rgb(specular)), power));
+        if ((emissive & 0xFFFFFF) != 0)
+            material.Children.Add(new EmissiveMaterial(new SolidColorBrush(Argb(emissive))));
+        return material;
+    }
+
+    private static Color Rgb(int rgb)
+    {
+        return Color.FromRgb((byte)((rgb >> 16) & 0xFF), (byte)((rgb >> 8) & 0xFF), (byte)(rgb & 0xFF));
+    }
+
+    private static Color Argb(int argb)
+    {
+        return Color.FromArgb(
+            (byte)((argb >> 24) & 0xFF),
+            (byte)((argb >> 16) & 0xFF),
+            (byte)((argb >> 8) & 0xFF),
+            (byte)(argb & 0xFF));
+    }
+
+    private static void AddBox(
+        Model3DGroup group,
+        Point3D center,
+        double width,
+        double height,
+        double depth,
+        Material material,
+        Transform3D? rotation = null)
+    {
+        var model = new GeometryModel3D
+        {
+            Geometry = CreateBoxMesh(width, height, depth),
+            Material = material,
+            BackMaterial = material
+        };
+        var transform = new Transform3DGroup();
+        if (rotation != null) transform.Children.Add(rotation);
+        transform.Children.Add(new TranslateTransform3D(center.X, center.Y, center.Z));
+        model.Transform = transform;
+        group.Children.Add(model);
+    }
+
+    private static MeshGeometry3D CreateBoxMesh(double width, double height, double depth)
+    {
+        double x = width / 2;
+        double y = height / 2;
+        double z = depth / 2;
+
+        Point3D[] p =
+        {
+            new(-x, -y, -z), new(x, -y, -z), new(x, y, -z), new(-x, y, -z),
+            new(-x, -y, z), new(x, -y, z), new(x, y, z), new(-x, y, z)
+        };
 
         var positions = new Point3DCollection();
         var normals = new Vector3DCollection();
         var indices = new Int32Collection();
 
-        for (int i = 0; i < sides; i++)
-        {
-            int next = (i + 1) % sides;
-
-            AddGemFace(positions, normals, indices, tableCenter, table[i], table[next], interior);
-
-            AddGemFace(positions, normals, indices, table[i], crown[i], crown[next], interior);
-            AddGemFace(positions, normals, indices, table[i], crown[next], table[next], interior);
-
-            AddGemFace(positions, normals, indices, crown[i], bezel[i], bezel[next], interior);
-            AddGemFace(positions, normals, indices, crown[i], bezel[next], crown[next], interior);
-
-            AddGemFace(positions, normals, indices, bezel[i], girdleTop[i], girdleTop[next], interior);
-            AddGemFace(positions, normals, indices, bezel[i], girdleTop[next], bezel[next], interior);
-
-            AddGemFace(positions, normals, indices, girdleTop[i], girdleBottom[i], girdleBottom[next], interior);
-            AddGemFace(positions, normals, indices, girdleTop[i], girdleBottom[next], girdleTop[next], interior);
-
-            AddGemFace(positions, normals, indices, girdleBottom[i], pavilion[i], pavilion[next], interior);
-            AddGemFace(positions, normals, indices, girdleBottom[i], pavilion[next], girdleBottom[next], interior);
-
-            AddGemFace(positions, normals, indices, pavilion[i], culet, pavilion[next], interior);
-        }
+        AddQuad(positions, normals, indices, p[0], p[3], p[2], p[1], new Vector3D(0, 0, -1));
+        AddQuad(positions, normals, indices, p[4], p[5], p[6], p[7], new Vector3D(0, 0, 1));
+        AddQuad(positions, normals, indices, p[0], p[4], p[7], p[3], new Vector3D(-1, 0, 0));
+        AddQuad(positions, normals, indices, p[1], p[2], p[6], p[5], new Vector3D(1, 0, 0));
+        AddQuad(positions, normals, indices, p[0], p[1], p[5], p[4], new Vector3D(0, -1, 0));
+        AddQuad(positions, normals, indices, p[3], p[7], p[6], p[2], new Vector3D(0, 1, 0));
 
         return new MeshGeometry3D
         {
@@ -447,57 +600,28 @@ public partial class MainWindow : Window
         };
     }
 
-    private static Point3D[] CreateGemRing(double y, double radius, int sides, double offset)
-    {
-        var ring = new Point3D[sides];
-        for (int i = 0; i < sides; i++)
-        {
-            double angle = (i + offset) * 2 * Math.PI / sides;
-            ring[i] = new Point3D(Math.Cos(angle) * radius, y, Math.Sin(angle) * radius);
-        }
-        return ring;
-    }
-
-    private static void AddGemFace(
+    private static void AddQuad(
         Point3DCollection positions,
         Vector3DCollection normals,
         Int32Collection indices,
         Point3D a,
         Point3D b,
         Point3D c,
-        Point3D interior)
+        Point3D d,
+        Vector3D normal)
     {
-        var normal = Vector3D.CrossProduct(b - a, c - a);
-        if (normal.LengthSquared < 1e-9) return;
-        normal.Normalize();
-
-        var centroid = new Point3D((a.X + b.X + c.X) / 3, (a.Y + b.Y + c.Y) / 3, (a.Z + b.Z + c.Z) / 3);
-        if (Vector3D.DotProduct(normal, centroid - interior) < 0)
-        {
-            (b, c) = (c, b);
-            normal = -normal;
-        }
-
         int start = positions.Count;
         positions.Add(a);
         positions.Add(b);
         positions.Add(c);
-        normals.Add(normal);
-        normals.Add(normal);
-        normals.Add(normal);
+        positions.Add(d);
+        for (int i = 0; i < 4; i++) normals.Add(normal);
         indices.Add(start);
         indices.Add(start + 1);
         indices.Add(start + 2);
-    }
-
-    private static Material CreateGemMaterial()
-    {
-        var material = new MaterialGroup();
-        material.Children.Add(new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(112, 18, 26))));
-        material.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromRgb(255, 233, 218)), 220));
-        material.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromRgb(150, 220, 255)), 28));
-        material.Children.Add(new EmissiveMaterial(new SolidColorBrush(Color.FromArgb(12, 255, 42, 30))));
-        return material;
+        indices.Add(start);
+        indices.Add(start + 2);
+        indices.Add(start + 3);
     }
 
     private void HeroVisual_MouseMove(object sender, MouseEventArgs e)
