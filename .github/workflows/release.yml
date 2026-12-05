@@ -30,7 +30,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
@@ -44,10 +44,15 @@ jobs:
           $release = "${{ github.event_name }}" -eq "workflow_dispatch"
           $before = "${{ github.event.before }}"
           if (-not $release -and $before -and $before -notmatch '^0+$') {
-            $files = git diff --name-only $before "${{ github.sha }}"
+            $files = @(git diff --name-only $before "${{ github.sha }}" 2>$null)
+            if ($LASTEXITCODE -ne 0) {
+              # Unknown base (force push or shallow history): fall back to the last commit
+              $files = @(git diff --name-only HEAD~1 HEAD 2>$null)
+            }
             $release = [bool]($files | Where-Object { $_ -like 'updates/*' })
           }
           "release=$($release.ToString().ToLower())" >> $env:GITHUB_OUTPUT
+          $global:LASTEXITCODE = 0
 
       - name: Resolve version
         id: version
