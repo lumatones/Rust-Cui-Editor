@@ -1,6 +1,7 @@
 ﻿param(
     [string]$Version = "",
-    [string]$GitHubRepo = "lumatones/Rust-Cui-Editor"
+    [string]$GitHubRepo = "lumatones/Rust-Cui-Editor",
+    [string]$Notes = ""
 )
 
 $GitHubRepo = ($GitHubRepo -replace '^https?://github\.com/', '' -replace '\.git$', '').Trim('/')
@@ -17,6 +18,9 @@ if (-not $Version) {
     }
 }
 if (-not $Version) { $Version = "1.0.0" }
+if (-not $Notes) {
+    $Notes = "Rust CUI Studio v$Version (Portable): зашифрованный vault ресурсов, автообновление и полный редактор CUI."
+}
 Write-Host "Building v$Version" -ForegroundColor DarkGray
 
 Write-Host "=== 1. Building RustCuiStudio v$Version ===" -ForegroundColor Cyan
@@ -146,7 +150,7 @@ $latestJson = @{
     size = $zipSize
     assetName = $zipName
     downloadUrl = "https://raw.githubusercontent.com/$GitHubRepo/main/updates/$zipName"
-    notes = "Rust CUI Studio v$Version (Portable): зашифрованный vault ресурсов, автообновление и полный редактор CUI."
+    notes = $Notes
 } | ConvertTo-Json
 [System.IO.File]::WriteAllText((Join-Path $updatesDir "latest.json"), $latestJson, $utf8NoBom)
 
