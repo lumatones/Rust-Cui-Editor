@@ -3,6 +3,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Media;
@@ -124,17 +125,41 @@ public partial class MainWindow : Window
 
     private VersionFile GetInstalledVersionInfo()
     {
+        VersionFile? parsed = null;
         if (File.Exists(_versionPath))
         {
             try
             {
-                var info = JsonSerializer.Deserialize<VersionFile>(File.ReadAllText(_versionPath), JsonOpts);
-                if (info != null && !string.IsNullOrWhiteSpace(info.Version))
-                    return info;
+                parsed = JsonSerializer.Deserialize<VersionFile>(File.ReadAllText(_versionPath), JsonOpts);
             }
             catch { }
         }
-        return new VersionFile { Version = "1.0.0" };
+
+        var result = parsed ?? new VersionFile { Version = "1.0.0" };
+        if (string.IsNullOrWhiteSpace(result.Version))
+            result.Version = "1.0.0";
+
+        if (string.IsNullOrWhiteSpace(result.AppSha256))
+        {
+            string dllPath = Path.Combine(_appDir, "RustCuiStudio.dll");
+            if (File.Exists(dllPath))
+                result.AppSha256 = ComputeFileSha256(dllPath);
+        }
+        return result;
+    }
+
+    private static string? ComputeFileSha256(string path)
+    {
+        try
+        {
+            using var fs = File.OpenRead(path);
+            byte[] hash = SHA256.HashData(fs);
+            return Convert.ToHexString(hash).ToLowerInvariant();
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private static string NormalizeGitHubRepo(string? raw)
@@ -159,15 +184,75 @@ public partial class MainWindow : Window
         UpdateIdleProgressLabel();
     }
 
-    private async Task<HttpResponseMessage> FetchLatestReleaseResponseAsync(string repo)
+    private async Task<ReleaseInfo?> FetchFromReleasesAsync(string repo, string filter)
     {
-        var resp = await _http.GetAsync($"https://api.github.com/repos/{repo}/releases/latest");
-        if (resp.StatusCode == HttpStatusCode.NotFound)
+        try
         {
-            resp.Dispose();
-            resp = await _http.GetAsync($"https://api.github.com/repos/{repo}/releases?per_page=1");
+            using var resp1 = await _http.GetAsync($"https://api.github.com/repos/{repo}/releases/latest");
+            HttpResponseMessage resp = resp1;
+            if (resp1.StatusCode == HttpStatusCode.NotFound)
+            {
+                resp = await _http.GetAsync($"https://api.github.com/repos/{repo}/releases?per_page=1");
+            }
+            using (resp)
+            {
+                if (!resp.IsSuccessStatusCode) return null;
+
+                string json = await resp.Content.ReadAsStringAsync();
+                using var doc = JsonDocument.Parse(json);
+                JsonElement root = doc.RootElement;
+                if (root.ValueKind == JsonValueKind.Array)
+                {
+                    if (root.GetArrayLength() == 0) return null;
+                    root = root[0];
+                }
+
+                string tag = root.GetProperty("tag_name").GetString() ?? "1.0.0";
+                string notes = root.TryGetProperty("body", out var bodyEl) ? (bodyEl.GetString() ?? "") : "";
+
+                if (root.TryGetProperty("assets", out var assetsEl) && assetsEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var asset in assetsEl.EnumerateArray())
+                    {
+                        string name = asset.GetProperty("name").GetString() ?? "";
+                        string url = asset.GetProperty("browser_download_url").GetString() ?? "";
+                        long sz = asset.TryGetProperty("size", out var szEl) ? szEl.GetInt64() : 0;
+                        long id = asset.TryGetProperty("id", out var idEl) ? idEl.GetInt64() : 0;
+                        string? updAt = asset.TryGetProperty("updated_at", out var updEl) ? updEl.GetString() : null;
+
+                        if (name.Contains(filter, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(url))
+                        {
+                            return new ReleaseInfo(NormalizeVerString(tag), url, name, sz, id, updAt, null, notes);
+                        }
+                    }
+                }
+            }
         }
-        return resp;
+        catch { }
+        return null;
+    }
+
+    private async Task<ReleaseInfo?> FetchFromRepoManifestAsync(string repo)
+    {
+        try
+        {
+            long ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            string url = $"https://raw.githubusercontent.com/{repo}/main/updates/latest.json?t={ts}";
+            using var resp = await _http.GetAsync(url);
+            if (!resp.IsSuccessStatusCode) return null;
+
+            string json = await resp.Content.ReadAsStringAsync();
+            var m = JsonSerializer.Deserialize<UpdateManifest>(json, JsonOpts);
+            if (m == null || string.IsNullOrWhiteSpace(m.DownloadUrl)) return null;
+
+            string ver = NormalizeVerString(string.IsNullOrWhiteSpace(m.Version) ? "1.0.0" : m.Version);
+            string assetName = string.IsNullOrWhiteSpace(m.AssetName) ? $"RustCuiStudio-Portable-v{ver}.zip" : m.AssetName;
+            return new ReleaseInfo(ver, m.DownloadUrl, assetName, m.Size, 0, m.UpdatedAt, m.AppSha256, m.Notes ?? "");
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private async Task CheckForUpdatesAsync(bool autoInstall)
@@ -178,7 +263,7 @@ public partial class MainWindow : Window
         string filter = string.IsNullOrWhiteSpace(_config.AssetPattern) ? DefaultAssetPattern : _config.AssetPattern.Trim();
         bool hasApp = File.Exists(GetStudioExePath());
 
-        SetBusy(true, "ПРОВЕРКА ОБНОВЛЕНИЙ", "Проверяем наличие новых версий...");
+        SetBusy(true, "ПРОВЕРКА ОБНОВЛЕНИЙ", "Проверяем наличие обновлений...");
         BtnUpdate.Visibility = Visibility.Collapsed;
         _latestRelease = null;
 
@@ -186,111 +271,69 @@ public partial class MainWindow : Window
 
         try
         {
-            using var resp = await FetchLatestReleaseResponseAsync(repo);
+            var relTask = FetchFromReleasesAsync(repo, filter);
+            var manifestTask = FetchFromRepoManifestAsync(repo);
+            await Task.WhenAll(relTask, manifestTask);
 
-            if (!resp.IsSuccessStatusCode)
+            ReleaseInfo? fromRel = relTask.Result;
+            ReleaseInfo? fromManifest = manifestTask.Result;
+
+            ReleaseInfo? candidate = fromRel;
+            if (candidate == null)
             {
-                if (resp.StatusCode == HttpStatusCode.NotFound && hasApp)
-                {
-                    SetStatus("ГОТОВО К ЗАПУСКУ", "Установлена актуальная локальная версия.", DotReady);
-                }
-                else
-                {
-                    SetStatus(
-                        hasApp ? "ГОТОВО К ЗАПУСКУ" : "НЕТ ДОСТУПНЫХ РЕЛИЗОВ",
-                        resp.StatusCode == HttpStatusCode.NotFound
-                            ? "Релизы для загрузки пока не опубликованы."
-                            : $"Не удалось проверить обновления ({(int)resp.StatusCode}).",
-                        hasApp ? DotReady : DotWarn);
-                }
+                candidate = fromManifest;
+            }
+            else if (fromManifest != null && CompareVersions(fromManifest.Version, candidate.Version) > 0)
+            {
+                candidate = fromManifest;
+            }
+
+            if (candidate == null)
+            {
+                SetStatus(
+                    hasApp ? "ГОТОВО К ЗАПУСКУ" : "НЕТ ДОСТУПНЫХ РЕЛИЗОВ",
+                    hasApp ? "Установлена актуальная локальная версия." : "Не удалось найти сборку приложения в репозитории.",
+                    hasApp ? DotReady : DotWarn);
                 TxtLatestBadge.Text = "";
                 return;
             }
 
-            string json = await resp.Content.ReadAsStringAsync();
-            using var doc = JsonDocument.Parse(json);
-            JsonElement root = doc.RootElement;
-
-            if (root.ValueKind == JsonValueKind.Array)
-            {
-                if (root.GetArrayLength() == 0)
-                {
-                    SetStatus(
-                        hasApp ? "ГОТОВО К ЗАПУСКУ" : "НЕТ ДОСТУПНЫХ РЕЛИЗОВ",
-                        hasApp ? "Установлена актуальная локальная версия." : "Релизы для загрузки пока не опубликованы.",
-                        hasApp ? DotReady : DotWarn);
-                    return;
-                }
-                root = root[0];
-            }
-
-            string tag = root.GetProperty("tag_name").GetString() ?? "1.0.0";
-            string notes = root.TryGetProperty("body", out var bodyEl) ? (bodyEl.GetString() ?? "") : "";
-
-            string? downloadUrl = null;
-            string? assetName = null;
-            long assetSize = 0;
-            long assetId = 0;
-            string? assetUpdatedAt = null;
-
-            if (root.TryGetProperty("assets", out var assetsEl) && assetsEl.ValueKind == JsonValueKind.Array)
-            {
-                foreach (var asset in assetsEl.EnumerateArray())
-                {
-                    string name = asset.GetProperty("name").GetString() ?? "";
-                    string url = asset.GetProperty("browser_download_url").GetString() ?? "";
-                    long sz = asset.TryGetProperty("size", out var szEl) ? szEl.GetInt64() : 0;
-                    long id = asset.TryGetProperty("id", out var idEl) ? idEl.GetInt64() : 0;
-                    string? updAt = asset.TryGetProperty("updated_at", out var updEl) ? updEl.GetString() : null;
-
-                    if (name.Contains(filter, StringComparison.OrdinalIgnoreCase))
-                    {
-                        downloadUrl = url;
-                        assetName = name;
-                        assetSize = sz;
-                        assetId = id;
-                        assetUpdatedAt = updAt;
-                        break;
-                    }
-                }
-            }
-
             var installed = GetInstalledVersionInfo();
             string currentStr = NormalizeVerString(installed.Version);
-            string latestStr = NormalizeVerString(tag);
+            int verCmp = CompareVersions(candidate.Version, currentStr);
 
-            int verCmp = CompareVersions(latestStr, currentStr);
+            bool hashChanged = verCmp == 0
+                && !string.IsNullOrWhiteSpace(candidate.AppSha256)
+                && !string.IsNullOrWhiteSpace(installed.AppSha256)
+                && !string.Equals(candidate.AppSha256, installed.AppSha256, StringComparison.OrdinalIgnoreCase);
+
             bool assetRepublished = verCmp == 0
+                && candidate.AssetId > 0
                 && installed.ReleaseAssetId.HasValue
-                && assetId > 0
-                && (installed.ReleaseAssetId.Value != assetId
-                    || !string.Equals(installed.AssetUpdatedAt, assetUpdatedAt, StringComparison.Ordinal));
+                && (installed.ReleaseAssetId.Value != candidate.AssetId
+                    || !string.Equals(installed.AssetUpdatedAt, candidate.AssetUpdatedAt, StringComparison.Ordinal));
 
-            bool needsUpdate = !hasApp || verCmp > 0 || assetRepublished;
+            bool needsUpdate = !hasApp || verCmp > 0 || hashChanged || assetRepublished;
 
-            TxtLatestBadge.Text = $"Последняя версия: v{latestStr}";
-            TxtReleaseNotes.Text = string.IsNullOrWhiteSpace(notes)
-                ? $"Релиз v{latestStr} ({assetName ?? "пакет обновления"})."
-                : notes;
+            TxtLatestBadge.Text = $"Последняя версия: v{candidate.Version}";
+            TxtReleaseNotes.Text = string.IsNullOrWhiteSpace(candidate.Notes)
+                ? $"Релиз v{candidate.Version} ({candidate.AssetName})."
+                : candidate.Notes;
 
-            if (needsUpdate && !string.IsNullOrEmpty(downloadUrl))
+            if (needsUpdate)
             {
-                pendingUpdate = new ReleaseInfo(latestStr, downloadUrl, assetName ?? "update.zip", assetSize, assetId, assetUpdatedAt);
+                pendingUpdate = candidate;
                 _latestRelease = pendingUpdate;
-                BtnUpdate.Content = hasApp ? $"Обновить до v{latestStr}" : $"Скачать v{latestStr}";
+                BtnUpdate.Content = hasApp ? $"Обновить до v{candidate.Version}" : $"Скачать v{candidate.Version}";
                 BtnUpdate.Visibility = Visibility.Visible;
                 BtnUpdate.IsEnabled = true;
 
                 SetStatus(
                     hasApp ? "ДОСТУПНО ОБНОВЛЕНИЕ" : "УСТАНОВКА ПРИЛОЖЕНИЯ",
                     autoInstall
-                        ? $"Найдена новая версия v{latestStr} — начинаем автоматическую загрузку..."
-                        : $"Доступна версия v{latestStr} (установлена v{currentStr}).",
+                        ? $"Найдена версия v{candidate.Version} — начинаем автоматическую загрузку..."
+                        : $"Доступна версия v{candidate.Version} (установлена v{currentStr}).",
                     DotWarn);
-            }
-            else if (needsUpdate)
-            {
-                SetStatus("ОБНОВЛЕНИЕ НЕ НАЙДЕНО", $"В релизе v{latestStr} отсутствует архив приложения.", DotWarn);
             }
             else
             {
@@ -319,7 +362,7 @@ public partial class MainWindow : Window
     {
         if (_isBusy || _latestRelease == null) return;
 
-        SetBusy(true, "ЗАГРУЗКА ОБНОВЛЕНИЯ", $"Загрузка новой версии v{_latestRelease.Version}...");
+        SetBusy(true, "ЗАГРУЗКА ОБНОВЛЕНИЯ", $"Загрузка версии v{_latestRelease.Version}...");
         BtnUpdate.IsEnabled = false;
         BtnLaunch.IsEnabled = false;
 
@@ -384,11 +427,13 @@ public partial class MainWindow : Window
                 File.Copy(downloadPath, Path.Combine(_appDir, "RustCuiStudio.exe"), overwrite: true);
             }
 
+            string? actualDllSha = ComputeFileSha256(Path.Combine(_appDir, "RustCuiStudio.dll"));
             var vInfo = new VersionFile
             {
                 Version = _latestRelease.Version,
                 UpdatedAt = DateTime.UtcNow.ToString("O"),
-                ReleaseAssetId = _latestRelease.AssetId,
+                AppSha256 = actualDllSha ?? _latestRelease.AppSha256,
+                ReleaseAssetId = _latestRelease.AssetId > 0 ? _latestRelease.AssetId : null,
                 AssetUpdatedAt = _latestRelease.AssetUpdatedAt
             };
             File.WriteAllText(_versionPath, JsonSerializer.Serialize(vInfo, PrettyJsonOpts));
@@ -523,9 +568,29 @@ public partial class MainWindow : Window
     {
         public string Version { get; set; } = "1.0.0";
         public string? UpdatedAt { get; set; }
+        public string? AppSha256 { get; set; }
         public long? ReleaseAssetId { get; set; }
         public string? AssetUpdatedAt { get; set; }
     }
 
-    private sealed record ReleaseInfo(string Version, string DownloadUrl, string AssetName, long Size, long AssetId, string? AssetUpdatedAt);
+    private sealed class UpdateManifest
+    {
+        public string Version { get; set; } = "1.0.0";
+        public string? UpdatedAt { get; set; }
+        public string? AppSha256 { get; set; }
+        public long Size { get; set; }
+        public string? AssetName { get; set; }
+        public string? DownloadUrl { get; set; }
+        public string? Notes { get; set; }
+    }
+
+    private sealed record ReleaseInfo(
+        string Version,
+        string DownloadUrl,
+        string AssetName,
+        long Size,
+        long AssetId,
+        string? AssetUpdatedAt,
+        string? AppSha256,
+        string Notes);
 }

@@ -1,11 +1,14 @@
-# Ignore everything in the workspace except the Launcher project
+# Ignore everything in the workspace except the Launcher, README, and update packages
 *
 
-# Allow .gitignore itself and the RustCuiLauncher directory
+# Allow .gitignore, README.md, RustCuiLauncher source, and updates/ binary packages
 !.gitignore
+!README.md
 !RustCuiLauncher/
 !RustCuiLauncher/*
 !RustCuiLauncher/**/*
+!updates/
+!updates/*
 
 # Ignore build artifacts, IDE files, and user-specific files inside RustCuiLauncher
 RustCuiLauncher/bin/
