@@ -23,8 +23,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION=$(jq -r '.version' updates/latest.json)
-          NOTES=$(jq -r '.notes // "Rust CUI Studio"' updates/latest.json)
+          python3 - << 'EOF'
+          import json
+          with open("updates/latest.json", "r", encoding="utf-8-sig") as f:
+              data = json.load(f)
+          version = str(data["version"]).strip()
+          notes = str(data.get("notes") or "Rust CUI Studio").strip()
+          with open("/tmp/version.txt", "w", encoding="utf-8") as vf:
+              vf.write(version)
+          with open("/tmp/notes.txt", "w", encoding="utf-8") as nf:
+              nf.write(notes)
+          EOF
+
+          VERSION=$(cat /tmp/version.txt)
           TAG="v${VERSION}"
           ZIP="updates/RustCuiStudio-Portable-v${VERSION}.zip"
           SETUP="updates/RustCuiStudio-Portable-Setup-v${VERSION}.exe"
@@ -39,9 +50,9 @@ jobs:
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$LAUNCHER" "$SETUP" "$ZIP" --clobber
-            gh release edit "$TAG" --title "Rust CUI Studio ${TAG}" --notes "$NOTES"
+            gh release edit "$TAG" --title "Rust CUI Studio ${TAG}" --notes-file /tmp/notes.txt
           else
             gh release create "$TAG" "$LAUNCHER" "$SETUP" "$ZIP" \
               --title "Rust CUI Studio ${TAG}" \
-              --notes "$NOTES"
+              --notes-file /tmp/notes.txt
           fi

@@ -1,9 +1,9 @@
-﻿{
-    "size":  302137,
+{
+    "size":  302128,
     "version":  "1.0.0",
     "notes":  "Rust CUI Studio v1.0.0 (Portable): зашифрованный vault ресурсов, автообновление и полный редактор CUI.",
     "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.0.zip",
-    "appSha256":  "e31bb54af44e54d88b22355a33bae85b8e157a9676785d284f4c76e4049dd822",
+    "appSha256":  "abde0d4ee7f1b3d27db449ca2d3edaf39db44ca020fdba4df264721f41fb0b4e",
     "assetName":  "RustCuiStudio-Portable-v1.0.0.zip",
-    "updatedAt":  "2026-12-05T16:55:17.5489408Z"
+    "updatedAt":  "2026-12-05T17:00:08.6707629Z"
 }
