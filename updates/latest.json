@@ -1,10 +1,10 @@
 {
-    "size":  306528,
-    "version":  "1.0.2",
-    "appSha256":  "21ea8b07c1cea1fff6427e35f98cad30fce7f15c0cdf9d2162e7d3d6492670a0",
-    "assetName":  "RustCuiStudio-Portable-v1.0.2.zip",
-    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.2.zip",
-    "zipSha256":  "4068a1eb8e058e40bf591be193d646848a8818ef44359aa7970491c791963d44",
-    "notes":  "Rust CUI Studio v1.0.2 — безопасность и надёжность обновлений.\n\n- Локальный API редактора защищён токеном сессии и проверкой Origin.\n- Лаунчер сверяет SHA-256 архива и RustCuiStudio.dll, обновляется атомарно с откатом.\n- Релизы собираются в CI и публикуются вместе с манифестом.\n- Журналы диагностики, проверка .NET 10 и node-тесты редактора.",
-    "updatedAt":  "2026-12-05T18:26:18.3441229Z"
+  "size": 312371,
+  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.2.zip",
+  "appSha256": "d42989055d6d3acef95ab7ec05ae6a9092f794fd3b72e680f8a5243ba8e5f054",
+  "notes": "Rust CUI Studio v1.0.2 (Portable): зашифрованный vault ресурсов, автообновление и полный редактор CUI.",
+  "zipSha256": "bd34ba9473f12818837f85db987258aaf7275d51df305c909926420c26bda488",
+  "version": "1.0.2",
+  "updatedAt": "2026-12-05T18:27:31.3376089Z",
+  "assetName": "RustCuiStudio-Portable-v1.0.2.zip"
 }
