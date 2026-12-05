@@ -1,22 +1,68 @@
-# Rust CUI Studio — Portable Launcher & Updates
+# Rust CUI Studio
 
-Визуальный редактор CUI-интерфейсов в стиле Figma с автоматическим преобразованием макетов в код C# / JSON (Oxide / ImageLibrary) для серверов Rust.
+**Визуальный редактор CUI-интерфейсов для Rust (Oxide)** — рисуете макет как в Figma, получаете готовый C#-плагин или CUI JSON.
 
-## Варианты запуска
-1. **Только лаунчер (автоматически скачает актуальную версию):**
-   - Скачайте [updates/RustCuiLauncher.exe](updates/RustCuiLauncher.exe), положите в любую папку и запустите.
-2. **Полный оффлайн-установщик:**
-   - Скачайте установщик `RustCuiStudio-Portable-Setup-v*.exe` со [страницы последнего релиза](https://github.com/lumatones/Rust-Cui-Editor/releases/latest) и выберите папку установки.
+<p>
+  <a href="https://github.com/lumatones/Rust-Cui-Editor/releases/latest"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/lumatones/Rust-Cui-Editor?label=release"></a>
+  <img alt="Платформа" src="https://img.shields.io/badge/platform-Windows%20x64-0078D6">
+  <img alt=".NET" src="https://img.shields.io/badge/.NET-10%20Desktop-512BD4">
+</p>
 
-Требуется [.NET 10 Desktop Runtime (x64)](https://dotnet.microsoft.com/download/dotnet/10.0) — лаунчер проверяет его наличие и предлагает установить.
+---
+
+## Возможности
+
+| | |
+|---|---|
+| 🎨 **Редактор как в Figma** | Перетаскивание, снапы, якоря Unity RectTransform, undo/redo, слои и инспектор |
+| ⚡ **Анализатор слоёв** | Определяет роли элементов (кнопка, инпут, скролл, тултип), находит проблемы привязок и исправляет их |
+| 🧩 **Готовые шаблоны** | Магазин, HUD и меню — стартовая точка для любого плагина |
+| 👁 **Живой предпросмотр** | Реальные фон, шрифты, спрайты и разрешения Rust; вкладки, таймеры и кнопки работают |
+| 💻 **4 формата кода** | Полный Oxide-плагин, CuiBuilder, «сырой» CuiElement и CUI JSON |
+| 🖼 **Ресурсы Rust** | База предметов, спрайты, материалы, импорт своих фото и экспорт ImageLibrary |
+| 🔄 **Автообновление** | Portable-лаунчер сам проверяет и устанавливает новые версии |
+
+## Установка
+
+**Вариант 1 — лаунчер (рекомендуется).** Скачайте `RustCuiLauncher.exe` со [страницы последнего релиза](https://github.com/lumatones/Rust-Cui-Editor/releases/latest), положите в любую папку и запустите. Приложение скачается само.
+
+**Вариант 2 — portable-установщик.** Скачайте `RustCuiStudio-Portable-Setup-v*.exe` оттуда же, выберите папку установки и, при желании, ярлык на рабочем столе.
+
+**Требования:** Windows 10/11 x64 и [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Лаунчер проверяет рантайм при старте и предлагает установить.
 
 ## Автообновление
-`RustCuiLauncher.exe` автоматически проверяет наличие новых версий при каждом запуске (через GitHub Releases и `updates/latest.json`), сверяет SHA-256 загруженного архива и `RustCuiStudio.dll` с манифестом и обновляет приложение без участия пользователя.
 
-## Сборка
+Лаунчер сверяется с GitHub Releases и манифестом `updates/latest.json`, проверяет SHA-256 архива и `RustCuiStudio.dll`, затем обновляет приложение атомарно: при любой ошибке остаётся рабочая предыдущая версия.
 
-Версия берётся из `updates/latest.json` (или задаётся явно), релиз собирается workflow `.github/workflows/release.yml` на `windows-latest`:
+## Сборка из исходников
+
+Нужны .NET 10 SDK, PowerShell и `csc.exe` из .NET Framework 4.8 (есть в Windows).
 
 ```powershell
 .\build-release.ps1 -Version 1.0.1
 ```
+
+Скрипт собирает и тестирует оба приложения, шифрует ассеты в vault, компилирует single-file `RustCuiLauncher.exe` и установщик, а результат складывает в `Release/` и `updates/`. Без `-Version` версия берётся из `updates/latest.json`.
+
+Релиз публикуется автоматически workflow `.github/workflows/release.yml` на `windows-latest`: сборка → self-test всех exe → GitHub Release.
+
+### Тесты
+
+```powershell
+cd RustCuiStudio\tests
+node --test tests/model.test.js tests/codegen.test.js
+```
+
+Покрыты математика якорей, шаблоны, импорт CUI JSON и генераторы кода.
+
+## Структура репозитория
+
+```
+RustCuiStudio/      редактор: WPF-хост + локальный веб-UI (wwwroot/js, css, data) + шифрованный vault
+RustCuiLauncher/    portable-лаунчер и автообновлятор
+RustCuiInstaller/   single-file стабы: Launcher.exe и portable-установщик
+updates/            опубликованные сборки и latest.json (источник автообновления)
+build-release.ps1   полный конвейер сборки релиза
+```
+
+Как это работает: `RustCuiStudio.exe` поднимает локальный HTTP-сервер на `127.0.0.1`, отдаёт интерфейс в отдельном окне Edge/Chrome и даёт странице доступ к нативным диалогам и буферу обмена через API с одноразовым токеном сессии.
