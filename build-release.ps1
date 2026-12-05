@@ -11,13 +11,18 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $root
 
 # Single source of truth for the version: explicit -Version, otherwise updates/latest.json
-if (-not $Version) {
-    $manifestPath = Join-Path $root "updates\latest.json"
-    if (Test-Path $manifestPath) {
-        $Version = (Get-Content $manifestPath -Raw | ConvertFrom-Json).version
-    }
+$manifestPath = Join-Path $root "updates\latest.json"
+$existingManifest = $null
+if (Test-Path $manifestPath) {
+    try { $existingManifest = Get-Content $manifestPath -Raw | ConvertFrom-Json } catch { }
 }
+if (-not $Version -and $existingManifest) { $Version = $existingManifest.version }
 if (-not $Version) { $Version = "1.0.0" }
+
+# Keep hand-written release notes when the same version is rebuilt (e.g. in CI)
+if (-not $Notes -and $existingManifest -and $existingManifest.version -eq $Version -and $existingManifest.notes) {
+    $Notes = $existingManifest.notes
+}
 if (-not $Notes) {
     $Notes = "Rust CUI Studio v$Version (Portable): зашифрованный vault ресурсов, автообновление и полный редактор CUI."
 }
