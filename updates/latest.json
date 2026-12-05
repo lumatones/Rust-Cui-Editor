@@ -1,10 +1,10 @@
 {
-    "size":  346158,
-    "version":  "1.0.3",
-    "appSha256":  "3b758733349b71d85b5cc67969b1bd3a421ce6d6c6382ed40ee24c95b1c79164",
-    "assetName":  "RustCuiStudio-Portable-v1.0.3.zip",
-    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.3.zip",
-    "zipSha256":  "4ec408579c86b4bc16e5fadcc47cd23f126134c97c72e2ede14283e9a86f15c1",
-    "notes":  "Rust CUI Studio v1.0.3 — проработанный supply crate в hero и чистый интерфейс.\n\n- 3D: аирдроп-ящик Rust с утопленными панелями, заклёпками, вентиляцией, угловыми накладками, латчами, боковыми ручками и hazard-полосой.\n- Трафаретные R на фронте и крышке, пульсирующий cyan-маячок, студийный свет и мягкая тень.\n- Плавное вращение, наклон, парение и реакция на курсор сохранены.\n- Интерфейс без зелёных pill-плашек: нейтральный SHA-256, скругления 2 px, кнопка внутри дока.\n- Холодный aurora-фон и виньетка без сетки.\n- Сохранены импорт .cs, Oxide / Carbon codegen и атомарные обновления.",
-    "updatedAt":  "2026-12-05T23:23:17.4674641Z"
+  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.3.zip",
+  "size": 352789,
+  "version": "1.0.3",
+  "zipSha256": "06a08a0a9e47597e50ec0c50cb7d0d74fb3311f3b3eaaed79d31bee8df3ab1c6",
+  "notes": "Rust CUI Studio v1.0.3 — проработанный supply crate в hero и чистый интерфейс.\n\n- 3D: аирдроп-ящик Rust с утопленными панелями, заклёпками, вентиляцией, угловыми накладками, латчами, боковыми ручками и hazard-полосой.\n- Трафаретные R на фронте и крышке, пульсирующий cyan-маячок, студийный свет и мягкая тень.\n- Плавное вращение, наклон, парение и реакция на курсор сохранены.\n- Интерфейс без зелёных pill-плашек: нейтральный SHA-256, скругления 2 px, кнопка внутри дока.\n- Холодный aurora-фон и виньетка без сетки.\n- Сохранены импорт .cs, Oxide / Carbon codegen и атомарные обновления.",
+  "appSha256": "b710626c337ef8761dc45918b4fff8218dfc7307b30f5c1ad92eceac79e7956f",
+  "updatedAt": "2026-12-05T23:40:34.0160451Z",
+  "assetName": "RustCuiStudio-Portable-v1.0.3.zip"
 }
