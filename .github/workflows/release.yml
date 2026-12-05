@@ -138,29 +138,37 @@ jobs:
           import json
           import os
           import urllib.request
+          import urllib.error
 
           repo = os.environ["REPO"]
           tag = "v" + os.environ["VERSION"]
+          token = os.environ["GH_TOKEN"]
 
           with open("assets/latest.json", "r", encoding="utf-8-sig") as f:
               data = json.load(f)
-          body = str(data.get("notes") or f"Rust CUI Studio v{data.get('version')}").strip()
+          body = str(data.get("notes") or "Rust CUI Studio v" + str(data.get("version"))).strip()
 
           # json.dumps escapes non-ASCII, so the payload is unambiguous UTF-8
           payload = json.dumps({"body": body}).encode("utf-8")
+          url = "https://api.github.com/repos/" + repo + "/releases/tags/" + tag
           request = urllib.request.Request(
-              f"https://api.github.com/repos/{repo}/releases/tags/{tag}",
+              url,
               data=payload,
               method="PATCH",
               headers={
-                  "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                  "Authorization": "Bearer " + token,
                   "Accept": "application/vnd.github+json",
                   "Content-Type": "application/json",
                   "User-Agent": "rust-cui-release",
               },
           )
-          with urllib.request.urlopen(request) as response:
-              print("release notes updated:", response.status)
+          try:
+              with urllib.request.urlopen(request) as response:
+                  print("release notes updated:", response.status)
+          except urllib.error.HTTPError as error:
+              print("HTTP", error.code, error.reason)
+              print(error.read().decode("utf-8", "replace"))
+              raise
           EOF
 
       - name: Commit published package and manifest
