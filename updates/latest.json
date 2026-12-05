@@ -1,10 +1,10 @@
 {
-    "size":  343724,
+    "size":  343761,
     "version":  "1.0.3",
-    "appSha256":  "76b5ca30494f810c563de575f49c6542df4081a96f59849bf6ab1cc4fb7a9560",
+    "appSha256":  "80ae3f45707e6d7ae91c92f5593d6190ab4985b70fd95c08d1fea84b54f97743",
     "assetName":  "RustCuiStudio-Portable-v1.0.3.zip",
     "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.3.zip",
-    "zipSha256":  "6488a66901893aff4daed3b10721c45065cb4c3da89cb3fc3e5de47e88f7404e",
+    "zipSha256":  "a53cafe3d7b21477f94e938a4b58ba7de235b4b78d3528c691e2cc6912515341",
     "notes":  "Rust CUI Studio v1.0.3 — реалистичный рубиновый hero, острые поверхности и чистый фон.\n\n- Полностью убраны blueprint-сетка, орбиты, HUD-засечки и зелёные pill-плашки.\n- 3D: рубиновый brilliant cut (24 грани в поясе, 3 яруса короны, 2 яруса павильона) со студийным светом и бликами.\n- Статус — точка + текст; SHA-256 — нейтральный прямоугольный бейдж.\n- Скругления сведены к 2 px: карточки, кнопки, док и окно выглядят собранно и «промышленно».\n- Кнопка «Запустить Studio» больше не выходит за док; исправлена геометрия нижней панели.\n- Холодный aurora-фон с тёплой подсветкой под кристаллом и мягкой виньеткой.\n- Сохранены импорт .cs, Oxide / Carbon codegen и атомарные обновления.",
-    "updatedAt":  "2026-12-05T22:47:07.4380313Z"
+    "updatedAt":  "2026-12-05T22:50:56.6886930Z"
 }

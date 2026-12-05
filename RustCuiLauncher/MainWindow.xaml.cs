@@ -404,7 +404,8 @@ public partial class MainWindow : Window
         var table = CreateGemRing(tableY, tableRadius, sides, 0.5);
         var crown = CreateGemRing(crownRingY, crownRingRadius, sides, 0);
         var bezel = CreateGemRing(bezelY, bezelRadius, sides, 0.5);
-        var girdle = CreateGemRing(0, girdleRadius, sides, 0);
+        var girdleTop = CreateGemRing(0.035, girdleRadius, sides, 0);
+        var girdleBottom = CreateGemRing(-0.035, girdleRadius, sides, 0);
         var pavilion = CreateGemRing(pavilionRingY, pavilionRingRadius, sides, 0);
         var tableCenter = new Point3D(0, tableY, 0);
         var culet = new Point3D(0, culetY, 0);
@@ -426,11 +427,14 @@ public partial class MainWindow : Window
             AddGemFace(positions, normals, indices, crown[i], bezel[i], bezel[next], interior);
             AddGemFace(positions, normals, indices, crown[i], bezel[next], crown[next], interior);
 
-            AddGemFace(positions, normals, indices, bezel[i], girdle[i], girdle[next], interior);
-            AddGemFace(positions, normals, indices, bezel[i], girdle[next], bezel[next], interior);
+            AddGemFace(positions, normals, indices, bezel[i], girdleTop[i], girdleTop[next], interior);
+            AddGemFace(positions, normals, indices, bezel[i], girdleTop[next], bezel[next], interior);
 
-            AddGemFace(positions, normals, indices, girdle[i], pavilion[i], pavilion[next], interior);
-            AddGemFace(positions, normals, indices, girdle[i], pavilion[next], girdle[next], interior);
+            AddGemFace(positions, normals, indices, girdleTop[i], girdleBottom[i], girdleBottom[next], interior);
+            AddGemFace(positions, normals, indices, girdleTop[i], girdleBottom[next], girdleTop[next], interior);
+
+            AddGemFace(positions, normals, indices, girdleBottom[i], pavilion[i], pavilion[next], interior);
+            AddGemFace(positions, normals, indices, girdleBottom[i], pavilion[next], girdleBottom[next], interior);
 
             AddGemFace(positions, normals, indices, pavilion[i], culet, pavilion[next], interior);
         }
@@ -490,7 +494,7 @@ public partial class MainWindow : Window
     {
         var material = new MaterialGroup();
         material.Children.Add(new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(112, 18, 26))));
-        material.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromRgb(255, 240, 230)), 150));
+        material.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromRgb(255, 233, 218)), 220));
         material.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromRgb(150, 220, 255)), 28));
         material.Children.Add(new EmissiveMaterial(new SolidColorBrush(Color.FromArgb(12, 255, 42, 30))));
         return material;
