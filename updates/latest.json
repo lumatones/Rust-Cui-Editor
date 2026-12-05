@@ -1,10 +1,10 @@
 {
-    "size":  334312,
-    "version":  "1.0.2",
-    "appSha256":  "f716a67405ebf56df1979335207b61015cabb011c840f3217eaf765e10d1ab95",
-    "assetName":  "RustCuiStudio-Portable-v1.0.2.zip",
-    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.2.zip",
-    "zipSha256":  "17535087074ec8c10a95835d075f99b43c71aaedabfc9637c9544e900a083bfd",
-    "notes":  "Rust CUI Studio v1.0.2 — импорт CUI-плагинов и обновлённый интерфейс.\n\n- Рекурсивная экспансия helper-методов: AddBox/AddBg/AddLabel/AddButton/AddRaw и Create* с подстановкой параметров.\n- Учёт локальных const/var, конфигов, Dictionary-цветов, enum-значений и DefaultConfig.\n- Корректная иерархия для VRMainMenu, TrollTax, EnchantedCup, RaidBlock, RFTeleports и Trade.\n- Выбор активной ветки if/else при импорте и разделение повторяющихся экранов/вариантов.\n- Плейсхолдеры отсутствующих ImageLibrary-картинок больше не заливают макет белыми блоками.\n- Обновлённый дизайн: стеклянные панели, адаптивный topbar и улучшенный инспектор.\n- Планы развития: ROADMAP.md.",
-    "updatedAt":  "2026-12-05T20:33:08.3776738Z"
+  "version": "1.0.2",
+  "zipSha256": "2c37ba1221510bbc08dbf36b330e17ee1965ce9095bc9e4179fb5acf2ffc95f5",
+  "notes": "Rust CUI Studio v1.0.2 — импорт CUI-плагинов и обновлённый интерфейс.\n\n- Рекурсивная экспансия helper-методов: AddBox/AddBg/AddLabel/AddButton/AddRaw и Create* с подстановкой параметров.\n- Учёт локальных const/var, конфигов, Dictionary-цветов, enum-значений и DefaultConfig.\n- Корректная иерархия для VRMainMenu, TrollTax, EnchantedCup, RaidBlock, RFTeleports и Trade.\n- Выбор активной ветки if/else при импорте и разделение повторяющихся экранов/вариантов.\n- Плейсхолдеры отсутствующих ImageLibrary-картинок больше не заливают макет белыми блоками.\n- Обновлённый дизайн: стеклянные панели, адаптивный topbar и улучшенный инспектор.\n- Планы развития: ROADMAP.md.",
+  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.2.zip",
+  "updatedAt": "2026-12-05T20:47:44.4949249Z",
+  "assetName": "RustCuiStudio-Portable-v1.0.2.zip",
+  "size": 340015,
+  "appSha256": "188fa3d67caa312515fe79f4c2e7c1429f29c08245c00435cd2b2dc70d87a4ce"
 }
