@@ -121,55 +121,12 @@ jobs:
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${ASSETS[@]}" --clobber
-            gh release edit "$TAG" --title "Rust CUI Studio ${TAG}" --notes ""
+            gh release edit "$TAG" --title "Rust CUI Studio ${TAG}" --notes "Release v${VERSION}"
           else
             gh release create "$TAG" "${ASSETS[@]}" \
               --title "Rust CUI Studio ${TAG}" \
-              --notes ""
+              --notes "Release v${VERSION}"
           fi
-
-      - name: Set release notes from manifest
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-          VERSION: ${{ needs.build.outputs.version }}
-        run: |
-          python3 - <<'EOF'
-          import json
-          import os
-          import urllib.request
-          import urllib.error
-
-          repo = os.environ["REPO"]
-          tag = "v" + os.environ["VERSION"]
-          token = os.environ["GH_TOKEN"]
-
-          with open("assets/latest.json", "r", encoding="utf-8-sig") as f:
-              data = json.load(f)
-          body = str(data.get("notes") or "Rust CUI Studio v" + str(data.get("version"))).strip()
-
-          # json.dumps escapes non-ASCII, so the payload is unambiguous UTF-8
-          payload = json.dumps({"body": body}).encode("utf-8")
-          url = "https://api.github.com/repos/" + repo + "/releases/tags/" + tag
-          request = urllib.request.Request(
-              url,
-              data=payload,
-              method="PATCH",
-              headers={
-                  "Authorization": "Bearer " + token,
-                  "Accept": "application/vnd.github+json",
-                  "Content-Type": "application/json",
-                  "User-Agent": "rust-cui-release",
-              },
-          )
-          try:
-              with urllib.request.urlopen(request) as response:
-                  print("release notes updated:", response.status)
-          except urllib.error.HTTPError as error:
-              print("HTTP", error.code, error.reason)
-              print(error.read().decode("utf-8", "replace"))
-              raise
-          EOF
 
       - name: Commit published package and manifest
         env:
