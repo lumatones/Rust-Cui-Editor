@@ -68,14 +68,20 @@ jobs:
         shell: pwsh
         run: ./build-release.ps1 -Version "${{ steps.version.outputs.value }}"
 
+      - name: Stage release assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force staging | Out-Null
+          Copy-Item Release/RustCuiLauncher.exe staging/
+          Copy-Item "Release/RustCuiStudio-Portable-v*.zip" staging/
+          Copy-Item "Release/RustCuiStudio-Portable-Setup-v*.exe" staging/
+          Copy-Item updates/latest.json staging/
+
       - name: Upload release assets
         uses: actions/upload-artifact@v4
         with:
           name: release
-          path: |
-            Release/RustCuiLauncher.exe
-            Release/RustCuiStudio-Portable-v*.zip
-            Release/RustCuiStudio-Portable-Setup-v*.exe
+          path: staging/
           if-no-files-found: error
 
   publish:
@@ -135,3 +141,27 @@ jobs:
           fi
 
           rm -f "$NOTES_FILE"
+
+      - name: Commit published package and manifest
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          cp assets/RustCuiLauncher.exe updates/
+          cp "assets/RustCuiStudio-Portable-Setup-v${VERSION}.exe" updates/
+          cp "assets/RustCuiStudio-Portable-v${VERSION}.zip" updates/
+          cp assets/latest.json updates/latest.json
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add updates
+
+          if git diff --cached --quiet; then
+            echo "Manifest already up to date"
+            exit 0
+          fi
+
+          git commit -m "Publish v${VERSION} package and manifest [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
