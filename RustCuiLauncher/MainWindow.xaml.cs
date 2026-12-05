@@ -38,7 +38,8 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
-        _baseDir = AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        _baseDir = (App.OverrideBaseDir ?? AppContext.BaseDirectory)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         _appDir = Path.Combine(_baseDir, "app");
         _configPath = Path.Combine(_baseDir, "launcher.config.json");
         _versionPath = Path.Combine(_appDir, "version.json");
