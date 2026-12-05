@@ -28,15 +28,12 @@ public partial class MainWindow : Window
     private LauncherConfig _config = new();
     private ReleaseInfo? _latestRelease;
     private bool _isBusy;
-    private const double HeroBaseTiltX = -10;
-    private const double HeroBaseTiltY = 16;
+    private const double HeroBaseTiltX = 8;
+    private const double HeroBaseTiltY = 20;
     private AxisAngleRotation3D? _heroSpin;
     private AxisAngleRotation3D? _heroTiltX;
     private AxisAngleRotation3D? _heroTiltY;
     private AxisAngleRotation3D? _heroSway;
-    private AxisAngleRotation3D? _heroRingSpinA;
-    private AxisAngleRotation3D? _heroRingSpinB;
-    private AxisAngleRotation3D? _heroShardSpin;
     private TranslateTransform3D? _heroBob;
 
     private static readonly Brush DotReady = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#3ECF8E"));
@@ -189,6 +186,35 @@ public partial class MainWindow : Window
         HeroVisualScale.BeginAnimation(ScaleTransform.ScaleXProperty, Motion(0.92, 1, 520, 120));
         HeroVisualScale.BeginAnimation(ScaleTransform.ScaleYProperty, Motion(0.92, 1, 520, 120));
         HeroVisualTranslate.BeginAnimation(TranslateTransform.YProperty, Motion(10, 0, 420, 120));
+
+        var warmDriftX = new DoubleAnimation(-26, 22, new Duration(TimeSpan.FromSeconds(13)))
+        {
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        };
+        var warmDriftY = new DoubleAnimation(-12, 16, new Duration(TimeSpan.FromSeconds(16)))
+        {
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        };
+        var coolDriftX = new DoubleAnimation(20, -24, new Duration(TimeSpan.FromSeconds(17)))
+        {
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        };
+        var coolDriftY = new DoubleAnimation(14, -12, new Duration(TimeSpan.FromSeconds(14)))
+        {
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        };
+        AuroraWarmTranslate.BeginAnimation(TranslateTransform.XProperty, warmDriftX);
+        AuroraWarmTranslate.BeginAnimation(TranslateTransform.YProperty, warmDriftY);
+        AuroraCoolTranslate.BeginAnimation(TranslateTransform.XProperty, coolDriftX);
+        AuroraCoolTranslate.BeginAnimation(TranslateTransform.YProperty, coolDriftY);
     }
 
     private void AnimatePanelIn(FrameworkElement panel, TranslateTransform transform)
@@ -247,44 +273,47 @@ public partial class MainWindow : Window
 
         var viewport = new Viewport3D
         {
-            Width = 384,
-            Height = 344,
+            Width = 430,
+            Height = 366,
             ClipToBounds = true,
             IsHitTestVisible = false,
             Camera = new PerspectiveCamera
             {
-                Position = new Point3D(0, 0.18, 4.5),
-                LookDirection = new Vector3D(0, -0.04, -1),
+                Position = new Point3D(0, 0.35, 4.6),
+                LookDirection = new Vector3D(0, -0.07, -1),
                 UpDirection = new Vector3D(0, 1, 0),
-                FieldOfView = 39
+                FieldOfView = 38
             }
         };
 
-        // Key / fill / rim lighting keeps every gem facet readable while the
-        // rust and cyan rims echo the product palette.
-        viewport.Children.Add(new ModelVisual3D { Content = new AmbientLight(Color.FromRgb(46, 57, 73)) });
+        // Cinematic three-point lighting: warm key, cool rim and ember bounce.
+        viewport.Children.Add(new ModelVisual3D { Content = new AmbientLight(Color.FromRgb(26, 24, 28)) });
         viewport.Children.Add(new ModelVisual3D
         {
-            Content = new DirectionalLight(Color.FromRgb(255, 241, 228), new Vector3D(-1.1, -1.3, -1.4))
+            Content = new DirectionalLight(Color.FromRgb(255, 240, 224), new Vector3D(-0.8, -1.3, -1.2))
         });
         viewport.Children.Add(new ModelVisual3D
         {
-            Content = new DirectionalLight(Color.FromRgb(96, 190, 255), new Vector3D(1.2, 0.5, -0.9))
+            Content = new DirectionalLight(Color.FromRgb(127, 208, 255), new Vector3D(1.1, 0.2, -1.0))
         });
         viewport.Children.Add(new ModelVisual3D
         {
-            Content = new DirectionalLight(Color.FromRgb(255, 138, 104), new Vector3D(0.4, 0.8, 1))
+            Content = new DirectionalLight(Color.FromRgb(255, 106, 60), new Vector3D(0.1, 1.0, 0.8))
         });
         viewport.Children.Add(new ModelVisual3D
         {
-            Content = new PointLight(Color.FromRgb(226, 95, 70), new Point3D(-2.4, 1.6, 2.2)) { Range = 14 }
+            Content = new PointLight(Color.FromRgb(255, 128, 82), new Point3D(-1.8, 1.8, 2.5)) { Range = 15 }
+        });
+        viewport.Children.Add(new ModelVisual3D
+        {
+            Content = new PointLight(Color.FromRgb(150, 220, 255), new Point3D(1.9, 0.4, 2.8)) { Range = 11 }
         });
 
         _heroSpin = new AxisAngleRotation3D(new Vector3D(0, 1, 0), 18);
         _heroTiltX = new AxisAngleRotation3D(new Vector3D(1, 0, 0), HeroBaseTiltX);
         _heroTiltY = new AxisAngleRotation3D(new Vector3D(0, 1, 0), HeroBaseTiltY);
         _heroSway = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0);
-        _heroBob = new TranslateTransform3D(0, 0, 0);
+        _heroBob = new TranslateTransform3D();
 
         var transforms = new Transform3DGroup();
         transforms.Children.Add(new RotateTransform3D(_heroSway));
@@ -293,130 +322,61 @@ public partial class MainWindow : Window
         transforms.Children.Add(new RotateTransform3D(_heroSpin));
         transforms.Children.Add(_heroBob);
 
-        var material = CreateGemMaterial();
-        var gemGroup = new Model3DGroup();
-        gemGroup.Children.Add(new GeometryModel3D
+        var gemGeometry = CreateGemGeometry();
+        var gemMaterial = CreateGemMaterial();
+        var gem = new GeometryModel3D
         {
-            Geometry = CreateGemGeometry(),
-            Material = material,
-            BackMaterial = material
-        });
-
-        var warmEdge = CreateEdgeMaterial(Color.FromRgb(255, 163, 122), 150);
-        var coolEdge = CreateEdgeMaterial(Color.FromRgb(96, 214, 255), 170);
-        foreach (var edge in CreateGemEdges())
-        {
-            var edgeMaterial = edge.IsWarm ? warmEdge : coolEdge;
-            gemGroup.Children.Add(new GeometryModel3D
-            {
-                Geometry = CreateBeamGeometry(edge.A, edge.B, edge.Radius),
-                Material = edgeMaterial,
-                BackMaterial = edgeMaterial
-            });
-        }
-
-        gemGroup.Transform = transforms;
-        viewport.Children.Add(new ModelVisual3D { Content = gemGroup });
-
-        // Gyroscope rings give the hero a sense of orbit and depth.
-        var ringCool = CreateEdgeMaterial(Color.FromRgb(58, 168, 224), 82);
-        var ringWarm = CreateEdgeMaterial(Color.FromRgb(214, 116, 84), 64);
-
-        _heroRingSpinA = new AxisAngleRotation3D(new Vector3D(0, 1, 0), 0);
-        var ringA = new Transform3DGroup();
-        ringA.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(1, 0, 0), 74)));
-        ringA.Children.Add(new RotateTransform3D(_heroRingSpinA));
-        var ringGroupA = new Model3DGroup
-        {
-            Transform = ringA
+            Geometry = gemGeometry,
+            Material = gemMaterial,
+            BackMaterial = gemMaterial,
+            Transform = transforms
         };
-        ringGroupA.Children.Add(new GeometryModel3D
-        {
-            Geometry = CreateTorusGeometry(1.34, 0.005, 128, 8),
-            Material = ringCool,
-            BackMaterial = ringCool
-        });
-        viewport.Children.Add(new ModelVisual3D { Content = ringGroupA });
+        viewport.Children.Add(new ModelVisual3D { Content = gem });
 
-        _heroRingSpinB = new AxisAngleRotation3D(new Vector3D(0, 1, 0), 0);
-        var ringB = new Transform3DGroup();
-        ringB.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 0, 1), -58)));
-        ringB.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(1, 0, 0), 22)));
-        ringB.Children.Add(new RotateTransform3D(_heroRingSpinB));
-        var ringGroupB = new Model3DGroup
-        {
-            Transform = ringB
-        };
-        ringGroupB.Children.Add(new GeometryModel3D
-        {
-            Geometry = CreateTorusGeometry(1.58, 0.0045, 128, 8),
-            Material = ringWarm,
-            BackMaterial = ringWarm
-        });
-        viewport.Children.Add(new ModelVisual3D { Content = ringGroupB });
+        // A faint mirrored copy reads as a glossy floor reflection.
+        var reflectionMaterial = new MaterialGroup();
+        reflectionMaterial.Children.Add(new DiffuseMaterial(new SolidColorBrush(Color.FromArgb(46, 112, 18, 26))));
+        reflectionMaterial.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromArgb(24, 255, 240, 230)), 80));
+        reflectionMaterial.Children.Add(new EmissiveMaterial(new SolidColorBrush(Color.FromArgb(6, 255, 42, 30))));
 
-        // A handful of drifting shards add parallax around the crystal.
-        _heroShardSpin = new AxisAngleRotation3D(new Vector3D(0, 1, 0), 0);
-        var shardGroup = new Model3DGroup
+        var reflectionTransforms = new Transform3DGroup();
+        reflectionTransforms.Children.Add(new RotateTransform3D(_heroSway));
+        reflectionTransforms.Children.Add(new RotateTransform3D(_heroTiltX));
+        reflectionTransforms.Children.Add(new RotateTransform3D(_heroTiltY));
+        reflectionTransforms.Children.Add(new RotateTransform3D(_heroSpin));
+        reflectionTransforms.Children.Add(_heroBob);
+        reflectionTransforms.Children.Add(new ScaleTransform3D(1, -1, 1));
+        reflectionTransforms.Children.Add(new TranslateTransform3D(0, -2.6, 0));
+
+        var reflection = new GeometryModel3D
         {
-            Transform = new RotateTransform3D(_heroShardSpin)
+            Geometry = gemGeometry,
+            Material = reflectionMaterial,
+            BackMaterial = reflectionMaterial,
+            Transform = reflectionTransforms
         };
-        var shardCool = CreateEdgeMaterial(Color.FromRgb(72, 138, 176), 80);
-        var shardWarm = CreateEdgeMaterial(Color.FromRgb(176, 100, 74), 68);
-        for (int i = 0; i < 6; i++)
-        {
-            double angle = i * 2.399963229728653;
-            double radius = 1.22 + 0.22 * Math.Sin(i * 1.7);
-            double height = Math.Cos(i * 1.31) * 0.82;
-            double size = 0.032 + 0.012 * (i % 3);
-            var shardMaterial = i % 3 == 0 ? shardWarm : shardCool;
-            var shard = new GeometryModel3D
-            {
-                Geometry = CreateShardGeometry(size),
-                Material = shardMaterial,
-                BackMaterial = shardMaterial,
-                Transform = new TranslateTransform3D(
-                    Math.Cos(angle) * radius,
-                    height,
-                    Math.Sin(angle) * radius)
-            };
-            shardGroup.Children.Add(shard);
-        }
-        viewport.Children.Add(new ModelVisual3D { Content = shardGroup });
+        viewport.Children.Add(new ModelVisual3D { Content = reflection });
+
+        Hero3DHost.Content = viewport;
 
         Hero3DHost.Content = viewport;
 
         if (!MotionEnabled) return;
 
         _heroSpin.BeginAnimation(AxisAngleRotation3D.AngleProperty,
-            new DoubleAnimation(18, 378, new Duration(TimeSpan.FromSeconds(20)))
+            new DoubleAnimation(18, 378, new Duration(TimeSpan.FromSeconds(22)))
             {
                 RepeatBehavior = RepeatBehavior.Forever
             });
         _heroSway.BeginAnimation(AxisAngleRotation3D.AngleProperty,
-            new DoubleAnimation(-4, 4, new Duration(TimeSpan.FromSeconds(4.6)))
+            new DoubleAnimation(-3.5, 3.5, new Duration(TimeSpan.FromSeconds(5.2)))
             {
                 AutoReverse = true,
                 RepeatBehavior = RepeatBehavior.Forever,
                 EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
             });
-        _heroRingSpinA!.BeginAnimation(AxisAngleRotation3D.AngleProperty,
-            new DoubleAnimation(0, 360, new Duration(TimeSpan.FromSeconds(26)))
-            {
-                RepeatBehavior = RepeatBehavior.Forever
-            });
-        _heroRingSpinB!.BeginAnimation(AxisAngleRotation3D.AngleProperty,
-            new DoubleAnimation(0, -360, new Duration(TimeSpan.FromSeconds(34)))
-            {
-                RepeatBehavior = RepeatBehavior.Forever
-            });
-        _heroShardSpin!.BeginAnimation(AxisAngleRotation3D.AngleProperty,
-            new DoubleAnimation(0, -360, new Duration(TimeSpan.FromSeconds(48)))
-            {
-                RepeatBehavior = RepeatBehavior.Forever
-            });
         _heroBob.BeginAnimation(TranslateTransform3D.OffsetYProperty,
-            new DoubleAnimation(-0.045, 0.045, new Duration(TimeSpan.FromSeconds(3.2)))
+            new DoubleAnimation(-0.05, 0.05, new Duration(TimeSpan.FromSeconds(3.4)))
             {
                 AutoReverse = true,
                 RepeatBehavior = RepeatBehavior.Forever,
@@ -426,44 +386,53 @@ public partial class MainWindow : Window
 
     private static MeshGeometry3D CreateGemGeometry()
     {
-        const int sides = 10;
-        const double tableY = 0.64;
-        const double girdleY = 0.03;
-        const double culetY = -1.04;
-        const double tableRadius = 0.46;
-        const double girdleRadius = 1.02;
+        // A 16-sided brilliant cut with three crown tiers and two pavilion
+        // tiers. Many small flat facets read like a real cut stone under the
+        // moving studio lights.
+        const int sides = 24;
+        const double tableY = 0.62;
+        const double tableRadius = 0.42;
+        const double crownRingY = 0.4;
+        const double crownRingRadius = 0.72;
+        const double bezelY = 0.16;
+        const double bezelRadius = 0.94;
+        const double girdleRadius = 1.0;
+        const double pavilionRingY = -0.5;
+        const double pavilionRingRadius = 0.62;
+        const double culetY = -1.22;
 
-        var table = new Point3D[sides];
-        var girdle = new Point3D[sides];
-        for (int i = 0; i < sides; i++)
-        {
-            double angle = (i + 0.5) * 2 * Math.PI / sides;
-            double cos = Math.Cos(angle);
-            double sin = Math.Sin(angle);
-            table[i] = new Point3D(cos * tableRadius, tableY, sin * tableRadius);
-            girdle[i] = new Point3D(cos * girdleRadius, girdleY, sin * girdleRadius);
-        }
+        var table = CreateGemRing(tableY, tableRadius, sides, 0.5);
+        var crown = CreateGemRing(crownRingY, crownRingRadius, sides, 0);
+        var bezel = CreateGemRing(bezelY, bezelRadius, sides, 0.5);
+        var girdle = CreateGemRing(0, girdleRadius, sides, 0);
+        var pavilion = CreateGemRing(pavilionRingY, pavilionRingRadius, sides, 0);
+        var tableCenter = new Point3D(0, tableY, 0);
+        var culet = new Point3D(0, culetY, 0);
+        var interior = new Point3D(0, 0, 0);
 
         var positions = new Point3DCollection();
         var normals = new Vector3DCollection();
         var indices = new Int32Collection();
-        var interior = new Point3D(0, 0, 0);
-        var tableCenter = new Point3D(0, tableY, 0);
-        var culet = new Point3D(0, culetY, 0);
 
         for (int i = 0; i < sides; i++)
         {
             int next = (i + 1) % sides;
 
-            // Flat table.
-            AddFace(positions, normals, indices, tableCenter, table[i], table[next], interior);
+            AddGemFace(positions, normals, indices, tableCenter, table[i], table[next], interior);
 
-            // Crown: two triangles per segment create crisp adjacent facets.
-            AddFace(positions, normals, indices, table[i], girdle[i], girdle[next], interior);
-            AddFace(positions, normals, indices, table[i], girdle[next], table[next], interior);
+            AddGemFace(positions, normals, indices, table[i], crown[i], crown[next], interior);
+            AddGemFace(positions, normals, indices, table[i], crown[next], table[next], interior);
 
-            // Pavilion.
-            AddFace(positions, normals, indices, girdle[i], culet, girdle[next], interior);
+            AddGemFace(positions, normals, indices, crown[i], bezel[i], bezel[next], interior);
+            AddGemFace(positions, normals, indices, crown[i], bezel[next], crown[next], interior);
+
+            AddGemFace(positions, normals, indices, bezel[i], girdle[i], girdle[next], interior);
+            AddGemFace(positions, normals, indices, bezel[i], girdle[next], bezel[next], interior);
+
+            AddGemFace(positions, normals, indices, girdle[i], pavilion[i], pavilion[next], interior);
+            AddGemFace(positions, normals, indices, girdle[i], pavilion[next], girdle[next], interior);
+
+            AddGemFace(positions, normals, indices, pavilion[i], culet, pavilion[next], interior);
         }
 
         return new MeshGeometry3D
@@ -474,7 +443,18 @@ public partial class MainWindow : Window
         };
     }
 
-    private static void AddFace(
+    private static Point3D[] CreateGemRing(double y, double radius, int sides, double offset)
+    {
+        var ring = new Point3D[sides];
+        for (int i = 0; i < sides; i++)
+        {
+            double angle = (i + offset) * 2 * Math.PI / sides;
+            ring[i] = new Point3D(Math.Cos(angle) * radius, y, Math.Sin(angle) * radius);
+        }
+        return ring;
+    }
+
+    private static void AddGemFace(
         Point3DCollection positions,
         Vector3DCollection normals,
         Int32Collection indices,
@@ -494,13 +474,13 @@ public partial class MainWindow : Window
             normal = -normal;
         }
 
+        int start = positions.Count;
         positions.Add(a);
         positions.Add(b);
         positions.Add(c);
         normals.Add(normal);
         normals.Add(normal);
         normals.Add(normal);
-        int start = indices.Count;
         indices.Add(start);
         indices.Add(start + 1);
         indices.Add(start + 2);
@@ -509,154 +489,11 @@ public partial class MainWindow : Window
     private static Material CreateGemMaterial()
     {
         var material = new MaterialGroup();
-        material.Children.Add(new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(78, 99, 126))));
-        material.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromRgb(226, 246, 255)), 160));
-        material.Children.Add(new EmissiveMaterial(new SolidColorBrush(Color.FromArgb(26, 62, 150, 220))));
+        material.Children.Add(new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(112, 18, 26))));
+        material.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromRgb(255, 240, 230)), 150));
+        material.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromRgb(150, 220, 255)), 28));
+        material.Children.Add(new EmissiveMaterial(new SolidColorBrush(Color.FromArgb(12, 255, 42, 30))));
         return material;
-    }
-
-    private static Material CreateEdgeMaterial(Color color, byte emissiveAlpha)
-    {
-        var material = new MaterialGroup();
-        material.Children.Add(new DiffuseMaterial(new SolidColorBrush(color)));
-        material.Children.Add(new EmissiveMaterial(new SolidColorBrush(
-            Color.FromArgb(emissiveAlpha, color.R, color.G, color.B))));
-        return material;
-    }
-
-    private static IEnumerable<(Point3D A, Point3D B, bool IsWarm, double Radius)> CreateGemEdges()
-    {
-        const int sides = 10;
-        const double tableY = 0.64;
-        const double girdleY = 0.03;
-        const double culetY = -1.04;
-        const double tableRadius = 0.46;
-        const double girdleRadius = 1.02;
-
-        var table = new Point3D[sides];
-        var girdle = new Point3D[sides];
-        for (int i = 0; i < sides; i++)
-        {
-            double angle = (i + 0.5) * 2 * Math.PI / sides;
-            table[i] = new Point3D(Math.Cos(angle) * tableRadius, tableY, Math.Sin(angle) * tableRadius);
-            girdle[i] = new Point3D(Math.Cos(angle) * girdleRadius, girdleY, Math.Sin(angle) * girdleRadius);
-        }
-
-        var culet = new Point3D(0, culetY, 0);
-        for (int i = 0; i < sides; i++)
-        {
-            int next = (i + 1) % sides;
-            yield return (table[i], table[next], true, 0.0055);
-            yield return (table[i], girdle[i], true, 0.0055);
-            yield return (girdle[i], girdle[next], false, 0.0085);
-            yield return (girdle[i], culet, false, 0.0065);
-        }
-    }
-
-    private static MeshGeometry3D CreateTorusGeometry(
-        double majorRadius,
-        double tubeRadius,
-        int majorSegments,
-        int minorSegments)
-    {
-        var mesh = new MeshGeometry3D();
-        for (int i = 0; i <= majorSegments; i++)
-        {
-            double u = i * 2 * Math.PI / majorSegments;
-            double cosU = Math.Cos(u);
-            double sinU = Math.Sin(u);
-            for (int j = 0; j <= minorSegments; j++)
-            {
-                double v = j * 2 * Math.PI / minorSegments;
-                double cosV = Math.Cos(v);
-                double sinV = Math.Sin(v);
-                double radius = majorRadius + tubeRadius * cosV;
-                mesh.Positions.Add(new Point3D(radius * cosU, tubeRadius * sinV, radius * sinU));
-                mesh.Normals.Add(new Vector3D(cosV * cosU, sinV, cosV * sinU));
-            }
-        }
-
-        int stride = minorSegments + 1;
-        for (int i = 0; i < majorSegments; i++)
-        {
-            for (int j = 0; j < minorSegments; j++)
-            {
-                int a = i * stride + j;
-                int b = a + stride;
-                mesh.TriangleIndices.Add(a);
-                mesh.TriangleIndices.Add(b);
-                mesh.TriangleIndices.Add(a + 1);
-                mesh.TriangleIndices.Add(a + 1);
-                mesh.TriangleIndices.Add(b);
-                mesh.TriangleIndices.Add(b + 1);
-            }
-        }
-
-        return mesh;
-    }
-
-    private static MeshGeometry3D CreateShardGeometry(double size)
-    {
-        Point3D[] points =
-        {
-            new(0, size, 0),
-            new(size * 0.94, -size * 0.33, 0),
-            new(-size * 0.47, -size * 0.33, size * 0.82),
-            new(-size * 0.47, -size * 0.33, -size * 0.82)
-        };
-        int[][] faces =
-        {
-            new[] { 0, 1, 2 }, new[] { 0, 2, 3 }, new[] { 0, 3, 1 }, new[] { 1, 3, 2 }
-        };
-
-        var positions = new Point3DCollection();
-        var normals = new Vector3DCollection();
-        var indices = new Int32Collection();
-        var interior = new Point3D(0, 0, 0);
-        foreach (var face in faces)
-            AddFace(positions, normals, indices, points[face[0]], points[face[1]], points[face[2]], interior);
-
-        return new MeshGeometry3D
-        {
-            Positions = positions,
-            Normals = normals,
-            TriangleIndices = indices
-        };
-    }
-
-    private static MeshGeometry3D CreateBeamGeometry(Point3D a, Point3D b, double radius)
-    {
-        var direction = b - a;
-        direction.Normalize();
-        var reference = Math.Abs(Vector3D.DotProduct(direction, new Vector3D(0, 1, 0))) > 0.92
-            ? new Vector3D(1, 0, 0)
-            : new Vector3D(0, 1, 0);
-        var right = Vector3D.CrossProduct(direction, reference);
-        right.Normalize();
-        right *= radius;
-        var up = Vector3D.CrossProduct(right, direction);
-        up.Normalize();
-        up *= radius;
-
-        Point3D[] corners =
-        {
-            a + right + up, a - right + up, a - right - up, a + right - up,
-            b + right + up, b - right + up, b - right - up, b + right - up
-        };
-        int[] triangles =
-        {
-            0, 1, 2, 0, 2, 3,   // start cap
-            4, 6, 5, 4, 7, 6,   // end cap
-            0, 4, 5, 0, 5, 1,   // side
-            1, 5, 6, 1, 6, 2,
-            2, 6, 7, 2, 7, 3,
-            3, 7, 4, 3, 4, 0
-        };
-
-        var mesh = new MeshGeometry3D();
-        foreach (var point in corners) mesh.Positions.Add(point);
-        foreach (var index in triangles) mesh.TriangleIndices.Add(index);
-        return mesh;
     }
 
     private void HeroVisual_MouseMove(object sender, MouseEventArgs e)
