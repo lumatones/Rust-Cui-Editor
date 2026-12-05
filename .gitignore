@@ -1,0 +1,16 @@
+# Ignore everything in the workspace except the Launcher project
+*
+
+# Allow .gitignore itself and the RustCuiLauncher directory
+!.gitignore
+!RustCuiLauncher/
+!RustCuiLauncher/*
+!RustCuiLauncher/**/*
+
+# Ignore build artifacts, IDE files, and user-specific files inside RustCuiLauncher
+RustCuiLauncher/bin/
+RustCuiLauncher/obj/
+RustCuiLauncher/dist/
+RustCuiLauncher/.vs/
+RustCuiLauncher/*.user
+RustCuiLauncher/*.pdb
