@@ -5,6 +5,9 @@ using System.Security.Cryptography;
 
 namespace RustCuiStudio;
 
+// The AES/HMAC keys are generated per build but embedded in the application. This is
+// packaging obfuscation that discourages casual asset copying; it is not a secret that
+// can resist a determined reverse engineer.
 internal static class AssetVault
 {
     public static IReadOnlyDictionary<string, byte[]>? LoadInMemory(Assembly assembly)

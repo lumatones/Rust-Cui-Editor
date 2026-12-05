@@ -2,6 +2,7 @@
     const M = window.CuiModel;
     const A = window.CuiAnalyzer;
     const CG = window.CuiCodegen;
+    const CI = window.CuiImporter;
     const R = window.CuiRenderer;
     const ASSETS = window.RUST_ASSETS;
 
@@ -1795,6 +1796,54 @@
         });
     }
 
+    function openImportCsModal() {
+        el.modalTitle.textContent = 'Импорт дизайна из Oxide .cs плагина';
+        el.modalBody.innerHTML = `
+            <p style="margin-top:0;color:var(--text-muted);">Вставьте код плагина (.cs) или выберите файл. Поддерживаются: встроенный маркер Rust CUI Studio, CUI JSON-строки, блоки <code>CuiElement</code>/<code>CuiPanel</code>/<code>CuiButton</code>/<code>CuiLabel</code>/<code>CuiRawImage</code>, helper-методы <code>Create*</code>/<code>Load*</code>, конфиги и частично CuiBuilder.</p>
+            <div style="display:flex;gap:8px;margin-bottom:8px;">
+                <button class="tb-btn" id="btnPickCsFile" style="flex:1;justify-content:center;">📁 Выбрать .cs файл</button>
+            </div>
+            <textarea id="txtImportCs" class="insp-textarea" style="height:260px;font-family:Consolas,monospace;" placeholder='// вставьте код Oxide-плагина с CUI...'></textarea>
+            <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;">
+                <button class="tb-primary-btn" id="btnDoImportCs">Импортировать в редактор</button>
+            </div>
+        `;
+        el.modalBackdrop.classList.remove('hidden');
+        document.getElementById('btnPickCsFile').addEventListener('click', () => {
+            const inp = document.createElement('input');
+            inp.type = 'file';
+            inp.accept = '.cs,text/plain';
+            inp.style.display = 'none';
+            document.body.appendChild(inp);
+            inp.addEventListener('change', async () => {
+                try {
+                    const f = inp.files?.[0];
+                    if (f) document.getElementById('txtImportCs').value = await f.text();
+                } finally { inp.remove(); }
+            });
+            inp.click();
+        });
+        document.getElementById('btnDoImportCs').addEventListener('click', () => {
+            try {
+                const raw = document.getElementById('txtImportCs').value;
+                const result = CI.importFromCSharp(raw);
+                if (!result.roots || !result.roots.length) throw new Error((result.warnings || []).join('\n') || 'Не найдено элементов CUI');
+                pushHistory();
+                state.roots = result.roots;
+                if (result.pluginName) { state.pluginName = result.pluginName; el.inpPluginName.value = result.pluginName; }
+                if (result.chatCommand) { state.chatCommand = result.chatCommand; el.inpChatCmd.value = result.chatCommand; }
+                state.selectedId = state.roots[0]?.id || null;
+                el.modalBackdrop.classList.add('hidden');
+                setMode('editor');
+                renderAll();
+                toast(`Импортировано экранов: ${state.roots.length} (${result.format})${result.warnings?.length ? `, предупреждений: ${result.warnings.length}` : ''}`);
+                if (result.warnings && result.warnings.length) console.warn('CUI import warnings:', result.warnings);
+            } catch (err) {
+                alert('Ошибка разбора C#:\n' + err.message);
+            }
+        });
+    }
+
     // ── Context Menu ──
     function openContextMenu(x, y, nodeId) {
         const node = M.findNode(state.roots, nodeId);
@@ -1939,7 +1988,7 @@
     function nativeOpenFile() {
         const inp = document.createElement('input');
         inp.type = 'file';
-        inp.accept = '.json,.rcui.json,application/json';
+        inp.accept = '.json,.rcui.json,.cs,application/json,text/plain';
         inp.style.display = 'none';
         document.body.appendChild(inp);
         inp.addEventListener('change', async () => {
@@ -1954,6 +2003,30 @@
     }
 
     function loadLoadedText(text, fileName) {
+        const lower = String(fileName || '').toLowerCase();
+        const isCs = lower.endsWith('.cs') || /class\s+\w+\s*:\s*RustPlugin/.test(text);
+        if (isCs) {
+            try {
+                const result = CI.importFromCSharp(text);
+                if (!result.roots || !result.roots.length) {
+                    alert('Не удалось извлечь дизайн из .cs:\n' + (result.warnings || []).join('\n'));
+                    return;
+                }
+                pushHistory();
+                state.roots = result.roots;
+                if (result.pluginName) { state.pluginName = result.pluginName; el.inpPluginName.value = result.pluginName; }
+                if (result.chatCommand) { state.chatCommand = result.chatCommand; el.inpChatCmd.value = result.chatCommand; }
+                state.selectedId = state.roots[0]?.id || null;
+                renderAll();
+                toast(`Импортирован .cs плагин (${result.format}): ${state.roots.length} экран(ов)${result.warnings?.length ? `, предупреждений: ${result.warnings.length}` : ''}`);
+                if (result.warnings && result.warnings.length) {
+                    console.warn('CUI import warnings:', result.warnings);
+                }
+            } catch (e) {
+                alert('Не удалось прочитать .cs:\n' + e.message);
+            }
+            return;
+        }
         try {
             const parsed = JSON.parse(text);
             pushHistory();
@@ -1969,10 +2042,31 @@
                     renderPhotosBrowser();
                 }
                 toast(`Открыт проект: ${fileName}`);
+            } else {
+                // maybe C#? try importer
+                const r = CI.importFromCSharp(text);
+                if (r.roots && r.roots.length) {
+                    state.roots = r.roots;
+                    toast(`Импортирован .cs плагин (${r.format})`);
+                }
             }
             state.selectedId = state.roots[0]?.id || null;
             renderAll();
         } catch (e) {
+            // Not JSON — try as C# source
+            try {
+                const r = CI.importFromCSharp(text);
+                if (r.roots && r.roots.length) {
+                    pushHistory();
+                    state.roots = r.roots;
+                    if (r.pluginName) { state.pluginName = r.pluginName; el.inpPluginName.value = r.pluginName; }
+                    if (r.chatCommand) { state.chatCommand = r.chatCommand; el.inpChatCmd.value = r.chatCommand; }
+                    state.selectedId = state.roots[0]?.id || null;
+                    renderAll();
+                    toast(`Импортирован .cs плагин (${r.format})`);
+                    return;
+                }
+            } catch {}
             alert('Не удалось прочитать файл:\n' + e.message);
         }
     }
@@ -2117,6 +2211,7 @@
 
     document.getElementById('btnNewProject').addEventListener('click', openTemplatesModal);
     document.getElementById('btnImportJson').addEventListener('click', openImportJsonModal);
+    document.getElementById('btnImportCs').addEventListener('click', openImportCsModal);
     document.getElementById('btnCloseModal').addEventListener('click', () => el.modalBackdrop.classList.add('hidden'));
     el.modalBackdrop.addEventListener('click', (ev) => {
         if (ev.target === el.modalBackdrop) el.modalBackdrop.classList.add('hidden');

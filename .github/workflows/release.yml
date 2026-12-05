@@ -37,6 +37,23 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run editor tests
+        shell: pwsh
+        run: |
+          Push-Location RustCuiStudio/tests
+          try {
+            npm test
+            if ($LASTEXITCODE -ne 0) { throw "Editor tests failed" }
+          }
+          finally {
+            Pop-Location
+          }
+
       - name: Detect release bump
         id: changes
         shell: pwsh
@@ -60,13 +77,24 @@ jobs:
         run: |
           $version = "${{ inputs.version }}"
           if (-not $version) {
-            $version = (Get-Content "updates/latest.json" -Raw | ConvertFrom-Json).version
+            $version = (Get-Content "updates/latest.json" -Raw -Encoding UTF8 | ConvertFrom-Json).version
           }
           "value=$version" >> $env:GITHUB_OUTPUT
 
       - name: Build portable package (with self-tests)
         shell: pwsh
         run: ./build-release.ps1 -Version "${{ steps.version.outputs.value }}"
+
+      - name: Extract release notes
+        shell: pwsh
+        run: |
+          $notes = (Get-Content "updates/latest.json" -Raw -Encoding UTF8 | ConvertFrom-Json).notes
+          if (-not $notes) { $notes = "Rust CUI Studio v${{ steps.version.outputs.value }}" }
+          [System.IO.File]::WriteAllText(
+            (Join-Path $PWD "release-notes.md"),
+            $notes,
+            (New-Object System.Text.UTF8Encoding($false))
+          )
 
       - name: Stage release assets
         shell: pwsh
@@ -76,6 +104,7 @@ jobs:
           Copy-Item "Release/RustCuiStudio-Portable-v*.zip" staging/
           Copy-Item "Release/RustCuiStudio-Portable-Setup-v*.exe" staging/
           Copy-Item updates/latest.json staging/
+          Copy-Item release-notes.md staging/
 
       - name: Upload release assets
         uses: actions/upload-artifact@v4
@@ -121,11 +150,11 @@ jobs:
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${ASSETS[@]}" --clobber
-            gh release edit "$TAG" --title "Rust CUI Studio ${TAG}" --notes "Release v${VERSION}"
+            gh release edit "$TAG" --title "Rust CUI Studio ${TAG}" --notes-file assets/release-notes.md
           else
             gh release create "$TAG" "${ASSETS[@]}" \
               --title "Rust CUI Studio ${TAG}" \
-              --notes "Release v${VERSION}"
+              --notes-file assets/release-notes.md
           fi
 
       - name: Commit published package and manifest

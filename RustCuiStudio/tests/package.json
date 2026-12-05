@@ -3,6 +3,6 @@
   "private": true,
   "description": "Node-based tests for the Rust CUI Studio browser modules",
   "scripts": {
-    "test": "node --test tests/model.test.js tests/codegen.test.js"
+    "test": "node --test tests/model.test.js tests/codegen.test.js tests/importer.test.js"
   }
 }

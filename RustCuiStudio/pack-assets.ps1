@@ -42,7 +42,8 @@ finally {
 $plainZip = $zipMs.ToArray()
 $zipMs.Dispose()
 
-# 2. Generate random per-build AES-256 key, HMAC-SHA256 key, IV, and XOR masks
+# 2. Generate random per-build AES-256 key, HMAC-SHA256 key, IV, and XOR masks.
+#    The key is embedded in the binary, so this is obfuscation/packaging, not a secret.
 $rng = New-Object System.Security.Cryptography.RNGCryptoServiceProvider
 $aesKey = New-Object byte[] 32
 $hmacKey = New-Object byte[] 32

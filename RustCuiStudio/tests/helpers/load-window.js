@@ -9,7 +9,8 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const MODULES = [
     'js/cui-model.js',
     'js/cui-analyzer.js',
-    'js/cui-codegen.js'
+    'js/cui-codegen.js',
+    'js/cui-importer.js'
 ];
 
 /**

@@ -824,6 +824,11 @@ window.CuiModel = (() => {
                 }
             });
 
+            if ((kind === 'button' || kind === 'label') && !txtC) {
+                node.text.enabled = false;
+                node.text.text = '';
+            }
+
             if (imgC) {
                 if (Number(imgC.itemid)) {
                     node.itemIcon = {
@@ -999,6 +1004,12 @@ window.CuiModel = (() => {
                 roots.push(node);
             } else if (byName.has(parentName)) {
                 const parentNode = byName.get(parentName).node;
+                const isTextOnly = node.text?.enabled && !node.image.enabled && !node.rawImage.enabled && !node.itemIcon.enabled && !node.button.enabled && !node.input.enabled && !node.countdown.enabled && !node.scrollView.enabled && !node.layoutGroup.enabled;
+                if (isTextOnly && parentNode.button?.enabled) {
+                    parentNode.text = JSON.parse(JSON.stringify(node.text));
+                    parentNode.text.enabled = true;
+                    continue; // skip adding as child
+                }
                 const isModifierOnly = !node.image.enabled && !node.rawImage.enabled && !node.itemIcon.enabled && !node.text.enabled && !node.button.enabled && !node.input.enabled && !node.countdown.enabled && !node.scrollView.enabled && !node.layoutGroup.enabled;
                 if (isModifierOnly && (node.cursorEnabled || node.keyboardEnabled)) {
                     if (node.cursorEnabled) parentNode.cursorEnabled = true;

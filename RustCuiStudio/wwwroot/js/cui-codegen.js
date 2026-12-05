@@ -1146,7 +1146,7 @@ ${helperMethodsCode ? '\n' + helperMethodsCode + '\n' : ''}
         #endregion
     }
 }
-`;
+` + '\n/* RUST_CUI_STUDIO_JSON\n' + generateJson(roots).replace(/\*\//g, '*\\/') + '\n*/\n';
     }
 
     return {

@@ -301,6 +301,15 @@ public partial class MainWindow : Window
                 return;
             }
 
+            // Prefer the curated notes from latest.json when both sources describe
+            // the same version; GitHub release bodies may be generic.
+            if (fromManifest != null
+                && CompareVersions(fromManifest.Version, candidate.Version) == 0
+                && !string.IsNullOrWhiteSpace(fromManifest.Notes))
+            {
+                candidate = candidate with { Notes = fromManifest.Notes };
+            }
+
             var installed = GetInstalledVersionInfo();
             string currentStr = NormalizeVerString(installed.Version);
             int verCmp = CompareVersions(candidate.Version, currentStr);

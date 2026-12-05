@@ -18,9 +18,12 @@
 | ⚡ **Анализатор слоёв** | Определяет роли элементов (кнопка, инпут, скролл, тултип), находит проблемы привязок и исправляет их |
 | 🧩 **Готовые шаблоны** | Магазин, HUD и меню — стартовая точка для любого плагина |
 | 👁 **Живой предпросмотр** | Реальные фон, шрифты, спрайты и разрешения Rust; вкладки, таймеры и кнопки работают |
-| 💻 **4 формата кода** | Полный Oxide-плагин, CuiBuilder, «сырой» CuiElement и CUI JSON |
+| 💻 **5 форматов кода** | Полный Oxide-плагин, CuiBuilder, «сырой» CuiElement, CUI JSON и ImageLibrary.cs |
+| 📥 **Импорт CUI и .cs** | Готовый CUI JSON, встроенный маркер студии, блоки `CuiElement`/`CuiButton` и helper-методы из Oxide-плагинов |
 | 🖼 **Ресурсы Rust** | База предметов, спрайты, материалы, импорт своих фото и экспорт ImageLibrary |
 | 🔄 **Автообновление** | Portable-лаунчер сам проверяет и устанавливает новые версии |
+
+Планы развития и приоритеты: [ROADMAP.md](ROADMAP.md).
 
 ## Установка
 
@@ -39,21 +42,21 @@
 Нужны .NET 10 SDK, PowerShell и `csc.exe` из .NET Framework 4.8 (есть в Windows).
 
 ```powershell
-.\build-release.ps1 -Version 1.0.1
+.\build-release.ps1 -Version 1.0.2
 ```
 
-Скрипт собирает и тестирует оба приложения, шифрует ассеты в vault, компилирует single-file `RustCuiLauncher.exe` и установщик, а результат складывает в `Release/` и `updates/`. Без `-Version` версия берётся из `updates/latest.json`.
+Скрипт собирает и тестирует оба приложения, шифрует ассеты в vault (это защита от простого копирования: ключ хранится в сборке, а не криптографическая тайна), компилирует single-file `RustCuiLauncher.exe` и установщик, а результат складывает в `Release/` и `updates/`. Без `-Version` версия берётся из `updates/latest.json`.
 
-Релиз публикуется автоматически workflow `.github/workflows/release.yml` на `windows-latest`: сборка → self-test всех exe → GitHub Release.
+Релиз публикуется автоматически workflow `.github/workflows/release.yml` на `windows-latest`: node-тесты редактора → сборка → self-test всех exe → GitHub Release с заметками из `updates/latest.json`.
 
 ### Тесты
 
 ```powershell
 cd RustCuiStudio\tests
-node --test tests/model.test.js tests/codegen.test.js
+npm test
 ```
 
-Покрыты математика якорей, шаблоны, импорт CUI JSON и генераторы кода.
+Покрыты математика якорей, шаблоны, импорт CUI JSON и `.cs`, безопасный вычислитель выражений и генераторы кода.
 
 ## Структура репозитория
 
@@ -62,6 +65,7 @@ RustCuiStudio/      редактор: WPF-хост + локальный веб-U
 RustCuiLauncher/    portable-лаунчер и автообновлятор
 RustCuiInstaller/   single-file стабы: Launcher.exe и portable-установщик
 updates/            опубликованные сборки и latest.json (источник автообновления)
+ROADMAP.md          план развития редактора и приоритеты
 build-release.ps1   полный конвейер сборки релиза
 ```
 

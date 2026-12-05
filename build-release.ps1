@@ -14,7 +14,7 @@ Set-Location $root
 $manifestPath = Join-Path $root "updates\latest.json"
 $existingManifest = $null
 if (Test-Path $manifestPath) {
-    try { $existingManifest = Get-Content $manifestPath -Raw | ConvertFrom-Json } catch { }
+    try { $existingManifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json } catch { }
 }
 if (-not $Version -and $existingManifest) { $Version = $existingManifest.version }
 if (-not $Version) { $Version = "1.0.0" }

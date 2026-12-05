@@ -5,6 +5,7 @@
 !.gitignore
 !.gitattributes
 !README.md
+!ROADMAP.md
 !.github/
 !.github/workflows/
 !.github/workflows/*

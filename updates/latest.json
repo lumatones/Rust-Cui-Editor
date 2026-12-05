@@ -1,10 +1,10 @@
 {
-  "assetName": "RustCuiStudio-Portable-v1.0.2.zip",
-  "appSha256": "baf205234583fb66cb8b02f523069efecaa97fdeba9d434b7bb11b296459041a",
-  "updatedAt": "2026-12-05T18:46:26.1115496Z",
-  "size": 312364,
-  "notes": "Rust CUI Studio v1.0.2 — безопасность и надёжность обновлений.\n\n- Локальный API редактора защищён токеном сессии и проверкой Origin.\n- Лаунчер сверяет SHA-256 архива и RustCuiStudio.dll, обновляется атомарно с откатом.\n- Релизы собираются в CI и публикуются вместе с манифестом.\n- Журналы диагностики, проверка .NET 10 и node-тесты редактора.",
-  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.2.zip",
-  "version": "1.0.2",
-  "zipSha256": "6e4cfdd1f7150d51eae3f6bcf6d22b69bc5662a47cf659771f665ee4788e1f29"
+    "size":  334312,
+    "version":  "1.0.2",
+    "appSha256":  "f716a67405ebf56df1979335207b61015cabb011c840f3217eaf765e10d1ab95",
+    "assetName":  "RustCuiStudio-Portable-v1.0.2.zip",
+    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.2.zip",
+    "zipSha256":  "17535087074ec8c10a95835d075f99b43c71aaedabfc9637c9544e900a083bfd",
+    "notes":  "Rust CUI Studio v1.0.2 — импорт CUI-плагинов и обновлённый интерфейс.\n\n- Рекурсивная экспансия helper-методов: AddBox/AddBg/AddLabel/AddButton/AddRaw и Create* с подстановкой параметров.\n- Учёт локальных const/var, конфигов, Dictionary-цветов, enum-значений и DefaultConfig.\n- Корректная иерархия для VRMainMenu, TrollTax, EnchantedCup, RaidBlock, RFTeleports и Trade.\n- Выбор активной ветки if/else при импорте и разделение повторяющихся экранов/вариантов.\n- Плейсхолдеры отсутствующих ImageLibrary-картинок больше не заливают макет белыми блоками.\n- Обновлённый дизайн: стеклянные панели, адаптивный topbar и улучшенный инспектор.\n- Планы развития: ROADMAP.md.",
+    "updatedAt":  "2026-12-05T20:33:08.3776738Z"
 }

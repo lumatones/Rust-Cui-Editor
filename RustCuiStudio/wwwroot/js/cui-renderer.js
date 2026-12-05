@@ -351,10 +351,12 @@ window.CuiRenderer = (() => {
                     badge.innerHTML = `<div class="cui-steam-badge">STEAM</div><div class="cui-steam-id">${escapeHtml(ri.steamId)}</div>`;
                     el.appendChild(badge);
                 } else {
-                    el.style.backgroundColor = tint;
+                    // Missing ImageLibrary/FileStorage image: show a quiet placeholder
+                    // instead of a solid white block that hides the rest of the layout.
+                    el.style.backgroundColor = 'rgba(255, 255, 255, 0.035)';
                     const badge = document.createElement('div');
                     badge.className = 'cui-steam-placeholder';
-                    badge.innerHTML = `<div class="cui-steam-badge">ImageLibrary</div><div class="cui-steam-id">${escapeHtml(ri.imageLibKey || ri.png || 'Ключ не задан')}</div>`;
+                    badge.innerHTML = `<div class="cui-steam-badge">IMG</div><div class="cui-steam-id">${escapeHtml(ri.imageLibKey || ri.png || 'no image')}</div>`;
                     el.appendChild(badge);
                 }
             }
