@@ -1,9 +1,12 @@
 # Ignore everything in the workspace except the Launcher, README, and update packages
 *
 
-# Allow .gitignore, README.md, RustCuiLauncher source, and updates/ binary packages
+# Allow .gitignore, README.md, GitHub Actions workflow, RustCuiLauncher source, and updates/ binary packages
 !.gitignore
 !README.md
+!.github/
+!.github/workflows/
+!.github/workflows/*
 !RustCuiLauncher/
 !RustCuiLauncher/*
 !RustCuiLauncher/**/*

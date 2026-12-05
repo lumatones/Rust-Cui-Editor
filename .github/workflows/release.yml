@@ -1,0 +1,47 @@
+name: Publish Release
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "updates/**"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Publish GitHub Release from updates/latest.json
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(jq -r '.version' updates/latest.json)
+          NOTES=$(jq -r '.notes // "Rust CUI Studio"' updates/latest.json)
+          TAG="v${VERSION}"
+          ZIP="updates/RustCuiStudio-Portable-v${VERSION}.zip"
+          SETUP="updates/RustCuiStudio-Portable-Setup-v${VERSION}.exe"
+          LAUNCHER="updates/RustCuiLauncher.exe"
+
+          for f in "$LAUNCHER" "$SETUP" "$ZIP"; do
+            if [ ! -f "$f" ]; then
+              echo "Missing release asset: $f"
+              exit 1
+            fi
+          done
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$LAUNCHER" "$SETUP" "$ZIP" --clobber
+            gh release edit "$TAG" --title "Rust CUI Studio ${TAG}" --notes "$NOTES"
+          else
+            gh release create "$TAG" "$LAUNCHER" "$SETUP" "$ZIP" \
+              --title "Rust CUI Studio ${TAG}" \
+              --notes "$NOTES"
+          fi
