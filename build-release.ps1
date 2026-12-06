@@ -147,6 +147,7 @@ Copy-Item $setupExePath (Join-Path $updatesDir $setupExeName) -Force
 
 $zipSize = (Get-Item $zipPath).Length
 $zipSha256 = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$launcherSha256 = (Get-FileHash -Path $standaloneLauncherExe -Algorithm SHA256).Hash.ToLowerInvariant()
 $latestJson = @{
     version = $Version
     updatedAt = $builtAt
@@ -155,6 +156,8 @@ $latestJson = @{
     size = $zipSize
     assetName = $zipName
     downloadUrl = "https://raw.githubusercontent.com/$GitHubRepo/main/updates/$zipName"
+    launcherSha256 = $launcherSha256
+    launcherDownloadUrl = "https://raw.githubusercontent.com/$GitHubRepo/main/updates/RustCuiLauncher.exe"
     notes = $Notes
 } | ConvertTo-Json
 [System.IO.File]::WriteAllText((Join-Path $updatesDir "latest.json"), $latestJson, $utf8NoBom)

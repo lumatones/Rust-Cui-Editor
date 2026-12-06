@@ -835,36 +835,59 @@
                     if (state.mode === 'code') renderCodeViewport();
                     return;
                 }
-                const sel = state.selectedId ? M.findNode(state.roots, state.selectedId) : null;
-                if (sel && sel.rawImage?.enabled) {
-                    pushHistory();
-                    sel.rawImage.imageLibKey = ci.key;
-                    sel.rawImage.localDataUrl = ci.dataUrl || '';
-                    sel.rawImage.url = ci.url || '';
-                    sel.rawImage.png = ci.key;
-                    renderAll();
-                    toast(`Фото "${ci.key}" применено к ${sel.name}`);
-                } else {
-                    addElement('rawimage', {
-                        name: `Photo_${ci.key}`,
-                        rawImage: {
-                            enabled: true,
-                            color: '1 1 1 1',
-                            sprite: '',
-                            material: '',
-                            url: ci.url || '',
-                            png: ci.key,
-                            steamId: '',
-                            imageLibKey: ci.key,
-                            localDataUrl: ci.dataUrl || '',
-                            fitMode: 'contain',
-                            blocksRaycast: true,
-                            fadeIn: 0
-                        }
-                    });
-                }
+                applyPhoto(ci);
             });
             el.photosGrid.appendChild(card);
+        });
+    }
+
+    // Apply an ImageLibrary photo: replace the selected RawImage, add it as a full-bleed
+    // background to a selected container, or insert a standalone RawImage. Only RawImage
+    // (CuiRawImageComponent) can display photos — Image/Panel/Button use game sprites.
+    function applyPhoto(ci) {
+        const sel = state.selectedId ? M.findNode(state.roots, state.selectedId) : null;
+
+        // 1. Selected RawImage → replace its image.
+        if (sel && sel.rawImage?.enabled) {
+            pushHistory();
+            sel.rawImage.imageLibKey = ci.key;
+            sel.rawImage.localDataUrl = ci.dataUrl || '';
+            sel.rawImage.url = ci.url || '';
+            sel.rawImage.png = ci.key;
+            renderAll();
+            toast(`Фото "${ci.key}" применено к ${sel.name}`);
+            return;
+        }
+
+        // 2. Selected container → add a full-bleed RawImage child (photo as background).
+        if (sel && ['panel', 'scrollview', 'hlayout', 'vlayout', 'gridlayout'].includes(sel.kind)) {
+            pushHistory();
+            const bg = M.createNode('rawimage', {
+                name: `Photo_${ci.key}`,
+                rect: { anchorMin: '0 0', anchorMax: '1 1', offsetMin: '0 0', offsetMax: '0 0', rotation: 0, pivot: '0.5 0.5', setParent: '', setTransformIndex: 0 },
+                rawImage: {
+                    enabled: true, color: '1 1 1 1', sprite: '', material: '',
+                    url: ci.url || '', png: ci.key, steamId: '',
+                    imageLibKey: ci.key, localDataUrl: ci.dataUrl || '',
+                    fitMode: 'cover', blocksRaycast: false, fadeIn: 0
+                }
+            });
+            sel.children.unshift(bg);
+            state.selectedId = bg.id;
+            renderAll();
+            toast(`Фото "${ci.key}" добавлено фоном в ${sel.name}`);
+            return;
+        }
+
+        // 3. Nothing suitable → standalone RawImage.
+        addElement('rawimage', {
+            name: `Photo_${ci.key}`,
+            rawImage: {
+                enabled: true, color: '1 1 1 1', sprite: '', material: '',
+                url: ci.url || '', png: ci.key, steamId: '',
+                imageLibKey: ci.key, localDataUrl: ci.dataUrl || '',
+                fitMode: 'contain', blocksRaycast: true, fadeIn: 0
+            }
         });
     }
 

@@ -365,7 +365,7 @@ public partial class MainWindow : Window
 
             string ver = NormalizeVerString(string.IsNullOrWhiteSpace(m.Version) ? "1.0.0" : m.Version);
             string assetName = string.IsNullOrWhiteSpace(m.AssetName) ? $"RustCuiStudio-Portable-v{ver}.zip" : m.AssetName;
-            return new ReleaseInfo(ver, m.DownloadUrl, assetName, m.Size, 0, m.UpdatedAt, m.AppSha256, m.ZipSha256, m.Notes ?? "");
+            return new ReleaseInfo(ver, m.DownloadUrl, assetName, m.Size, 0, m.UpdatedAt, m.AppSha256, m.ZipSha256, m.Notes ?? "", m.LauncherSha256, m.LauncherDownloadUrl);
         }
         catch
         {
@@ -429,18 +429,12 @@ public partial class MainWindow : Window
             string currentStr = NormalizeVerString(installed.Version);
             int verCmp = CompareVersions(candidate.Version, currentStr);
 
-            bool hashChanged = verCmp == 0
-                && !string.IsNullOrWhiteSpace(candidate.AppSha256)
-                && !string.IsNullOrWhiteSpace(installed.AppSha256)
-                && !string.Equals(candidate.AppSha256, installed.AppSha256, StringComparison.OrdinalIgnoreCase);
-
-            bool assetRepublished = verCmp == 0
-                && candidate.AssetId > 0
-                && installed.ReleaseAssetId.HasValue
-                && (installed.ReleaseAssetId.Value != candidate.AssetId
-                    || !string.Equals(installed.AssetUpdatedAt, candidate.AssetUpdatedAt, StringComparison.Ordinal));
-
-            bool needsUpdate = !hasApp || verCmp > 0 || hashChanged || assetRepublished;
+            // Only the version drives the update decision — the same version means no
+            // re-download. (Hash / asset-metadata comparison proved too fragile: local
+            // dev builds and GitHub re-uploads produce different bytes/timestamps for
+            // the same release, causing perpetual "update available" loops. SHA-256 is
+            // still verified during download for integrity.)
+            bool needsUpdate = !hasApp || verCmp > 0;
 
             Log.Write($"Candidate v{candidate.Version} ({candidate.AssetName}, assetId={candidate.AssetId}), installed v{currentStr}, needsUpdate={needsUpdate}");
             TxtLatestBadge.Text = $"Последняя версия: v{candidate.Version}";
@@ -469,6 +463,9 @@ public partial class MainWindow : Window
             {
                 SetStatus("АКТУАЛЬНАЯ ВЕРСИЯ", $"Установлена последняя версия v{currentStr}. Приложение готово к запуску.", DotReady);
             }
+
+            // Self-update the launcher stub (same version as Studio, but the stub may lag behind).
+            await UpdateLauncherIfNeededAsync(candidate);
         }
         catch (Exception ex)
         {
@@ -603,6 +600,76 @@ public partial class MainWindow : Window
             try { Directory.Delete(tempDir, true); } catch { }
             BtnLaunch.IsEnabled = File.Exists(GetStudioExePath());
             SetBusy(false);
+        }
+    }
+
+    private static string GetLauncherVersion()
+    {
+        try
+        {
+            string? path = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(path))
+            {
+                var fvi = FileVersionInfo.GetVersionInfo(path);
+                if (!string.IsNullOrWhiteSpace(fvi.FileVersion))
+                    return NormalizeVerString(fvi.FileVersion);
+            }
+        }
+        catch { }
+        return "0.0.0";
+    }
+
+    /// <summary>
+    /// Replaces the standalone RustCuiLauncher.exe stub with a newer published launcher,
+    /// so users don't have to re-download it manually. The running host can't replace
+    /// itself, so the new version takes effect on the next launch (the stub re-extracts
+    /// its embedded host).
+    /// </summary>
+    private async Task UpdateLauncherIfNeededAsync(ReleaseInfo candidate)
+    {
+        if (string.IsNullOrWhiteSpace(candidate.LauncherDownloadUrl)) return;
+
+        string launcherVer = GetLauncherVersion();
+        if (CompareVersions(candidate.Version, launcherVer) <= 0) return; // already current
+
+        string launcherPath = Path.Combine(_baseDir, "RustCuiLauncher.exe");
+        if (!File.Exists(launcherPath)) return;
+
+        // If the running process IS this file, it's locked and can't be replaced here.
+        string? runningPath = Environment.ProcessPath;
+        if (runningPath != null && string.Equals(Path.GetFullPath(runningPath), Path.GetFullPath(launcherPath), StringComparison.OrdinalIgnoreCase))
+            return;
+
+        Log.Write($"Launcher self-update available: v{launcherVer} -> v{candidate.Version}");
+        string newPath = launcherPath + ".new";
+        try
+        {
+            using (var resp = await _http.GetAsync(candidate.LauncherDownloadUrl))
+            {
+                resp.EnsureSuccessStatusCode();
+                await using var src = await resp.Content.ReadAsStreamAsync();
+                await using var dst = File.Create(newPath);
+                await src.CopyToAsync(dst);
+            }
+
+            if (!string.IsNullOrWhiteSpace(candidate.LauncherSha256))
+            {
+                string? sha = ComputeFileSha256(newPath);
+                if (sha == null || !string.Equals(sha, candidate.LauncherSha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Хеш лаунчера не совпал с манифестом.");
+            }
+
+            string backupPath = launcherPath + ".old";
+            try { if (File.Exists(backupPath)) File.Delete(backupPath); } catch { }
+            try { File.Move(launcherPath, backupPath); } catch { }
+            File.Move(newPath, launcherPath);
+
+            Log.Write($"Launcher updated to v{candidate.Version} (applies on next start)");
+        }
+        catch (Exception ex)
+        {
+            Log.Write("Launcher self-update failed: " + ex);
+            try { if (File.Exists(newPath)) File.Delete(newPath); } catch { }
         }
     }
 
@@ -841,6 +908,8 @@ public partial class MainWindow : Window
         public string? AssetName { get; set; }
         public string? DownloadUrl { get; set; }
         public string? Notes { get; set; }
+        public string? LauncherSha256 { get; set; }
+        public string? LauncherDownloadUrl { get; set; }
     }
 
     private sealed record ReleaseInfo(
@@ -852,5 +921,7 @@ public partial class MainWindow : Window
         string? AssetUpdatedAt,
         string? AppSha256,
         string? ZipSha256,
-        string Notes);
+        string Notes,
+        string? LauncherSha256 = null,
+        string? LauncherDownloadUrl = null);
 }
