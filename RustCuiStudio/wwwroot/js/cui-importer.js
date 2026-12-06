@@ -2286,6 +2286,42 @@ window.CuiImporter = (() => {
         return { roots: nodes.length ? [nodes[0]] : [], warnings };
     }
 
+    // ── Screen summaries ──────────────────────────────────────────────
+    function countNodes(node) {
+        if (!node) return 0;
+        let count = 1;
+        const children = Array.isArray(node.children) ? node.children : [];
+        for (const child of children) count += countNodes(child);
+        return count;
+    }
+
+    function summarizeScreens(roots) {
+        const list = Array.isArray(roots) ? roots : [];
+        return list.map((root, index) => {
+            const name = String(root?.name || `Screen_${index + 1}`);
+            const variantMatch = name.match(/^(.*?)_(\d+)$/);
+            return {
+                id: root?.id || `root_${index}`,
+                name,
+                kind: root?.kind || 'panel',
+                layer: root?.layer || 'Overlay',
+                nodeCount: countNodes(root),
+                isVariant: Boolean(variantMatch),
+                variantOf: variantMatch ? variantMatch[1] : null,
+                rect: root?.rect ? {
+                    anchorMin: root.rect.anchorMin,
+                    anchorMax: root.rect.anchorMax,
+                    offsetMin: root.rect.offsetMin,
+                    offsetMax: root.rect.offsetMax
+                } : null
+            };
+        });
+    }
+
+    function withScreens(result) {
+        return { ...result, screens: summarizeScreens(result.roots) };
+    }
+
     // ── Public API ────────────────────────────────────────────────────
     function importFromCSharp(source) {
         const text = String(source || '');
@@ -2351,7 +2387,7 @@ window.CuiImporter = (() => {
         const pluginName = extractPluginName(text);
         const chatCommand = extractChatCommand(text);
 
-        return { roots, warnings, format, pluginName, chatCommand };
+        return withScreens({ roots, warnings, format, pluginName, chatCommand });
     }
 
     function importFromText(source, fileName) {
@@ -2362,10 +2398,10 @@ window.CuiImporter = (() => {
                 const parsed = JSON.parse(text);
                 if (Array.isArray(parsed)) {
                     const roots = window.CuiModel.importFromRustJson(text);
-                    return { roots, warnings: [], format: 'json', pluginName: '', chatCommand: '' };
+                    return withScreens({ roots, warnings: [], format: 'json', pluginName: '', chatCommand: '' });
                 }
                 if (parsed && parsed.roots) {
-                    return { roots: parsed.roots, warnings: [], format: 'project', pluginName: parsed.pluginName || '', chatCommand: parsed.chatCommand || '' };
+                    return withScreens({ roots: parsed.roots, warnings: [], format: 'project', pluginName: parsed.pluginName || '', chatCommand: parsed.chatCommand || '' });
                 }
             } catch (e) {
                 // fall through to cs importer
@@ -2374,5 +2410,5 @@ window.CuiImporter = (() => {
         return importFromCSharp(text);
     }
 
-    return { importFromCSharp, importFromText, extractBalanced, parseProps, splitTopLevel, buildScope, evalExpr, evenCeil, calcPos };
+    return { importFromCSharp, importFromText, summarizeScreens, extractBalanced, parseProps, splitTopLevel, buildScope, evalExpr, evenCeil, calcPos };
 })();

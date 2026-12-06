@@ -43,7 +43,8 @@
         closedInPreview: new Set(),
         previewActiveTabs: new Map(),
         countdownTimers: [],
-        analysis: null
+        analysis: null,
+        importReport: null
     };
 
     // DOM refs
@@ -83,8 +84,10 @@
         inspectorContent: document.getElementById('inspectorContent'),
         quickCodeOut: document.getElementById('quickCodeOut'),
         modalBackdrop: document.getElementById('modalBackdrop'),
+        modalDialog: document.getElementById('modalDialog'),
         modalTitle: document.getElementById('modalTitle'),
         modalBody: document.getElementById('modalBody'),
+        btnImportReport: document.getElementById('btnImportReport'),
         contextMenu: document.getElementById('contextMenu'),
         toastContainer: document.getElementById('toastContainer'),
         chkSnap: document.getElementById('chkSnap'),
@@ -103,12 +106,26 @@
     apiFetch('/api/heartbeat').catch(() => {});
 
     // ── Toast Helper ──
-    function toast(msg) {
+    function toast(msg, action) {
         const d = document.createElement('div');
         d.className = 'toast';
-        d.textContent = msg;
+        const text = document.createElement('span');
+        text.textContent = msg;
+        d.appendChild(text);
+        if (action && action.label && typeof action.onClick === 'function') {
+            const actionBtn = document.createElement('button');
+            actionBtn.type = 'button';
+            actionBtn.className = 'toast-action';
+            actionBtn.textContent = action.label;
+            actionBtn.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                d.remove();
+                action.onClick();
+            });
+            d.appendChild(actionBtn);
+        }
         el.toastContainer.appendChild(d);
-        setTimeout(() => d.remove(), 2600);
+        setTimeout(() => d.remove(), action ? 6500 : 2600);
     }
 
     // ── History (Undo / Redo) ──
@@ -1734,6 +1751,269 @@
         document.getElementById('leftPanePhotos').classList.toggle('active', tabName === 'photos');
     }
 
+    // ── Import flow: screen picker + report ──────────────────────────
+    function closeModal() {
+        el.modalBackdrop.classList.add('hidden');
+        el.modalDialog.classList.remove('modal-wide');
+    }
+
+    function classifyImportWarning(warning) {
+        const text = String(warning || '').toLowerCase();
+        if (/не удалось|не найден|не поддерж|не распознан|не извлеч|нет данных|missing|unsupported|unsupported/.test(text)) return 'Не разобрано';
+        if (/приблиз|approx|не вычисл|placeholder|подставлен/.test(text)) return 'Приблизительно';
+        if (/дубл|переимен|вариант|variant/.test(text)) return 'Дубликаты и варианты';
+        return 'Прочее';
+    }
+
+    function buildImportReport(result, importedRoots, options = {}) {
+        const allRoots = Array.isArray(result?.roots) ? result.roots : [];
+        const screens = Array.isArray(result?.screens) && result.screens.length
+            ? result.screens
+            : CI.summarizeScreens(allRoots);
+        const importedIds = new Set((importedRoots || []).map(r => r.id));
+        return {
+            source: options.source || result?.format || 'CUI',
+            format: result?.format || 'unknown',
+            pluginName: result?.pluginName || '',
+            chatCommand: result?.chatCommand || '',
+            rootsFound: allRoots.length,
+            rootsImported: (importedRoots || []).length,
+            screens: screens.map(s => ({ ...s, selected: importedIds.has(s.id) })),
+            warnings: Array.isArray(result?.warnings) ? [...result.warnings] : [],
+            importedAt: new Date().toISOString()
+        };
+    }
+
+    function updateImportReportButton() {
+        if (!el.btnImportReport) return;
+        const report = state.importReport;
+        el.btnImportReport.classList.toggle('hidden', !report);
+        if (!report) return;
+        const warnings = report.warnings?.length || 0;
+        el.btnImportReport.textContent = warnings ? `Отчёт импорта · ${warnings}` : 'Отчёт импорта';
+    }
+
+    function importReportText(report) {
+        const lines = [];
+        lines.push('Rust CUI Studio — отчёт импорта');
+        lines.push(`Источник: ${report.source}`);
+        lines.push(`Формат: ${report.format}`);
+        if (report.pluginName) lines.push(`Плагин: ${report.pluginName}`);
+        if (report.chatCommand) lines.push(`Команда: ${report.chatCommand}`);
+        lines.push(`Найдено экранов: ${report.rootsFound}`);
+        lines.push(`Импортировано: ${report.rootsImported}`);
+        lines.push(`Предупреждений: ${report.warnings.length}`);
+        if (report.screens.length) {
+            lines.push('', 'Экраны:');
+            for (const s of report.screens) {
+                lines.push(`- ${s.name} [${s.kind}, ${s.layer}, ${s.nodeCount} узл.]${s.isVariant ? ' (variant)' : ''}${s.selected ? ' *' : ''}`);
+            }
+        }
+        if (report.warnings.length) {
+            lines.push('', 'Предупреждения:');
+            report.warnings.forEach((w, i) => lines.push(`${i + 1}. ${w}`));
+        }
+        return lines.join('\n');
+    }
+
+    async function copyText(text) {
+        try {
+            await navigator.clipboard.writeText(text);
+            toast('Скопировано в буфер обмена');
+            return;
+        } catch { /* fall back */ }
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+            document.execCommand('copy');
+            toast('Скопировано в буфер обмена');
+        } catch {
+            toast('Не удалось скопировать');
+        }
+        ta.remove();
+    }
+
+    function openImportReportModal(report = state.importReport) {
+        if (!report) {
+            toast('Отчёта импорта пока нет');
+            return;
+        }
+        const warnings = Array.isArray(report.warnings) ? report.warnings : [];
+        const groups = new Map();
+        for (const warning of warnings) {
+            const label = classifyImportWarning(warning);
+            if (!groups.has(label)) groups.set(label, 0);
+            groups.set(label, groups.get(label) + 1);
+        }
+        el.modalTitle.textContent = 'Отчёт импорта';
+        el.modalDialog.classList.add('modal-wide');
+        el.modalBody.innerHTML = `
+            <div class="import-summary">
+                <span class="import-chip">${escapeHtml(report.source || report.format || 'CUI')}</span>
+                <span class="import-chip">Формат: <b>${escapeHtml(report.format || '—')}</b></span>
+                <span class="import-chip">Найдено: <b>${report.rootsFound}</b></span>
+                <span class="import-chip">Импортировано: <b>${report.rootsImported}</b></span>
+                <span class="import-chip ${warnings.length ? 'warn' : 'ok'}">Предупреждений: <b>${warnings.length}</b></span>
+                ${report.pluginName ? `<span class="import-chip">${escapeHtml(report.pluginName)}</span>` : ''}
+            </div>
+            ${groups.size ? `<div class="import-groups">${[...groups.entries()].map(([label, count]) => `<span class="import-group">${escapeHtml(label)}: ${count}</span>`).join('')}</div>` : ''}
+            ${report.screens?.length ? `<div class="import-screens">${report.screens.map(s => `<span class="import-screen-pill ${s.selected ? 'selected' : ''}">${escapeHtml(s.name)} <small>${s.nodeCount}</small></span>`).join('')}</div>` : ''}
+            ${warnings.length ? `<div class="import-warning-list">${warnings.map((w, i) => `<div class="import-warning"><span class="import-warning-index">${i + 1}</span><span>${escapeHtml(w)}</span></div>`).join('')}</div>` : `<div class="import-empty">Предупреждений нет — все найденные элементы разобраны.</div>`}
+            <div class="import-actions">
+                <button class="tb-btn" id="btnCopyImportReport">Скопировать отчёт</button>
+                <span class="flex-spacer"></span>
+                <button class="tb-primary-btn" id="btnCloseImportReport">Понятно</button>
+            </div>
+        `;
+        el.modalBackdrop.classList.remove('hidden');
+        document.getElementById('btnCopyImportReport').addEventListener('click', () => copyText(importReportText(report)));
+        document.getElementById('btnCloseImportReport').addEventListener('click', closeModal);
+    }
+
+    function applyImportedRoots(result, roots, options = {}) {
+        const report = buildImportReport(result, roots, options);
+        state.importReport = report;
+        pushHistory();
+        state.roots = roots;
+        if (options.customImages && Array.isArray(options.customImages)) {
+            state.customImages = options.customImages;
+            renderPhotosBrowser();
+        }
+        if (result.pluginName) {
+            state.pluginName = result.pluginName;
+            el.inpPluginName.value = result.pluginName;
+        }
+        if (result.chatCommand) {
+            state.chatCommand = result.chatCommand;
+            el.inpChatCmd.value = result.chatCommand;
+        }
+        state.selectedId = roots[0]?.id || null;
+        closeModal();
+        setMode('editor');
+        renderAll();
+        updateImportReportButton();
+        const skipped = report.rootsFound > report.rootsImported ? `, пропущено: ${report.rootsFound - report.rootsImported}` : '';
+        const warnText = report.warnings.length ? `, предупреждений: ${report.warnings.length}` : '';
+        toast(
+            `Импортировано экранов: ${roots.length} (${report.format})${skipped}${warnText}`,
+            report.warnings.length || report.rootsFound > 1
+                ? { label: 'Отчёт', onClick: () => openImportReportModal(report) }
+                : undefined
+        );
+    }
+
+    function openScreenPicker(result, options = {}) {
+        const roots = Array.isArray(result.roots) ? result.roots : [];
+        const screens = Array.isArray(result.screens) && result.screens.length
+            ? result.screens
+            : CI.summarizeScreens(roots);
+        const selected = new Set(screens.map(s => s.id));
+        const warnings = Array.isArray(result.warnings) ? result.warnings : [];
+        const source = options.source || result.format || 'CUI';
+
+        const updateCount = () => {
+            const count = selected.size;
+            const counter = document.getElementById('screenPickCount');
+            const confirm = document.getElementById('btnScreenConfirm');
+            if (counter) counter.textContent = `Выбрано ${count} из ${screens.length}`;
+            if (confirm) {
+                confirm.textContent = `Импортировать выбранные (${count})`;
+                confirm.disabled = count === 0;
+            }
+        };
+
+        el.modalTitle.textContent = 'Импорт: выберите экраны';
+        el.modalDialog.classList.add('modal-wide');
+        el.modalBody.innerHTML = `
+            <div class="import-summary">
+                <span class="import-chip">${escapeHtml(source)}</span>
+                <span class="import-chip">Найдено экранов: <b>${screens.length}</b></span>
+                <span class="import-chip ${warnings.length ? 'warn' : 'ok'}">Предупреждений: <b>${warnings.length}</b></span>
+                ${result.pluginName ? `<span class="import-chip">${escapeHtml(result.pluginName)}</span>` : ''}
+            </div>
+            <div class="screen-picker-toolbar">
+                <button class="tb-btn" id="btnPickAll">Выбрать все</button>
+                <button class="tb-btn" id="btnPickNone">Снять все</button>
+                <span class="screen-picker-count" id="screenPickCount"></span>
+            </div>
+            <div class="screen-picker" id="screenPickerList">
+                ${screens.map(s => `
+                    <label class="screen-row">
+                        <input type="checkbox" data-screen-id="${escAttr(s.id)}" checked>
+                        <span class="screen-main">
+                            <strong>${escapeHtml(s.name)}</strong>
+                            <span class="screen-meta">${escapeHtml(s.kind)} · ${escapeHtml(s.layer)} · ${s.nodeCount} узл.</span>
+                        </span>
+                        ${s.isVariant ? `<span class="screen-tag">variant${s.variantOf ? ': ' + escapeHtml(s.variantOf) : ''}</span>` : ''}
+                    </label>
+                `).join('')}
+            </div>
+            ${warnings.length ? `
+                <details class="import-warning-details">
+                    <summary>Предупреждения импорта (${warnings.length})</summary>
+                    <div class="import-warning-list">${warnings.map((w, i) => `<div class="import-warning"><span class="import-warning-index">${i + 1}</span><span>${escapeHtml(w)}</span></div>`).join('')}</div>
+                </details>
+            ` : ''}
+            <div class="import-actions">
+                <span class="import-note">Один root = один экран. Снимите галочки с вариантов, которые не нужны.</span>
+                <span class="flex-spacer"></span>
+                <button class="tb-btn" id="btnScreenCancel">Отмена</button>
+                <button class="tb-primary-btn" id="btnScreenConfirm">Импортировать выбранные</button>
+            </div>
+        `;
+        el.modalBackdrop.classList.remove('hidden');
+
+        const list = document.getElementById('screenPickerList');
+        list.addEventListener('change', (ev) => {
+            const checkbox = ev.target.closest('input[data-screen-id]');
+            if (!checkbox) return;
+            if (checkbox.checked) selected.add(checkbox.dataset.screenId);
+            else selected.delete(checkbox.dataset.screenId);
+            updateCount();
+        });
+        document.getElementById('btnPickAll').addEventListener('click', () => {
+            selected.clear();
+            list.querySelectorAll('input[data-screen-id]').forEach(cb => { cb.checked = true; selected.add(cb.dataset.screenId); });
+            updateCount();
+        });
+        document.getElementById('btnPickNone').addEventListener('click', () => {
+            selected.clear();
+            list.querySelectorAll('input[data-screen-id]').forEach(cb => { cb.checked = false; });
+            updateCount();
+        });
+        document.getElementById('btnScreenCancel').addEventListener('click', () => {
+            closeModal();
+        });
+        document.getElementById('btnScreenConfirm').addEventListener('click', () => {
+            const picked = roots.filter(root => selected.has(root.id));
+            if (!picked.length) {
+                toast('Выберите хотя бы один экран');
+                return;
+            }
+            applyImportedRoots(result, picked, options);
+        });
+        updateCount();
+    }
+
+    function presentImportResult(result, options = {}) {
+        const roots = Array.isArray(result?.roots) ? result.roots : [];
+        if (!roots.length) {
+            const message = (result?.warnings || []).join('\n') || 'Не найдено элементов CUI';
+            alert(message);
+            return false;
+        }
+        if (roots.length > 1 && !options.importAll) {
+            openScreenPicker(result, options);
+        } else {
+            applyImportedRoots(result, roots, options);
+        }
+        return true;
+    }
+
     // ── Modals (Templates & Import JSON) ──
     function openTemplatesModal() {
         el.modalTitle.textContent = 'Выберите шаблон интерфейса Rust CUI';
@@ -1761,6 +2041,8 @@
                 pushHistory();
                 state.roots = M.createTemplate(btn.dataset.tpl);
                 state.selectedId = state.roots[0]?.id || null;
+                state.importReport = null;
+                updateImportReportButton();
                 el.modalBackdrop.classList.add('hidden');
                 renderAll();
                 toast('Шаблон загружен');
@@ -1783,13 +2065,15 @@
                 const raw = document.getElementById('txtImportJson').value;
                 const imported = M.importFromRustJson(raw);
                 if (!imported.length) throw new Error('Не найдено элементов CUI');
-                pushHistory();
-                state.roots = imported;
-                state.selectedId = imported[0]?.id || null;
-                el.modalBackdrop.classList.add('hidden');
-                setMode('editor');
-                renderAll();
-                toast(`Импортировано корневых элементов: ${imported.length}`);
+                const result = {
+                    roots: imported,
+                    warnings: [],
+                    format: 'json',
+                    pluginName: '',
+                    chatCommand: '',
+                    screens: CI.summarizeScreens(imported)
+                };
+                presentImportResult(result, { source: 'CUI JSON' });
             } catch (err) {
                 alert('Ошибка разбора JSON:\n' + err.message);
             }
@@ -1828,16 +2112,7 @@
                 const raw = document.getElementById('txtImportCs').value;
                 const result = CI.importFromCSharp(raw);
                 if (!result.roots || !result.roots.length) throw new Error((result.warnings || []).join('\n') || 'Не найдено элементов CUI');
-                pushHistory();
-                state.roots = result.roots;
-                if (result.pluginName) { state.pluginName = result.pluginName; el.inpPluginName.value = result.pluginName; }
-                if (result.chatCommand) { state.chatCommand = result.chatCommand; el.inpChatCmd.value = result.chatCommand; }
-                state.selectedId = state.roots[0]?.id || null;
-                el.modalBackdrop.classList.add('hidden');
-                setMode('editor');
-                renderAll();
-                toast(`Импортировано экранов: ${state.roots.length} (${result.format})${result.warnings?.length ? `, предупреждений: ${result.warnings.length}` : ''}`);
-                if (result.warnings && result.warnings.length) console.warn('CUI import warnings:', result.warnings);
+                presentImportResult(result, { source: 'Oxide .cs' });
             } catch (err) {
                 alert('Ошибка разбора C#:\n' + err.message);
             }
@@ -2012,16 +2287,7 @@
                     alert('Не удалось извлечь дизайн из .cs:\n' + (result.warnings || []).join('\n'));
                     return;
                 }
-                pushHistory();
-                state.roots = result.roots;
-                if (result.pluginName) { state.pluginName = result.pluginName; el.inpPluginName.value = result.pluginName; }
-                if (result.chatCommand) { state.chatCommand = result.chatCommand; el.inpChatCmd.value = result.chatCommand; }
-                state.selectedId = state.roots[0]?.id || null;
-                renderAll();
-                toast(`Импортирован .cs плагин (${result.format}): ${state.roots.length} экран(ов)${result.warnings?.length ? `, предупреждений: ${result.warnings.length}` : ''}`);
-                if (result.warnings && result.warnings.length) {
-                    console.warn('CUI import warnings:', result.warnings);
-                }
+                presentImportResult(result, { source: fileName || 'Oxide .cs' });
             } catch (e) {
                 alert('Не удалось прочитать .cs:\n' + e.message);
             }
@@ -2029,41 +2295,33 @@
         }
         try {
             const parsed = JSON.parse(text);
-            pushHistory();
             if (Array.isArray(parsed)) {
-                state.roots = M.importFromRustJson(text);
-                toast(`Импортирован CUI JSON: ${fileName}`);
-            } else if (parsed.roots) {
-                state.roots = parsed.roots;
-                if (parsed.pluginName) { state.pluginName = parsed.pluginName; el.inpPluginName.value = parsed.pluginName; }
-                if (parsed.chatCommand) { state.chatCommand = parsed.chatCommand; el.inpChatCmd.value = parsed.chatCommand; }
-                if (Array.isArray(parsed.customImages)) {
-                    state.customImages = parsed.customImages;
-                    renderPhotosBrowser();
-                }
-                toast(`Открыт проект: ${fileName}`);
+                const roots = M.importFromRustJson(text);
+                const result = { roots, warnings: [], format: 'json', pluginName: '', chatCommand: '', screens: CI.summarizeScreens(roots) };
+                presentImportResult(result, { source: fileName || 'CUI JSON' });
+            } else if (parsed && parsed.roots) {
+                const result = {
+                    roots: parsed.roots,
+                    warnings: [],
+                    format: 'project',
+                    pluginName: parsed.pluginName || '',
+                    chatCommand: parsed.chatCommand || '',
+                    screens: CI.summarizeScreens(parsed.roots)
+                };
+                presentImportResult(result, {
+                    source: fileName || 'проект .rcui.json',
+                    customImages: Array.isArray(parsed.customImages) ? parsed.customImages : null
+                });
             } else {
-                // maybe C#? try importer
                 const r = CI.importFromCSharp(text);
-                if (r.roots && r.roots.length) {
-                    state.roots = r.roots;
-                    toast(`Импортирован .cs плагин (${r.format})`);
-                }
+                if (r.roots && r.roots.length) presentImportResult(r, { source: fileName || 'Oxide .cs' });
+                else alert('Не удалось прочитать файл: формат не распознан.');
             }
-            state.selectedId = state.roots[0]?.id || null;
-            renderAll();
         } catch (e) {
-            // Not JSON — try as C# source
             try {
                 const r = CI.importFromCSharp(text);
                 if (r.roots && r.roots.length) {
-                    pushHistory();
-                    state.roots = r.roots;
-                    if (r.pluginName) { state.pluginName = r.pluginName; el.inpPluginName.value = r.pluginName; }
-                    if (r.chatCommand) { state.chatCommand = r.chatCommand; el.inpChatCmd.value = r.chatCommand; }
-                    state.selectedId = state.roots[0]?.id || null;
-                    renderAll();
-                    toast(`Импортирован .cs плагин (${r.format})`);
+                    presentImportResult(r, { source: fileName || 'Oxide .cs' });
                     return;
                 }
             } catch {}
@@ -2212,9 +2470,10 @@
     document.getElementById('btnNewProject').addEventListener('click', openTemplatesModal);
     document.getElementById('btnImportJson').addEventListener('click', openImportJsonModal);
     document.getElementById('btnImportCs').addEventListener('click', openImportCsModal);
-    document.getElementById('btnCloseModal').addEventListener('click', () => el.modalBackdrop.classList.add('hidden'));
+    el.btnImportReport?.addEventListener('click', () => openImportReportModal());
+    document.getElementById('btnCloseModal').addEventListener('click', closeModal);
     el.modalBackdrop.addEventListener('click', (ev) => {
-        if (ev.target === el.modalBackdrop) el.modalBackdrop.classList.add('hidden');
+        if (ev.target === el.modalBackdrop) closeModal();
     });
 
     document.getElementById('btnSaveFile').addEventListener('click', () => {

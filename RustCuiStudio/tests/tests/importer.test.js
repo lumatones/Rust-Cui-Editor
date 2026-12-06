@@ -20,6 +20,31 @@ test('importer is exposed on window', () => {
     assert.ok(CuiImporter);
     assert.equal(typeof CuiImporter.importFromCSharp, 'function');
     assert.equal(typeof CuiImporter.importFromText, 'function');
+    assert.equal(typeof CuiImporter.summarizeScreens, 'function');
+});
+
+test('summarizeScreens exposes root screens and variants', () => {
+    const root = CuiModel.createNode('panel', { name: 'MainMenu' });
+    root.children.push(CuiModel.createNode('button', { name: 'Buy' }));
+    const variant = CuiModel.createNode('panel', { name: 'MainMenu_2' });
+    const screens = CuiImporter.summarizeScreens([root, variant]);
+    assert.equal(screens.length, 2);
+    assert.equal(screens[0].name, 'MainMenu');
+    assert.equal(screens[0].nodeCount, 2);
+    assert.equal(screens[0].isVariant, false);
+    assert.equal(screens[1].isVariant, true);
+    assert.equal(screens[1].variantOf, 'MainMenu');
+    assert.equal(typeof screens[0].layer, 'string');
+    assert.ok(screens[0].rect && screens[0].rect.offsetMin);
+});
+
+test('import result contains screens metadata', () => {
+    const roots = sampleRoots();
+    const code = CuiCodegen.generateFullPlugin(roots, { pluginName: 'ScreenMetaPlugin', chatCommand: 'menu' });
+    const result = CuiImporter.importFromCSharp(code);
+    assert.ok(Array.isArray(result.screens));
+    assert.equal(result.screens.length, result.roots.length);
+    assert.ok(result.screens.every(screen => screen && screen.id && screen.name));
 });
 
 test('round-trips a generated full plugin via embedded marker', () => {
