@@ -433,7 +433,7 @@ public partial class App : Application
             var psi = new ProcessStartInfo
             {
                 FileName = browserPath,
-                Arguments = $"--app=\"{url}\" --user-data-dir=\"{profileDir}\" --window-size=1540,940 --no-first-run --no-default-browser-check --disable-features=msEdgeFirstRunExperience",
+                Arguments = $"--app=\"{url}\" --user-data-dir=\"{profileDir}\" --start-maximized --no-first-run --no-default-browser-check --disable-features=msEdgeFirstRunExperience",
                 UseShellExecute = false
             };
 
