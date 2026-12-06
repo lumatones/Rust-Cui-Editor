@@ -1,10 +1,10 @@
 {
-    "size":  369552,
-    "version":  "1.0.7",
-    "appSha256":  "96474574447d034cbd2e035e61075b6e23cc15c71b6899822c9a8fb01e2e0f0c",
-    "assetName":  "RustCuiStudio-Portable-v1.0.7.zip",
-    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.7.zip",
-    "zipSha256":  "9662d3edbdc2c5b95c0825e776e7e0658a18e8a039569819e057e4947eca672e",
-    "notes":  "Rust CUI Studio v1.0.7 — 16 стартовых шаблонов.\n\n- Библиотека шаблонов расширена с 4 до 16: Кит-меню, Банк, VIP, Топ игроков, Уведомления, Телепорты, Квесты, Крафт, Голосование, Кланы, Админ-панель и Настройки.\n- Диалог «Новый проект» группирует шаблоны по категориям.\n- Единый каталог TEMPLATE_CATALOG и общие билдеры для консистентного вида.\n- Все 16 шаблонов проходят анализатор без предупреждений (ничего за границами экрана).",
-    "updatedAt":  "2026-12-06T10:22:40.3304397Z"
+  "version": "1.0.7",
+  "updatedAt": "2026-12-06T10:23:53.6322749Z",
+  "zipSha256": "6d1ca9a9e62aa1368238e3a8525c9c96e535b7fe06dc515fda86d67f36c3ce78",
+  "assetName": "RustCuiStudio-Portable-v1.0.7.zip",
+  "appSha256": "0f1ef117a84b48792995f6668214e34ebc051b4995b2d115234d3b06c6c3c643",
+  "notes": "Rust CUI Studio v1.0.7 — 16 стартовых шаблонов.\n\n- Библиотека шаблонов расширена с 4 до 16: Кит-меню, Банк, VIP, Топ игроков, Уведомления, Телепорты, Квесты, Крафт, Голосование, Кланы, Админ-панель и Настройки.\n- Диалог «Новый проект» группирует шаблоны по категориям.\n- Единый каталог TEMPLATE_CATALOG и общие билдеры для консистентного вида.\n- Все 16 шаблонов проходят анализатор без предупреждений (ничего за границами экрана).",
+  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.7.zip",
+  "size": 375709
 }
