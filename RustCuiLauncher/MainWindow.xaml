@@ -988,6 +988,25 @@
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
+
+            <!-- Ambient dust layer -->
+            <Canvas x:Name="AmbientLayer" Grid.Row="0" Grid.RowSpan="2" IsHitTestVisible="False" ClipToBounds="True"/>
+
+            <!-- Contamination / infection overlay -->
+            <Canvas x:Name="InfectionLayer" Grid.Row="0" Grid.RowSpan="2" IsHitTestVisible="False" ClipToBounds="True" Opacity="0"/>
+
+            <!-- Scan sweep -->
+            <Canvas x:Name="ScanLayer" Grid.Row="0" Grid.RowSpan="2" IsHitTestVisible="False" ClipToBounds="True" Opacity="0.1">
+                <Rectangle x:Name="ScanBand" Width="{Binding ActualWidth, ElementName=ScanLayer}" Height="150" Canvas.Left="0" Canvas.Top="-160">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                            <GradientStop Color="#00FFFFFF" Offset="0"/>
+                            <GradientStop Color="#40FFFFFF" Offset="0.5"/>
+                            <GradientStop Color="#00FFFFFF" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+            </Canvas>
         </Grid>
     </Border>
 </Window>

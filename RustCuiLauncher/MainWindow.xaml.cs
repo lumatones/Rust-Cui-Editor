@@ -4,13 +4,18 @@ using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Media3D;
+using System.Windows.Threading;
+using ShapePath = System.Windows.Shapes.Path;
+using WpfEllipse = System.Windows.Shapes.Ellipse;
 
 namespace RustCuiLauncher;
 
@@ -36,6 +41,14 @@ public partial class MainWindow : Window
     private AxisAngleRotation3D? _heroSway;
     private TranslateTransform3D? _heroBob;
     private PointLight? _beaconLight;
+    private Canvas? _infectionLayer;
+    private readonly List<UIElement> _infectionArt = new();
+    private readonly Random _rng = new(0x5EED);
+    private bool _infectionActive;
+    private WpfEllipse? _infectionFront;
+    private DispatcherTimer? _infectionTimer;
+    private CancellationTokenSource? _glitchCts;
+    private PointLight? _infectionLight;
 
     private static readonly Brush DotReady = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#3ECF8E"));
     private static readonly Brush DotWarn = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F0B429"));
@@ -77,6 +90,8 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             PlayLoadMotion();
+            InitAmbient();
+            InitScan();
             if (_config.AutoCheckUpdates || !File.Exists(GetStudioExePath()))
             {
                 await CheckForUpdatesAsync(autoInstall: true);
@@ -142,7 +157,7 @@ public partial class MainWindow : Window
     private void SetStatus(string header, string message, Brush dotBrush)
     {
         StatusDot.Fill = dotBrush;
-        TxtStatusHeader.Text = header;
+        GlitchText(TxtStatusHeader, header);
         TxtStatus.Text = message;
         AnimateElementIn(TxtStatusHeader, 3, 130);
         AnimateElementIn(TxtStatus, 4, 160);
@@ -274,6 +289,439 @@ public partial class MainWindow : Window
         }
     }
 
+    // ── Contamination ("infection") visuals ───────────────────────────
+    // While the launcher is busy a procedural contamination spreads
+    // across the window — glowing veins, drifting spores, a toxic light
+    // that floods the 3D hero and a glitching status readout. When the
+    // work finishes the infection cleanses itself away.
+
+    private static Duration Ms(double milliseconds) => new(TimeSpan.FromMilliseconds(milliseconds));
+
+    private void StartInfection()
+    {
+        if (!MotionEnabled || _infectionActive) return;
+        _infectionLayer ??= InfectionLayer;
+        if (_infectionLayer is null || ActualWidth < 50 || ActualHeight < 50) return;
+
+        ClearInfectionArt();
+        _infectionActive = true;
+
+        var origin = GetInfectionOrigin();
+        SpawnVeinCluster(origin);
+        CreateInfectionFront(origin);
+
+        _infectionLayer.BeginAnimation(UIElement.OpacityProperty, Motion(0, 1, 380, 60));
+
+        if (_infectionLight is not null)
+            _infectionLight.BeginAnimation(PointLight.ColorProperty,
+                new ColorAnimation(Color.FromRgb(122, 232, 42), Ms(650)));
+
+        if (_beaconLight is not null)
+            _beaconLight.BeginAnimation(PointLight.ColorProperty,
+                new ColorAnimation(Color.FromRgb(155, 255, 61), Ms(650)));
+
+        InfectProgressBar(true);
+
+        if (ScanLayer is not null)
+            ScanLayer.BeginAnimation(UIElement.OpacityProperty, Motion(0.1, 0.32, 450));
+
+        _infectionTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(70) };
+        _infectionTimer.Tick += (_, _) => UpdateInfectionFront();
+        _infectionTimer.Start();
+    }
+
+    private void StopInfection()
+    {
+        if (!_infectionActive) return;
+        _infectionActive = false;
+        _infectionTimer?.Stop();
+        _infectionTimer = null;
+
+        if (_infectionLayer is not null)
+        {
+            _infectionLayer.BeginAnimation(UIElement.OpacityProperty, Motion(1, 0, 620));
+            var cleanup = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(680) };
+            cleanup.Tick += (s, _) =>
+            {
+                cleanup.Stop();
+                ClearInfectionArt();
+            };
+            cleanup.Start();
+        }
+
+        if (_infectionLight is not null)
+            _infectionLight.BeginAnimation(PointLight.ColorProperty,
+                new ColorAnimation(Color.FromRgb(0, 0, 0), Ms(700)));
+
+        if (_beaconLight is not null)
+            _beaconLight.BeginAnimation(PointLight.ColorProperty,
+                new ColorAnimation(Color.FromRgb(56, 216, 255), Ms(700)));
+
+        InfectProgressBar(false);
+
+        if (ScanLayer is not null)
+            ScanLayer.BeginAnimation(UIElement.OpacityProperty, Motion(0.32, 0.1, 600));
+    }
+
+    private void ClearInfectionArt()
+    {
+        if (_infectionLayer is null) return;
+        foreach (var art in _infectionArt)
+            _infectionLayer.Children.Remove(art);
+        _infectionArt.Clear();
+        _infectionFront = null;
+    }
+
+    private Point GetInfectionOrigin()
+    {
+        if (ProgressBar is not null && _infectionLayer is not null && ProgressBar.ActualWidth > 0)
+        {
+            try
+            {
+                return ProgressBar.TranslatePoint(
+                    new Point(ProgressBar.ActualWidth * 0.5, ProgressBar.ActualHeight * 0.5),
+                    _infectionLayer);
+            }
+            catch { }
+        }
+        return new Point(ActualWidth * 0.4, ActualHeight - 120);
+    }
+
+    private void SpawnVeinCluster(Point origin)
+    {
+        if (_infectionLayer is null) return;
+        int primary = 11 + _rng.Next(3);
+        for (int i = 0; i < primary; i++)
+        {
+            double angle = (360.0 / primary) * i + (_rng.NextDouble() * 36 - 18);
+            SpawnVein(origin, angle, 0, _rng.Next(360));
+        }
+
+        for (int i = 0; i < 8; i++)
+        {
+            double a = _rng.NextDouble() * Math.PI * 2;
+            double dist = 16 + _rng.NextDouble() * 84;
+            SpawnSpore(new Point(origin.X + Math.Cos(a) * dist, origin.Y + Math.Sin(a) * dist), _rng.Next(520));
+        }
+
+        SpawnNode(origin, 9, 0);
+    }
+
+    private void SpawnVein(Point start, double angleDegrees, int depth, int delay)
+    {
+        if (_infectionLayer is null || depth > 2) return;
+
+        var figure = new PathFigure { StartPoint = start };
+        double direction = angleDegrees * Math.PI / 180.0;
+        var current = start;
+        double chord = 0;
+        int segments = 3 + _rng.Next(3);
+
+        for (int seg = 0; seg < segments; seg++)
+        {
+            double length = (34 + _rng.NextDouble() * 62) * (depth == 0 ? 1.0 : depth == 1 ? 0.7 : 0.5);
+            direction += (_rng.NextDouble() - 0.5) * 1.05;
+            var end = new Point(
+                current.X + Math.Cos(direction) * length,
+                current.Y + Math.Sin(direction) * length);
+
+            var mid = new Point((current.X + end.X) / 2, (current.Y + end.Y) / 2);
+            double perp = direction + Math.PI / 2;
+            double bend = (_rng.NextDouble() - 0.5) * length * 0.85;
+            var control = new Point(mid.X + Math.Cos(perp) * bend, mid.Y + Math.Sin(perp) * bend);
+
+            figure.Segments.Add(new QuadraticBezierSegment(control, end, true));
+            chord += length;
+            current = end;
+
+            if (_rng.NextDouble() < 0.45)
+                SpawnSpore(end, delay + 240 + _rng.Next(500));
+
+            if (depth < 2 && _rng.NextDouble() < 0.42)
+            {
+                double branch = direction * 180.0 / Math.PI + (_rng.NextDouble() * 64 - 32);
+                SpawnVein(end, branch, depth + 1, delay + 180 + _rng.Next(420));
+            }
+        }
+
+        var geometry = new PathGeometry();
+        geometry.Figures.Add(figure);
+        double pathLength = chord * 1.3 + 6;
+
+        double thickness = Math.Max(1.1, 3.4 - depth * 0.9);
+        var growth = Ms(480 + chord * 3.0);
+        var beginAt = TimeSpan.FromMilliseconds(delay);
+
+        var glow = new ShapePath
+        {
+            Data = geometry,
+            Stroke = new SolidColorBrush(Color.FromArgb(90, 0x9B, 0xFF, 0x3D)),
+            StrokeThickness = thickness * 4.0,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            StrokeDashArray = new DoubleCollection { pathLength, pathLength },
+            StrokeDashOffset = pathLength
+        };
+        glow.BeginAnimation(ShapePath.StrokeDashOffsetProperty,
+            new DoubleAnimation(pathLength, 0, growth)
+            { BeginTime = beginAt, EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+
+        var core = new ShapePath
+        {
+            Data = geometry,
+            Stroke = new SolidColorBrush(Color.FromRgb(0xC8, 0xFF, 0x6E)),
+            StrokeThickness = thickness,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            StrokeDashArray = new DoubleCollection { pathLength, pathLength },
+            StrokeDashOffset = pathLength
+        };
+        core.BeginAnimation(ShapePath.StrokeDashOffsetProperty,
+            new DoubleAnimation(pathLength, 0, growth)
+            { BeginTime = beginAt, EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+
+        _infectionLayer.Children.Add(glow);
+        _infectionLayer.Children.Add(core);
+        _infectionArt.Add(glow);
+        _infectionArt.Add(core);
+
+        if (depth <= 1)
+            SpawnNode(current, 3.5 + _rng.Next(4), delay + 480);
+    }
+
+    private void SpawnSpore(Point position, int delay)
+    {
+        if (_infectionLayer is null) return;
+        double size = 2.2 + _rng.NextDouble() * 3.4;
+        double left = position.X - size / 2;
+        double top = position.Y - size / 2;
+
+        var spore = new WpfEllipse
+        {
+            Width = size,
+            Height = size,
+            Fill = new SolidColorBrush(Color.FromArgb(215, 0xB4, 0xFF, 0x54)),
+            Opacity = 0
+        };
+        Canvas.SetLeft(spore, left);
+        Canvas.SetTop(spore, top);
+        spore.RenderTransformOrigin = new Point(0.5, 0.5);
+        spore.RenderTransform = new ScaleTransform();
+        var scale = (ScaleTransform)spore.RenderTransform;
+
+        spore.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(0, 0.85, Ms(400)) { BeginTime = TimeSpan.FromMilliseconds(delay) });
+
+        var pulse = new DoubleAnimation(0.5, 1.3, Ms(700 + _rng.Next(500)))
+        {
+            BeginTime = TimeSpan.FromMilliseconds(delay),
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        };
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, pulse);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, pulse);
+
+        spore.BeginAnimation(Canvas.TopProperty,
+            new DoubleAnimation(top, top - 12 - _rng.NextDouble() * 10, TimeSpan.FromSeconds(2 + _rng.NextDouble() * 2))
+            {
+                BeginTime = TimeSpan.FromMilliseconds(delay),
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever
+            });
+
+        _infectionLayer.Children.Add(spore);
+        _infectionArt.Add(spore);
+    }
+
+    private void SpawnNode(Point position, double size, int delay)
+    {
+        if (_infectionLayer is null) return;
+
+        var fill = new RadialGradientBrush
+        {
+            GradientOrigin = new Point(0.5, 0.5),
+            Center = new Point(0.5, 0.5),
+            RadiusX = 0.5,
+            RadiusY = 0.5
+        };
+        fill.GradientStops.Add(new GradientStop(Color.FromRgb(0xE0, 0xFF, 0xB0), 0));
+        fill.GradientStops.Add(new GradientStop(Color.FromArgb(170, 0x9B, 0xFF, 0x3D), 0.4));
+        fill.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0x9B, 0xFF, 0x3D), 1));
+
+        var node = new WpfEllipse { Width = size, Height = size, Fill = fill, Opacity = 0 };
+        Canvas.SetLeft(node, position.X - size / 2);
+        Canvas.SetTop(node, position.Y - size / 2);
+        node.RenderTransformOrigin = new Point(0.5, 0.5);
+        node.RenderTransform = new ScaleTransform();
+        var scale = (ScaleTransform)node.RenderTransform;
+
+        node.BeginAnimation(UIElement.OpacityProperty,
+            new DoubleAnimation(0, 0.95, Ms(320)) { BeginTime = TimeSpan.FromMilliseconds(Math.Max(0, delay)) });
+
+        var pulse = new DoubleAnimation(0.7, 1.5, Ms(600 + _rng.Next(400)))
+        {
+            BeginTime = TimeSpan.FromMilliseconds(Math.Max(0, delay)),
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        };
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, pulse);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, pulse);
+
+        _infectionLayer.Children.Add(node);
+        _infectionArt.Add(node);
+    }
+
+    private void CreateInfectionFront(Point origin)
+    {
+        if (_infectionLayer is null) return;
+        const double size = 120;
+
+        var fill = new RadialGradientBrush
+        {
+            GradientOrigin = new Point(0.5, 0.5),
+            Center = new Point(0.5, 0.5),
+            RadiusX = 0.5,
+            RadiusY = 0.5
+        };
+        fill.GradientStops.Add(new GradientStop(Color.FromArgb(120, 0xB4, 0xFF, 0x54), 0));
+        fill.GradientStops.Add(new GradientStop(Color.FromArgb(60, 0x9B, 0xFF, 0x3D), 0.4));
+        fill.GradientStops.Add(new GradientStop(Color.FromArgb(0, 0x9B, 0xFF, 0x3D), 1));
+
+        var front = new WpfEllipse { Width = size, Height = size, Fill = fill, Opacity = 0.8 };
+        Canvas.SetLeft(front, origin.X - size / 2);
+        Canvas.SetTop(front, origin.Y - size / 2);
+        front.RenderTransformOrigin = new Point(0.5, 0.5);
+        front.RenderTransform = new ScaleTransform();
+        var scale = (ScaleTransform)front.RenderTransform;
+        var pulse = new DoubleAnimation(0.85, 1.2, Ms(900))
+        {
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        };
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, pulse);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, pulse);
+
+        _infectionLayer.Children.Add(front);
+        _infectionArt.Add(front);
+        _infectionFront = front;
+    }
+
+    private void UpdateInfectionFront()
+    {
+        if (_infectionFront is null || _infectionLayer is null || ProgressBar is null) return;
+        if (ProgressBar.ActualWidth <= 0) return;
+        try
+        {
+            double ratio = ProgressBar.IsIndeterminate ? 0.5 : Math.Clamp(ProgressBar.Value / 100.0, 0, 1);
+            var p = ProgressBar.TranslatePoint(
+                new Point(ProgressBar.ActualWidth * ratio, ProgressBar.ActualHeight * 0.5),
+                _infectionLayer);
+            Canvas.SetLeft(_infectionFront, p.X - _infectionFront.Width / 2);
+            Canvas.SetTop(_infectionFront, p.Y - _infectionFront.Height / 2);
+        }
+        catch { }
+    }
+
+    private void InfectProgressBar(bool infect)
+    {
+        if (ProgressBar is null) return;
+        var brush = new SolidColorBrush(infect ? Color.FromRgb(0xCE, 0x42, 0x2B) : Color.FromRgb(0x9B, 0xFF, 0x3D));
+        ProgressBar.Foreground = brush;
+        brush.BeginAnimation(SolidColorBrush.ColorProperty,
+            new ColorAnimation(
+                infect ? Color.FromRgb(0x9B, 0xFF, 0x3D) : Color.FromRgb(0xCE, 0x42, 0x2B),
+                Ms(infect ? 550 : 750)));
+    }
+
+    private void GlitchText(TextBlock target, string finalText, int stepMs = 22)
+    {
+        if (target is null) return;
+        if (!MotionEnabled || string.IsNullOrEmpty(finalText)) { target.Text = finalText; return; }
+
+        _glitchCts?.Cancel();
+        _glitchCts = new CancellationTokenSource();
+        var token = _glitchCts.Token;
+        const string pool = "ΔΓΨΛΣΞ#%&@$*01<>[]";
+
+        Task.Run(async () =>
+        {
+            try
+            {
+                const int steps = 12;
+                for (int step = 1; step <= steps; step++)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var sb = new StringBuilder(finalText.Length);
+                    int reveal = finalText.Length * step / steps;
+                    for (int i = 0; i < finalText.Length; i++)
+                        sb.Append(i < reveal ? finalText[i] : pool[_rng.Next(pool.Length)]);
+                    var snapshot = sb.ToString();
+                    await Dispatcher.InvokeAsync(() => target.Text = snapshot);
+                    await Task.Delay(stepMs, token);
+                }
+                await Dispatcher.InvokeAsync(() => target.Text = finalText);
+            }
+            catch (OperationCanceledException) { }
+        }, token);
+    }
+
+    private void InitAmbient()
+    {
+        var layer = AmbientLayer;
+        if (layer is null) return;
+        layer.Children.Clear();
+
+        double w = Math.Max(600, ActualWidth);
+        double h = Math.Max(400, ActualHeight);
+        for (int i = 0; i < 26; i++)
+        {
+            double size = 1.4 + _rng.NextDouble() * 2.6;
+            byte alpha = (byte)(30 + _rng.Next(48));
+            Color color;
+            if (i % 3 == 0) color = Color.FromArgb(alpha, 56, 168, 255);
+            else if (i % 3 == 1) color = Color.FromArgb(alpha, 240, 113, 79);
+            else color = Color.FromArgb(alpha, 155, 255, 61);
+            var dot = new WpfEllipse { Width = size, Height = size, Fill = new SolidColorBrush(color) };
+            double x = _rng.NextDouble() * w;
+            double y = _rng.NextDouble() * h;
+            Canvas.SetLeft(dot, x);
+            Canvas.SetTop(dot, y);
+
+            dot.BeginAnimation(Canvas.TopProperty,
+                new DoubleAnimation(y, y - 26 - _rng.NextDouble() * 22, TimeSpan.FromSeconds(10 + _rng.NextDouble() * 14))
+                {
+                    AutoReverse = true,
+                    RepeatBehavior = RepeatBehavior.Forever,
+                    EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+                });
+
+            dot.BeginAnimation(Canvas.LeftProperty,
+                new DoubleAnimation(x, x + (_rng.NextDouble() * 34 - 17), TimeSpan.FromSeconds(8 + _rng.NextDouble() * 12))
+                {
+                    AutoReverse = true,
+                    RepeatBehavior = RepeatBehavior.Forever,
+                    EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+                });
+
+            dot.BeginAnimation(UIElement.OpacityProperty,
+                new DoubleAnimation(0.25, 0.75, TimeSpan.FromSeconds(3 + _rng.NextDouble() * 4))
+                { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+
+            layer.Children.Add(dot);
+        }
+    }
+
+    private void InitScan()
+    {
+        if (ScanBand is null) return;
+        ScanBand.BeginAnimation(Canvas.TopProperty,
+            new DoubleAnimation(-200, 1400, TimeSpan.FromSeconds(6))
+            { RepeatBehavior = RepeatBehavior.Forever });
+    }
+
     private void InitializeHero3D()
     {
         if (Hero3DHost == null) return;
@@ -317,6 +765,8 @@ public partial class MainWindow : Window
         });
         _beaconLight = new PointLight(Color.FromRgb(56, 216, 255), new Point3D(0, 1.05, 0.1)) { Range = 3.2 };
         viewport.Children.Add(new ModelVisual3D { Content = _beaconLight });
+        _infectionLight = new PointLight(Color.FromRgb(0, 0, 0), new Point3D(0, 0.35, 1.7)) { Range = 7 };
+        viewport.Children.Add(new ModelVisual3D { Content = _infectionLight });
         viewport.Children.Add(new ModelVisual3D
         {
             Content = new PointLight(Color.FromRgb(60, 96, 120), new Point3D(0, 0.6, -2.4)) { Range = 8 }
@@ -981,9 +1431,10 @@ public partial class MainWindow : Window
 
             Log.Write($"Candidate v{candidate.Version} ({candidate.AssetName}, assetId={candidate.AssetId}), installed v{currentStr}, needsUpdate={needsUpdate}");
             TxtLatestBadge.Text = $"Последняя версия: v{candidate.Version}";
-            TxtReleaseNotes.Text = string.IsNullOrWhiteSpace(candidate.Notes)
+            var notesText = string.IsNullOrWhiteSpace(candidate.Notes)
                 ? $"Релиз v{candidate.Version} ({candidate.AssetName})."
                 : candidate.Notes;
+            GlitchText(TxtReleaseNotes, notesText, 14);
             AnimateElementIn(TxtReleaseNotes, 4, 180);
 
             if (needsUpdate)
@@ -1229,6 +1680,8 @@ public partial class MainWindow : Window
         BtnRefreshTop.IsEnabled = !busy;
         BtnSaveConfig.IsEnabled = !busy;
         SetStatusPulse(busy);
+        if (busy) StartInfection();
+        else StopInfection();
         if (header != null && status != null)
         {
             SetStatus(header, status, DotBusy);

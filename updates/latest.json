@@ -1,10 +1,10 @@
 {
-  "zipSha256": "5cc1203d57867a7fbb1355902cd5072ff55013946424ba9bc30e799a1eab4dd2",
-  "version": "1.0.4",
-  "appSha256": "8e87e566f0071a8a6f1ec01f3a2810a2380939333ccedf13babd0b94da558096",
-  "assetName": "RustCuiStudio-Portable-v1.0.4.zip",
-  "updatedAt": "2026-12-06T00:45:47.6311357Z",
-  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.4.zip",
-  "size": 364533,
-  "notes": "Rust CUI Studio v1.0.4 — Motion Studio: новый интерфейс редактора и строгий motion-дизайн лаунчера.\n\n- Редактор: floating glass-панели, центрированный mode switch со скользящим glider, canvas chrome, аккуратный инспектор и dropdown-импорт.\n- Motion: каскадный вход, view-переходы Editor/Preview/Code, spring hover/press, анимированные вкладки, пульс выделения, модалки и toast.\n- Лаунчер: каскад hero/cards/dock, ENTER-подсказка и press-анимация CTA, Enter/Esc/F5, улучшенные отступы.\n- Импорт: screen picker + отчёт импорта, 30/30 тестов.\n- Supply crate hero, aurora-фон и острые поверхности сохранены."
+    "size":  362688,
+    "version":  "1.0.5",
+    "appSha256":  "51f22c4bd5afbd073e7ea0b309edaf51c7953e6123f6289fdb98c014d7c8e14f",
+    "assetName":  "RustCuiStudio-Portable-v1.0.5.zip",
+    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.5.zip",
+    "zipSha256":  "11bd081032e51ec2dcb8390bb7dfdc87df1d6eb50231272b292a8574401b1357",
+    "notes":  "Rust CUI Studio v1.0.5 — Contamination Update: инфекция лаунчера и топ-левел motion.\n\n- Contamination: пока лаунчер проверяет/качает обновление, по окну расползается процедурное заражение — органические вены, споры, узлы и светящийся фронт у прогресс-бара.\n- Токсично-зелёный свет заливает 3D supply crate и прогресс-бар; статус глитчит посимвольно.\n- Ambient: дрейфующая пыль и scan-band поверх окна; scan усиливается при заражении.\n- Полный редизайн motion: каскадный вход hero/deck/dock, spring hover/press, ENTER-подсказка в CTA, Enter/Esc/F5.\n- Редактор Motion Studio 2.0: glass-панели, sliding mode glider, canvas chrome и screen picker из v1.0.4.\n- Импорт: screen picker + import report, 30/30 тестов.",
+    "updatedAt":  "2026-12-06T09:23:34.3410527Z"
 }
