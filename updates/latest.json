@@ -1,12 +1,12 @@
 {
-  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.2.0.zip",
-  "launcherDownloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
-  "size": 14569612,
-  "assetName": "RustCuiStudio-Portable-v1.2.0.zip",
-  "launcherSha256": "e7168eb46db28a0eaeaf9785952699ad824e15fd77ecf010030e6f72fc4e4daf",
-  "notes": "Rust CUI Studio v1.2.0 — Публикации, уведомления и надёжность.\n\n- Вкладка «Публикации»: галерея сообщества, аккаунты, публикация и импорт работ (бесплатно или со ссылкой на оплату), свой хаб RustCuiHub.\n- Windows toast-уведомления о доступных обновлениях в редакторе и лаунчере.\n- Импорт .cs: config-управляемая геометрия и многоэлементные helper-методы.\n- Лаунчер: отмена загрузки со скоростью/ETA, «Проверить и починить», ZIP-отчёт для баг-репорта.\n- Студия: --open <файл>, защита от потери данных, надёжный выбор порта.\n- Исправления: первая установка, undo стрелок, JSON-экспорт кнопок и другое.",
-  "zipSha256": "a97253676eba834058c89d6cb309369ffbe7953501b7029805f66a35b0e3dec7",
   "version": "1.2.0",
-  "appSha256": "3c79fd313a97b3d8838c187452eb0f2a42fbd6419c0e74e3a6107780b1be0604",
-  "updatedAt": "2026-12-06T21:00:58.4860576Z"
+  "notes": "Rust CUI Studio v1.2.0 — Публикации, уведомления и надёжность.\n\n- Вкладка «Публикации»: галерея сообщества, аккаунты, публикация и импорт работ (бесплатно или со ссылкой на оплату), свой хаб RustCuiHub.\n- Windows toast-уведомления о доступных обновлениях в редакторе и лаунчере.\n- Импорт .cs: config-управляемая геометрия и многоэлементные helper-методы.\n- Лаунчер: отмена загрузки со скоростью/ETA, «Проверить и починить», ZIP-отчёт для баг-репорта.\n- Студия: --open <файл>, защита от потери данных, надёжный выбор порта.\n- Исправления: первая установка, undo стрелок, JSON-экспорт кнопок и другое.",
+  "appSha256": "ca476361746884095f73f23d75ea692c4c588a8cf05ac626a566264356ef4379",
+  "size": 14569505,
+  "zipSha256": "c24e90ad583b8d51c08638233eebf50bd0b1098a5b9903205587ee81cdc10516",
+  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.2.0.zip",
+  "assetName": "RustCuiStudio-Portable-v1.2.0.zip",
+  "launcherSha256": "c180af711e0faf6ea2cf8c67f582695889458eda738fdee01f260caa56262fd5",
+  "launcherDownloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
+  "updatedAt": "2026-12-06T21:04:51.6057841Z"
 }
