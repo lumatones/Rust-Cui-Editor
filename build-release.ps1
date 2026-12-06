@@ -74,6 +74,7 @@ if (Test-Path $standaloneLauncherExe) { Remove-Item $standaloneLauncherExe -Forc
     /r:System.Windows.Forms.dll `
     /r:System.IO.Compression.dll `
     /r:System.IO.Compression.FileSystem.dll `
+    /win32icon:"RustCuiLauncher\Icon.ico" `
     /resource:"$launcherHostZip,launcher-host.zip" `
     /out:"$standaloneLauncherExe" `
     "RustCuiInstaller\LauncherStub.cs"
@@ -129,6 +130,7 @@ if (Test-Path $setupExePath) { Remove-Item $setupExePath -Force }
     /r:System.Windows.Forms.dll `
     /r:System.IO.Compression.dll `
     /r:System.IO.Compression.FileSystem.dll `
+    /win32icon:"RustCuiStudio\Icon.ico" `
     /resource:"$payloadZip,payload.zip" `
     /out:"$setupExePath" `
     "RustCuiInstaller\PortableSetup.cs"
