@@ -259,7 +259,7 @@ public partial class App : Application
         {
             resp.AddHeader("Content-Security-Policy",
                 "default-src 'self'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; " +
-                "script-src 'self'; connect-src 'self'; font-src 'self' data:; object-src 'none'; " +
+                "script-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; font-src 'self' data:; object-src 'none'; " +
                 "base-uri 'none'; frame-ancestors 'none'");
         }
     }

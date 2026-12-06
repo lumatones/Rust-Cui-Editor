@@ -7,6 +7,7 @@
 !README.md
 !ROADMAP*.md
 !DESIGN_SYSTEM.md
+!WORK_PLAN.md
 !.github/
 !.github/workflows/
 !.github/workflows/*
@@ -19,6 +20,8 @@
 !RustCuiLauncher/**
 !RustCuiInstaller/
 !RustCuiInstaller/**
+!RustCuiHub/
+!RustCuiHub/**
 
 # Release payloads published from the repo (Launcher.exe / Setup.exe / ZIP / latest.json)
 !updates/
@@ -37,5 +40,8 @@ RustCuiLauncher/*.user
 RustCuiLauncher/*.pdb
 RustCuiInstaller/payload.zip
 RustCuiInstaller/launcher-host.zip
+RustCuiHub/bin/
+RustCuiHub/obj/
+RustCuiHub/data/
 *.vault
 AssetVaultKey.g.cs

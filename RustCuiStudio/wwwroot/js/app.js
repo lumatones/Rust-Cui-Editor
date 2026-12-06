@@ -86,6 +86,7 @@
         previewLogList: document.getElementById('previewLogList'),
         previewTooltip: document.getElementById('previewTooltip'),
         codeViewport: document.getElementById('codeViewport'),
+        publicationsViewport: document.getElementById('publicationsViewport'),
         codePreviewOut: document.getElementById('codePreviewOut'),
         analyzerReport: document.getElementById('analyzerReport'),
         inspectorEmpty: document.getElementById('inspectorEmpty'),
@@ -1833,12 +1834,19 @@
         }
 
         if (newMode === 'code') {
-            el.canvasViewport.classList.add('hidden');
             el.codeViewport.classList.remove('hidden');
+            el.canvasViewport.classList.add('hidden');
+            el.publicationsViewport.classList.add('hidden');
             renderCodeViewport();
+        } else if (newMode === 'publications') {
+            el.codeViewport.classList.add('hidden');
+            el.canvasViewport.classList.add('hidden');
+            el.publicationsViewport.classList.remove('hidden');
+            window.CuiPublications?.setActive(true);
         } else {
             el.codeViewport.classList.add('hidden');
             el.canvasViewport.classList.remove('hidden');
+            el.publicationsViewport.classList.add('hidden');
 
             const isPrev = newMode === 'preview';
             el.editorOverlay.classList.toggle('hidden', isPrev);
@@ -2771,6 +2779,34 @@
         try { await apiFetch('/api/apply-update', { method: 'POST' }); } catch {}
     }
 
+    // ── Publications (RustCuiHub) integration ─────────────────────────
+    function getProjectPayload() {
+        return {
+            version: 1,
+            pluginName: state.pluginName,
+            chatCommand: state.chatCommand,
+            customImages: state.customImages,
+            roots: state.roots
+        };
+    }
+
+    function importPublicationProject(project) {
+        const roots = Array.isArray(project?.roots) ? project.roots : [];
+        if (!roots.length) { toast('В публикации нет элементов'); return; }
+        const result = {
+            roots,
+            warnings: [],
+            format: 'project',
+            pluginName: project.pluginName || '',
+            chatCommand: project.chatCommand || '',
+            screens: CI.summarizeScreens(roots)
+        };
+        applyImportedRoots(result, roots, {
+            customImages: Array.isArray(project.customImages) ? project.customImages : null,
+            source: 'Публикация'
+        });
+    }
+
     // ── Boot ──
     state.selectedId = state.roots[0]?.id || null;
     renderItemsBrowser(true);
@@ -2778,6 +2814,12 @@
     loadImageLibrarySource().catch(() => {});
     setTimeout(checkForUpdate, 3000);
     setInterval(checkForUpdate, 10 * 60 * 1000);
+    window.CuiPublications?.init({
+        getProject: getProjectPayload,
+        getProjectName: () => state.pluginName,
+        importProject: importPublicationProject,
+        toast
+    });
     window.addEventListener('resize', () => {
         fitToScreen();
         updateModeGlider();
