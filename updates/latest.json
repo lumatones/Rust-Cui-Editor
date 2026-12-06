@@ -1,12 +1,12 @@
 {
-    "appSha256":  "bdc57b58bc88f5d2d779656718d21a88cb4207b3866554bcd4ef0c5f1248546a",
-    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.1.2.zip",
-    "launcherDownloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
-    "size":  1378207,
-    "version":  "1.1.2",
-    "notes":  "Rust CUI Studio v1.1.2 — иконки, папка проектов и мелочи.\n\n- Иконки с прозрачным фоном, favicon редактора, иконка окна лаунчера.\n- Ярлык на рабочем столе, Studio открывается на весь экран.\n- Сохранение/открытие проектов в папке Projects рядом с лаунчером.",
-    "assetName":  "RustCuiStudio-Portable-v1.1.2.zip",
-    "updatedAt":  "2026-12-06T19:38:46.7991921Z",
-    "zipSha256":  "daf807989622ba53ce8f76e8ba474e85df707fd80cb1ef62f8974f4555a20382",
-    "launcherSha256":  "a430a1556cda74160d3080332d4d8705f6c7d6b6d9547de91e3b5927dabc676d"
+  "updatedAt": "2026-12-06T19:39:47.1732630Z",
+  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.1.2.zip",
+  "notes": "Rust CUI Studio v1.1.2 — иконки, папка проектов и мелочи.\n\n- Иконки с прозрачным фоном, favicon редактора, иконка окна лаунчера.\n- Ярлык на рабочем столе, Studio открывается на весь экран.\n- Сохранение/открытие проектов в папке Projects рядом с лаунчером.",
+  "appSha256": "cb12136ed7b2ef8bdce8e71a348d283081dcb1747b2b950574163055fe173280",
+  "assetName": "RustCuiStudio-Portable-v1.1.2.zip",
+  "launcherSha256": "1edad6821398a88ec5fdcf02a03bd0dab8aaebc89bbcfdf17d93b8ce0d6c5336",
+  "size": 1385944,
+  "zipSha256": "7afdc4c9a3c26cf9a13536252e5ab490333d22f7248b3f30be82c451b3c3055e",
+  "version": "1.1.2",
+  "launcherDownloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe"
 }
