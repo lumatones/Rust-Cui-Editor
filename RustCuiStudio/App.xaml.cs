@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.IO;
 using System.Net;
+using System.Net.Http;
 using System.Net.Sockets;
 using System.Reflection;
 using System.Security.Cryptography;
@@ -183,6 +184,19 @@ public partial class App : Application
             {
                 await WriteJsonAsync(ctx.Response, new { ok = true });
                 _ = Dispatcher.BeginInvoke(() => Shutdown(0));
+                return;
+            }
+
+            if (path == "/api/check-update")
+            {
+                await WriteJsonAsync(ctx.Response, await CheckForStudioUpdateAsync());
+                return;
+            }
+
+            if (path == "/api/apply-update" && ctx.Request.HttpMethod == "POST")
+            {
+                await WriteJsonAsync(ctx.Response, new { ok = true });
+                _ = Dispatcher.BeginInvoke(LaunchUpdaterAndExit);
                 return;
             }
 
@@ -513,6 +527,89 @@ public partial class App : Application
         resp.ContentLength64 = bytes.Length;
         await resp.OutputStream.WriteAsync(bytes);
         resp.Close();
+    }
+
+    private static string GetInstalledVersion()
+    {
+        try
+        {
+            string versionPath = Path.Combine(AppContext.BaseDirectory, "version.json");
+            if (File.Exists(versionPath))
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(versionPath));
+                if (doc.RootElement.TryGetProperty("version", out var v) && v.ValueKind == JsonValueKind.String)
+                    return v.GetString() ?? "0.0.0";
+            }
+        }
+        catch { }
+        return "0.0.0";
+    }
+
+    private static string GetConfiguredRepo()
+    {
+        try
+        {
+            string configPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "launcher.config.json"));
+            if (File.Exists(configPath))
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(configPath));
+                if (doc.RootElement.TryGetProperty("gitHubRepo", out var r) && r.ValueKind == JsonValueKind.String)
+                    return (r.GetString() ?? "lumatones/Rust-Cui-Editor").Trim('/');
+            }
+        }
+        catch { }
+        return "lumatones/Rust-Cui-Editor";
+    }
+
+    private static int CompareVersions(string a, string b)
+    {
+        if (Version.TryParse(a, out var va) && Version.TryParse(b, out var vb))
+            return va.CompareTo(vb);
+        return string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private async Task<object> CheckForStudioUpdateAsync()
+    {
+        string installed = GetInstalledVersion();
+        try
+        {
+            string repo = GetConfiguredRepo();
+            string url = $"https://raw.githubusercontent.com/{repo}/main/updates/latest.json?t={DateTimeOffset.UtcNow.ToUnixTimeSeconds()}";
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+            using var resp = await http.GetAsync(url);
+            if (!resp.IsSuccessStatusCode) return new { updateAvailable = false, installedVersion = installed };
+            string json = await resp.Content.ReadAsStringAsync();
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("version", out var v) || v.ValueKind != JsonValueKind.String)
+                return new { updateAvailable = false, installedVersion = installed };
+            string latest = v.GetString() ?? "0.0.0";
+            return new { updateAvailable = CompareVersions(latest, installed) > 0, installedVersion = installed, latestVersion = latest };
+        }
+        catch
+        {
+            return new { updateAvailable = false, installedVersion = installed };
+        }
+    }
+
+    private void LaunchUpdaterAndExit()
+    {
+        try
+        {
+            string launcherPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "RustCuiLauncher.exe"));
+            if (File.Exists(launcherPath))
+            {
+                Process.Start(new ProcessStartInfo(launcherPath)
+                {
+                    WorkingDirectory = Path.GetDirectoryName(launcherPath),
+                    UseShellExecute = true
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            StudioLog.Write("Launch updater failed: " + ex);
+        }
+        Shutdown(0);
     }
 
     protected override void OnExit(ExitEventArgs e)

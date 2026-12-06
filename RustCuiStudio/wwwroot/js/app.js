@@ -2715,11 +2715,59 @@
         return String(s ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
     }
 
+    // ── Update notification ──────────────────────────────────────────
+    let updatePromptShown = false;
+
+    async function checkForUpdate() {
+        if (updatePromptShown) return;
+        if (!el.modalBackdrop.classList.contains('hidden')) return; // another modal is open
+        try {
+            const resp = await apiFetch('/api/check-update');
+            if (!resp.ok) return;
+            const data = await resp.json();
+            if (data && data.updateAvailable) {
+                updatePromptShown = true;
+                showUpdatePrompt(data);
+            }
+        } catch {}
+    }
+
+    function showUpdatePrompt(data) {
+        el.modalTitle.textContent = 'Доступно обновление';
+        el.modalBody.innerHTML = `
+            <p style="margin-top:0;color:var(--text-muted);">Доступна новая версия <strong style="color:var(--text-main);">v${escapeHtml(data.latestVersion || '')}</strong> (установлена v${escapeHtml(data.installedVersion || '')}).</p>
+            <p style="color:var(--text-muted);">Сохраните проект, затем обновите — редактор закроется и откроется лаунчер для установки.</p>
+            <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;">
+                <button class="tb-btn" id="btnUpdateLater">Позже</button>
+                <button class="tb-primary-btn" id="btnUpdateNow">Сохранить и обновить</button>
+            </div>`;
+        el.modalBackdrop.classList.remove('hidden');
+        document.getElementById('btnUpdateLater').addEventListener('click', () => el.modalBackdrop.classList.add('hidden'));
+        document.getElementById('btnUpdateNow').addEventListener('click', saveThenUpdate);
+    }
+
+    async function saveThenUpdate() {
+        el.modalBackdrop.classList.add('hidden');
+        if (state.roots && state.roots.length) {
+            const payload = JSON.stringify({
+                version: 1,
+                pluginName: state.pluginName,
+                chatCommand: state.chatCommand,
+                customImages: state.customImages,
+                roots: state.roots
+            }, null, 2);
+            await nativeSaveFile(`${state.pluginName}.rcui.json`, 'Rust CUI Project (*.rcui.json)|*.rcui.json|All Files (*.*)|*.*', 'Сохранить проект Rust CUI', payload);
+        }
+        try { await apiFetch('/api/apply-update', { method: 'POST' }); } catch {}
+    }
+
     // ── Boot ──
     state.selectedId = state.roots[0]?.id || null;
     renderItemsBrowser(true);
     renderPhotosBrowser();
     loadImageLibrarySource().catch(() => {});
+    setTimeout(checkForUpdate, 3000);
+    setInterval(checkForUpdate, 10 * 60 * 1000);
     window.addEventListener('resize', () => {
         fitToScreen();
         updateModeGlider();
