@@ -8,6 +8,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>RustCuiLauncher</AssemblyName>
     <RootNamespace>RustCuiLauncher</RootNamespace>
+    <ApplicationIcon>Icon.ico</ApplicationIcon>
     <Version>1.0.2</Version>
     <Description>Portable Launcher and GitHub Auto-Updater for Rust CUI Studio</Description>
   </PropertyGroup>
