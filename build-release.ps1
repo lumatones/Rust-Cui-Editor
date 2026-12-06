@@ -1,13 +1,29 @@
 ﻿param(
     [string]$Version = "",
     [string]$GitHubRepo = "lumatones/Rust-Cui-Editor",
-    [string]$Notes = ""
+    [string]$Notes = "",
+    [string]$SignThumbprint = ""
 )
 
 $GitHubRepo = ($GitHubRepo -replace '^https?://github\.com/', '' -replace '\.git$', '').Trim('/')
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
+
+# Authenticode signing (optional). Provide a code-signing certificate thumbprint from
+# the user's certificate store to sign the shipped exes. Skipped silently when empty.
+function Invoke-SignFile([string]$Path) {
+    if (-not $SignThumbprint) { return }
+    if (-not (Test-Path $Path)) { return }
+    $cert = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert -ErrorAction SilentlyContinue |
+        Where-Object { $_.Thumbprint -eq $SignThumbprint } | Select-Object -First 1
+    if (-not $cert) {
+        Write-Host "  ! Signing cert with thumbprint $SignThumbprint not found — skipping signature for $(Split-Path -Leaf $Path)" -ForegroundColor DarkYellow
+        return
+    }
+    Set-AuthenticodeSignature -FilePath $Path -Certificate $cert -HashAlgorithm SHA256 | Out-Null
+    Write-Host "  Signed $(Split-Path -Leaf $Path)" -ForegroundColor DarkGray
+}
 Set-Location $root
 
 # Single source of truth for the version: explicit -Version, otherwise updates/latest.json
@@ -137,6 +153,15 @@ if (Test-Path $setupExePath) { Remove-Item $setupExePath -Force }
 if ($LASTEXITCODE -ne 0) { throw "PortableSetup compilation failed" }
 
 Invoke-SelfTest $setupExePath "RustCuiStudio-Portable-Setup"
+
+# Authenticode signing (no-op unless -SignThumbprint is provided)
+if ($SignThumbprint) {
+    Write-Host "=== 4b. Signing binaries ===" -ForegroundColor Cyan
+    Invoke-SignFile (Join-Path $root "RustCuiStudio\dist\RustCuiStudio.exe")
+    Invoke-SignFile (Join-Path $root "RustCuiLauncher\dist\RustCuiLauncher.exe")
+    Invoke-SignFile $standaloneLauncherExe
+    Invoke-SignFile $setupExePath
+}
 
 # Sync updates/ folder in repo root so launcher & users have standalone Launcher.exe, Setup.exe, ZIP, and latest.json
 $updatesDir = Join-Path $root "updates"

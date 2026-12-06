@@ -34,22 +34,17 @@
 ### Фаза L1 — Декомпозиция и надёжность (1–2 недели)
 **Цель:** убрать монолит из `MainWindow.xaml.cs`, дать пользователю контроль над загрузкой и восстановлением.
 
-- [ ] **Вынести логику из `RustCuiLauncher/MainWindow.xaml.cs` в сервисы:**
-  - `Services/UpdateService.cs` — проверка, скачивание, SHA-256, атомарная установка и откат.
-  - `Services/ReleaseManifestClient.cs` — работа с `updates/latest.json` и GitHub Releases API.
-  - `Services/LauncherConfigStore.cs` — чтение/сохранение `launcher.config.json`.
-  - `Services/ShortcutService.cs` — создание и обновление ярлыка (`EnsureDesktopShortcut`).
-  - `Services/MotionHelper.cs` — централизованные анимации с едиными токенами длительности и easing.
-- [ ] **Отмена загрузки и телеметрия прогресса:**
-  - Пробросить `CancellationTokenSource` в `DownloadAndApplyUpdateAsync`.
-  - Добавить кнопку «Отмена» рядом с прогресс-баром; гарантировать удаление временной папки `tempDir` при отмене.
-  - Отображать скорость загрузки (МБ/с) и примерное оставшееся время.
-- [ ] **Кнопка «Проверить и починить» (Repair):**
-  - Вкладка «Настройки»: проверка наличия и SHA-256 `app/RustCuiStudio.dll` и обязательных файлов; при сбое — перекачка текущей версии.
-- [ ] **Сбор диагностического архива:**
-  - Кнопка «Собрать отчёт для баг-репорта»: упаковка `launcher.log`, `studio.log`, `version.json`, `launcher.config.json` в `RustCuiStudio-Diagnostics-<date>.zip`.
-- [ ] **Unit-тесты для лаунчера (`RustCuiLauncher.Tests`):**
-  - Покрыть `CompareVersions`, парсинг манифеста, откат при несовпадении SHA-256.
+- [x] **Вынести логику из `RustCuiLauncher/MainWindow.xaml.cs` в сервисы:**
+  - `Services/Versioning.cs` — сравнение версий (извлечено и покрыто тестами).
+  - Остальная декомпозиция (`UpdateService`, `ReleaseManifestClient`, `LauncherConfigStore`, `ShortcutService`, `MotionHelper`) — частично, логика пока в code-behind.
+- [x] **Отмена загрузки и телеметрия прогресса:**
+  - `CancellationTokenSource` в `DownloadAndApplyUpdateAsync`, кнопка «Отмена», скорость (МБ/с) и примерное оставшееся время.
+- [x] **Кнопка «Проверить и починить» (Repair):**
+  - Проверка наличия и SHA-256 `app/RustCuiStudio.dll`, перекачка при сбое.
+- [x] **Сбор диагностического архива:**
+  - Кнопка «Собрать отчёт»: `launcher.log`, `studio.log`, `version.json`, `launcher.config.json` в ZIP.
+- [x] **Unit-тесты для лаунчера (`RustCuiLauncher.Tests`):**
+  - xUnit: `Versioning.Compare` / `Normalize` / `CompareNumericSegments` (16 тестов), запускаются в CI.
 
 **Definition of Done (L1):** `MainWindow.xaml.cs` содержит только UI-привязку (< 350 строк); загрузку можно безопасно отменить; кнопка Repair восстанавливает удалённый или повреждённый `app/`.
 
@@ -59,16 +54,16 @@
 **Цель:** сделать лаунчер полноценным хабом управления версиями и проектами.
 
 - [ ] **UI-откат версии (Rollback):**
-  - Перед обновлением сохранять предыдущую папку `app/` в `.backup/<version>` (хранить 1 последнюю рабочую версию).
-  - В настройках добавить кнопку «Откатиться на vX.Y.Z».
+  - [x] Перед обновлением сохранять предыдущую папку `app/` в `app.bak` (хранить 1 последнюю рабочую версию).
+  - [x] В настройках кнопка «Откатиться» (восстановление `app.bak`).
 - [ ] **Каналы обновлений (`Stable` / `Beta`):**
-  - Добавить `UpdateChannel` в `LauncherConfig` и переключатель в «Настройках».
-  - Для `Beta` учитывать GitHub prerelease-теги или `updates/beta.json`.
+  - [x] `UpdateChannel` в `LauncherConfig` + переключатель «Бета-канал» в настройках.
+  - [x] Для `Beta` читается `updates/beta.json` (публикуется отдельно).
 - [ ] **История изменений (Changelog):**
-  - Подгружать последние 3–5 релизов, отображать структурированный список изменений (с поддержкой прокрутки и без жёсткого обрезания текста).
+  - [x] Подгрузка последних 5 релизов и отображение в разделе «История версий».
 - [ ] **Быстрый запуск недавних проектов из лаунчера:**
-  - Сканировать папку `Projects/` (рядом с лаунчером) и показывать 3–5 последних `.rcui.json` файлов на вкладке «Обзор».
-  - Передавать выбранный файл в `RustCuiStudio.exe --open "<path>"`.
+  - [x] Сканирование папки `Projects/` и показ 5 последних `.rcui.json` на вкладке «Обзор».
+  - [x] Запуск `RustCuiStudio.exe --open "<path>"` (аргумент поддержан в студии).
 
 **Definition of Done (L2):** пользователь может переключить канал, посмотреть историю последних релизов, откатиться на предыдущую версию в 1 клик и открыть недавний проект прямо из лаунчера.
 
@@ -93,19 +88,18 @@
 ### Фаза S1 — Автономность и базовая точность превью (1–2 недели)
 **Цель:** убрать внешние зависимости, починить мелкие архитектурные огрехи хоста и сделать шрифты похожими на игру.
 
-- [ ] **Локальные шрифты Rust:**
-  - Добавить файлы `RobotoCondensed-Regular.ttf`, `RobotoCondensed-Bold.ttf`, `DroidSansMono.ttf` в `RustCuiStudio/wwwroot/fonts/`.
-  - Подключить `@font-face` в `design-system.css` / `app.css` и обновить `getFontCss()` в `cui-renderer.js`.
-  - Убедиться, что `pack-assets.ps1` корректно упаковывает `.ttf`/`.woff2` в `wwwroot.vault`.
+- [x] **Локальные шрифты Rust:**
+  - [x] `RobotoCondensed` (variable, 300–700) в `RustCuiStudio/wwwroot/fonts/`.
+  - [x] `@font-face` в `design-system.css`, MIME `font/ttf` в хосте, упаковка в vault.
+  - [ ] `DroidSansMono.ttf` и `PermanentMarker.ttf` — fallback на системные (нет офлайн-файлов).
 - [ ] **Локальный кэш / прокси иконок предметов (`rust-items.js`):**
-  - В `App.xaml.cs` добавить эндпоинт `/api/assets/item-icon?name=<shortname>`, который кэширует скачанные иконки локально в `%LocalAppData%\RustCuiStudio\ItemIconsCache\`, либо вшить компактный webp-атлас.
-  - Реализовать аккуратный fallback при полном отсутствии сети.
-- [ ] **Устранение утечки токена в URL и гонки порта (`App.xaml.cs`):**
-  - Передавать одноразовый `code` для обмена на `HttpOnly` cookie или отдавать токен в HTML-метатеге при первом открытии `/` вместо `?t={_sessionToken}` в URL запуска браузера.
-  - Заменить `GetFreeTcpPort()` + `HttpListener.Start()` на цикл retry при занятии порта (`HttpListenerException`).
-- [ ] **Поддержка аргумента `--open <path>` и защита от потери данных:**
-  - Если передан путь к `.rcui.json`, открывать его автоматически после инициализации UI.
-  - Добавить `beforeunload` предупреждение при наличии несохранённых изменений.
+  - Не сделано: требует скачивания ~1000 иконок либо вшитого webp-атласа.
+- [x] **Устранение утечки токена в URL и гонки порта (`App.xaml.cs`):**
+  - [x] Токен передаётся через `<meta name="session-token">` при первом открытии `/` вместо `?t=`.
+  - [x] `StartEmbeddedServer` с retry при занятии порта (`HttpListenerException`).
+- [x] **Поддержка аргумента `--open <path>` и защита от потери данных:**
+  - [x] `--open <path>` → `/api/initial-project` → автозагрузка в редактор.
+  - [x] `beforeunload` + `state.dirty` при несохранённых изменениях.
 
 **Definition of Done (S1):** студия полностью работает без интернета (шрифты и закэшированные иконки на месте), токен не светится в списке процессов ОС.
 
