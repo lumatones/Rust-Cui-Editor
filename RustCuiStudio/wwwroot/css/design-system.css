@@ -975,6 +975,40 @@ input, textarea, select, pre, code { user-select: text; }
     .floating-bar { bottom: 8px; }
 }
 
+/* ── Dropdown menu (import, etc.) ─────────────────────────────────── */
+.menu-dropdown { position: relative; display: inline-flex; }
+.menu-chev { display: inline-flex; align-items: center; }
+.menu-pop {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    min-width: 220px;
+    padding: 4px;
+    border-radius: var(--radius);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-2);
+    z-index: 70;
+}
+.menu-item {
+    display: flex;
+    width: 100%;
+    height: 32px;
+    align-items: center;
+    padding: 0 10px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--text-main);
+    font-size: var(--text-md);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
+}
+.menu-item:hover { background: var(--bg-hover); }
+.menu-sep { height: 1px; margin: 4px 6px; background: var(--border); }
+
 /* ── Neutralize decorative effects inherited from the base stylesheet ── */
 /* Flat surfaces only: borders define hierarchy, no glow/blur/gradient.   */
 .topbar, .floating-bar, .preview-hud-bar, .preview-console, .context-menu,

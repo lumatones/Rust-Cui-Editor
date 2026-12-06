@@ -348,13 +348,22 @@ public partial class App : Application
         };
     }
 
+    private static string GetProjectsDir()
+    {
+        // Projects live next to the launcher (portable root), e.g. <portable>\Projects.
+        string dir = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Projects"));
+        try { Directory.CreateDirectory(dir); } catch { }
+        return dir;
+    }
+
     private static string? ShowSaveDialog(SaveFileRequest? req)
     {
         var dlg = new SaveFileDialog
         {
             FileName = req?.DefaultFileName ?? "MyRustPluginUI",
             Filter = req?.Filter ?? "All Files (*.*)|*.*",
-            Title = req?.Title ?? "Сохранить файл"
+            Title = req?.Title ?? "Сохранить файл",
+            InitialDirectory = GetProjectsDir()
         };
         if (dlg.ShowDialog() == true)
         {
@@ -409,7 +418,8 @@ public partial class App : Application
         var dlg = new OpenFileDialog
         {
             Filter = req?.Filter ?? "Project & CUI Files (*.rcui.json;*.json)|*.rcui.json;*.json|All Files (*.*)|*.*",
-            Title = req?.Title ?? "Открыть файл"
+            Title = req?.Title ?? "Открыть файл",
+            InitialDirectory = GetProjectsDir()
         };
         if (dlg.ShowDialog() == true)
         {
