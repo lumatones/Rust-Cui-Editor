@@ -1,10 +1,10 @@
 {
-  "notes": "Rust CUI Studio v1.0.6 — Reactor Core: 2D-герой вместо 3D, чистые настройки.\n\n- Замена 3D supply crate на 2D reactor core: вращающиеся кольца, тик-рейтаут, орбитальные частицы, пульсирующее ядро и локальный скан.\n- Ядро и кольца анимируются токсично-зелёным при заражении (contamination из v1.0.5).\n- Mouse parallax: вся сцена следует за курсором.\n- Настройки: центрированный контент, исправленные отступы кнопок и баланс колонок.\n- Contamination, ambient dust, scan-band, ENTER/Esc/F5 и glitch-текст сохранены.",
-  "size": 367251,
-  "version": "1.0.6",
-  "updatedAt": "2026-12-06T10:07:00.3908028Z",
-  "zipSha256": "ca604ae17086ea613a099432e04a30fcc484cb79cce97356752df4ba3390f355",
-  "assetName": "RustCuiStudio-Portable-v1.0.6.zip",
-  "appSha256": "e3c18889ce054486285e2772195263c98b3295b1af462da34ea671a90edc3cb6",
-  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.6.zip"
+    "size":  369552,
+    "version":  "1.0.7",
+    "appSha256":  "96474574447d034cbd2e035e61075b6e23cc15c71b6899822c9a8fb01e2e0f0c",
+    "assetName":  "RustCuiStudio-Portable-v1.0.7.zip",
+    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.7.zip",
+    "zipSha256":  "9662d3edbdc2c5b95c0825e776e7e0658a18e8a039569819e057e4947eca672e",
+    "notes":  "Rust CUI Studio v1.0.7 — 16 стартовых шаблонов.\n\n- Библиотека шаблонов расширена с 4 до 16: Кит-меню, Банк, VIP, Топ игроков, Уведомления, Телепорты, Квесты, Крафт, Голосование, Кланы, Админ-панель и Настройки.\n- Диалог «Новый проект» группирует шаблоны по категориям.\n- Единый каталог TEMPLATE_CATALOG и общие билдеры для консистентного вида.\n- Все 16 шаблонов проходят анализатор без предупреждений (ничего за границами экрана).",
+    "updatedAt":  "2026-12-06T10:22:40.3304397Z"
 }
