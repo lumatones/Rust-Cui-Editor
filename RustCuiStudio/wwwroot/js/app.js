@@ -6,8 +6,8 @@
     const R = window.CuiRenderer;
     const ASSETS = window.RUST_ASSETS;
 
-    // Per-session token injected by the C# host in the page URL; required by every /api/* call.
-    const SESSION_TOKEN = new URLSearchParams(window.location.search).get('t') || '';
+    // Per-session token injected by the C# host into the entry page's meta tag; required by every /api/* call.
+    const SESSION_TOKEN = document.querySelector('meta[name="session-token"]')?.content || '';
     function apiFetch(url, options = {}) {
         const headers = new Headers(options.headers || {});
         if (SESSION_TOKEN) headers.set('X-Session-Token', SESSION_TOKEN);
@@ -2337,7 +2337,26 @@
     }
 
     // ── File Save / Open using Foreground Native Window Pickers ──
-    async function nativeSaveFile(defaultFileName, _filter, _title, content) {
+    async function nativeSaveFile(defaultFileName, filter, title, content) {
+        // Prefer the host's native save dialog, which defaults to the Projects folder.
+        try {
+            const resp = await apiFetch('/api/dialog/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ defaultFileName, filter, title, content })
+            });
+            if (resp.ok) {
+                const data = await resp.json();
+                if (data && data.saved) {
+                    state.dirty = false;
+                    toast(`Сохранено: ${data.path ? data.path.split(/[\\/]/).pop() : defaultFileName}`);
+                    return true;
+                }
+                return false; // user cancelled
+            }
+        } catch {}
+
+        // Fallback: browser File System Access / Blob download (host unavailable).
         if (typeof window.showSaveFilePicker === 'function') {
             try {
                 const ext = defaultFileName.endsWith('.cs') ? '.cs' : '.json';
@@ -2353,9 +2372,9 @@
                 await writable.close();
                 state.dirty = false;
                 toast(`Сохранено: ${handle.name}`);
-                return;
+                return true;
             } catch (err) {
-                if (err?.name === 'AbortError') return; // user cancelled dialog
+                if (err?.name === 'AbortError') return false; // user cancelled dialog
             }
         }
         const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
@@ -2367,6 +2386,7 @@
         a.remove();
         state.dirty = false;
         toast(`Файл сохранён в Загрузки: ${defaultFileName}`);
+        return true;
     }
 
     async function copyToClipboard(text) {
@@ -2778,7 +2798,8 @@
                 customImages: state.customImages,
                 roots: state.roots
             }, null, 2);
-            await nativeSaveFile(`${state.pluginName}.rcui.json`, 'Rust CUI Project (*.rcui.json)|*.rcui.json|All Files (*.*)|*.*', 'Сохранить проект Rust CUI', payload);
+            const saved = await nativeSaveFile(`${state.pluginName}.rcui.json`, 'Rust CUI Project (*.rcui.json)|*.rcui.json|All Files (*.*)|*.*', 'Сохранить проект Rust CUI', payload);
+            if (saved === false) return; // user cancelled the save — do not close
         }
         try { await apiFetch('/api/apply-update', { method: 'POST' }); } catch {}
     }

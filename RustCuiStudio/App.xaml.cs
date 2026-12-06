@@ -24,6 +24,7 @@ public partial class App : Application
     private string _sessionToken = string.Empty;
     private string? _openProjectPath;
     private string? _openProjectContent;
+    private Process? _browserProcess;
     private const long MaxApiBodyBytes = 64L * 1024 * 1024;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -57,7 +58,7 @@ public partial class App : Application
             _cts = new CancellationTokenSource();
             _port = StartEmbeddedServer(_port, _cts.Token);
 
-            string url = $"http://127.0.0.1:{_port}/index.html?t={_sessionToken}";
+            string url = $"http://127.0.0.1:{_port}/index.html";
             StudioLog.Write($"Host started on 127.0.0.1:{_port} (pid {Environment.ProcessId})");
             LaunchAppWindow(url);
         }
@@ -274,6 +275,15 @@ public partial class App : Application
                 await ctx.Response.OutputStream.WriteAsync(notFound);
                 ctx.Response.Close();
                 return;
+            }
+
+            // Inject the per-session token into the entry page rather than passing it
+            // in the launch URL (keeps it out of the process list and browser history).
+            if (path == "/index.html")
+            {
+                string html = Encoding.UTF8.GetString(bytes);
+                html = html.Replace("__SESSION_TOKEN__", _sessionToken);
+                bytes = Encoding.UTF8.GetBytes(html);
             }
 
             ctx.Response.ContentType = GetContentType(path);
@@ -528,6 +538,7 @@ public partial class App : Application
             var proc = Process.Start(psi);
             if (proc != null)
             {
+                _browserProcess = proc;
                 Task.Run(async () =>
                 {
                     await proc.WaitForExitAsync();
@@ -601,8 +612,26 @@ public partial class App : Application
             if (File.Exists(versionPath))
             {
                 using var doc = JsonDocument.Parse(File.ReadAllText(versionPath));
+                // The launcher writes "Version" (PascalCase) while build-release.ps1 writes
+                // "version"; accept both so the installed version never reads as "0.0.0".
                 if (doc.RootElement.TryGetProperty("version", out var v) && v.ValueKind == JsonValueKind.String)
                     return v.GetString() ?? "0.0.0";
+                if (doc.RootElement.TryGetProperty("Version", out var v2) && v2.ValueKind == JsonValueKind.String)
+                    return v2.GetString() ?? "0.0.0";
+            }
+        }
+        catch { }
+
+        // Fall back to the assembly version when version.json is missing (e.g. running
+        // a raw Debug build or an install whose manifest was never written).
+        try
+        {
+            string? exePath = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(exePath))
+            {
+                var fvi = System.Diagnostics.FileVersionInfo.GetVersionInfo(exePath);
+                if (!string.IsNullOrWhiteSpace(fvi.FileVersion) && fvi.FileVersion != "0.0.0.0")
+                    return fvi.FileVersion.Trim().TrimStart('v', 'V').Split('-')[0];
             }
         }
         catch { }
@@ -626,11 +655,9 @@ public partial class App : Application
     }
 
     private static int CompareVersions(string a, string b)
-    {
-        if (Version.TryParse(a, out var va) && Version.TryParse(b, out var vb))
-            return va.CompareTo(vb);
-        return CompareNumericSegments(a, b);
-    }
+        => CompareNumericSegments(
+            (a ?? "").Trim().TrimStart('v', 'V').Split('-')[0],
+            (b ?? "").Trim().TrimStart('v', 'V').Split('-')[0]);
 
     /// <summary>
     /// Numeric fallback for version strings <see cref="System.Version"/> cannot parse
@@ -707,7 +734,22 @@ public partial class App : Application
         {
             StudioLog.Write("Launch updater failed: " + ex);
         }
+        CloseBrowserWindow();
         Shutdown(0);
+    }
+
+    /// <summary>Closes the Chromium --app window so the old editor doesn't linger after an update.</summary>
+    private void CloseBrowserWindow()
+    {
+        try
+        {
+            if (_browserProcess != null && !_browserProcess.HasExited)
+                _browserProcess.Kill(entireProcessTree: true);
+        }
+        catch (Exception ex)
+        {
+            StudioLog.Write("Close browser window failed: " + ex.Message);
+        }
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -715,6 +757,7 @@ public partial class App : Application
         _cts?.Cancel();
         try { _listener?.Stop(); } catch { }
         try { _listener?.Close(); } catch { }
+        CloseBrowserWindow();
         base.OnExit(e);
     }
 
