@@ -18,6 +18,8 @@
 !RustCuiStudio/**
 !RustCuiLauncher/
 !RustCuiLauncher/**
+!RustCuiLauncher.Tests/
+!RustCuiLauncher.Tests/**
 !RustCuiInstaller/
 !RustCuiInstaller/**
 !RustCuiHub/
@@ -38,6 +40,8 @@ RustCuiLauncher/dist/
 RustCuiLauncher/.vs/
 RustCuiLauncher/*.user
 RustCuiLauncher/*.pdb
+RustCuiLauncher.Tests/bin/
+RustCuiLauncher.Tests/obj/
 RustCuiInstaller/payload.zip
 RustCuiInstaller/launcher-host.zip
 RustCuiHub/bin/

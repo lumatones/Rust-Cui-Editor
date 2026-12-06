@@ -114,9 +114,9 @@ public partial class MainWindow : Window
         UpdateIdleProgressLabel();
 
         var vInfo = GetInstalledVersionInfo();
-        TxtCurrentVersion.Text = $"v{NormalizeVerString(vInfo.Version)}";
+        TxtCurrentVersion.Text = $"v{Versioning.Normalize(vInfo.Version)}";
         TxtReleaseNotes.Text =
-            $"Rust CUI Studio v{NormalizeVerString(vInfo.Version)} — редактор CUI, codegen и portable-обновления.\n\n" +
+            $"Rust CUI Studio v{Versioning.Normalize(vInfo.Version)} — редактор CUI, codegen и portable-обновления.\n\n" +
             "• Figma-style canvas: слои, снапы, инспектор\n" +
             "• Oxide / Carbon export и импорт .cs";
 
@@ -347,7 +347,7 @@ public partial class MainWindow : Window
 
                         if (name.Contains(filter, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(url))
                         {
-                            return new ReleaseInfo(NormalizeVerString(tag), url, name, sz, id, updAt, null, null, notes);
+                            return new ReleaseInfo(Versioning.Normalize(tag), url, name, sz, id, updAt, null, null, notes);
                         }
                     }
                 }
@@ -370,7 +370,7 @@ public partial class MainWindow : Window
             var m = JsonSerializer.Deserialize<UpdateManifest>(json, JsonOpts);
             if (m == null || string.IsNullOrWhiteSpace(m.DownloadUrl)) return null;
 
-            string ver = NormalizeVerString(string.IsNullOrWhiteSpace(m.Version) ? "1.0.0" : m.Version);
+            string ver = Versioning.Normalize(string.IsNullOrWhiteSpace(m.Version) ? "1.0.0" : m.Version);
             string assetName = string.IsNullOrWhiteSpace(m.AssetName) ? $"RustCuiStudio-Portable-v{ver}.zip" : m.AssetName;
             return new ReleaseInfo(ver, m.DownloadUrl, assetName, m.Size, 0, m.UpdatedAt, m.AppSha256, m.ZipSha256, m.Notes ?? "", m.LauncherSha256, m.LauncherDownloadUrl);
         }
@@ -408,7 +408,7 @@ public partial class MainWindow : Window
             {
                 candidate = fromManifest;
             }
-            else if (fromManifest != null && CompareVersions(fromManifest.Version, candidate.Version) > 0)
+            else if (fromManifest != null && Versioning.Compare(fromManifest.Version, candidate.Version) > 0)
             {
                 candidate = fromManifest;
             }
@@ -426,15 +426,15 @@ public partial class MainWindow : Window
             // Prefer the curated notes from latest.json when both sources describe
             // the same version; GitHub release bodies may be generic.
             if (fromManifest != null
-                && CompareVersions(fromManifest.Version, candidate.Version) == 0
+                && Versioning.Compare(fromManifest.Version, candidate.Version) == 0
                 && !string.IsNullOrWhiteSpace(fromManifest.Notes))
             {
                 candidate = candidate with { Notes = fromManifest.Notes };
             }
 
             var installed = GetInstalledVersionInfo();
-            string currentStr = NormalizeVerString(installed.Version);
-            int verCmp = CompareVersions(candidate.Version, currentStr);
+            string currentStr = Versioning.Normalize(installed.Version);
+            int verCmp = Versioning.Compare(candidate.Version, currentStr);
 
             // Only the version drives the update decision — the same version means no
             // re-download. (Hash / asset-metadata comparison proved too fragile: local
@@ -652,7 +652,7 @@ public partial class MainWindow : Window
             {
                 var fvi = FileVersionInfo.GetVersionInfo(path);
                 if (!string.IsNullOrWhiteSpace(fvi.FileVersion))
-                    return NormalizeVerString(fvi.FileVersion);
+                    return Versioning.Normalize(fvi.FileVersion);
             }
         }
         catch { }
@@ -670,7 +670,7 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(candidate.LauncherDownloadUrl)) return;
 
         string launcherVer = GetLauncherVersion();
-        if (CompareVersions(candidate.Version, launcherVer) <= 0) return; // already current
+        if (Versioning.Compare(candidate.Version, launcherVer) <= 0) return; // already current
 
         string launcherPath = Path.Combine(_baseDir, "RustCuiLauncher.exe");
         if (!File.Exists(launcherPath)) return;
@@ -800,48 +800,6 @@ public partial class MainWindow : Window
         {
             SetStatus(header, status, DotBusy);
         }
-    }
-
-    private static string NormalizeVerString(string raw)
-        => raw.Trim().TrimStart('v', 'V').Split('-')[0];
-
-    private static int CompareVersions(string a, string b)
-    {
-        if (Version.TryParse(a, out var va) && Version.TryParse(b, out var vb))
-            return va.CompareTo(vb);
-        return CompareNumericSegments(a, b);
-    }
-
-    /// <summary>
-    /// Numeric fallback for version strings <see cref="System.Version"/> cannot parse
-    /// (five-plus components or embedded suffixes). Compares each dot-separated segment's
-    /// leading digits numerically so "1.10" still sorts after "1.9".
-    /// </summary>
-    private static int CompareNumericSegments(string a, string b)
-    {
-        int[] Segments(string s)
-        {
-            var list = new List<int>();
-            foreach (string part in s.Split('.'))
-            {
-                int num = 0;
-                int i = 0;
-                while (i < part.Length && char.IsDigit(part[i])) { num = num * 10 + (part[i] - '0'); i++; }
-                list.Add(num);
-            }
-            return list.ToArray();
-        }
-
-        int[] sa = Segments(a);
-        int[] sb = Segments(b);
-        int count = Math.Max(sa.Length, sb.Length);
-        for (int i = 0; i < count; i++)
-        {
-            int x = i < sa.Length ? sa[i] : 0;
-            int y = i < sb.Length ? sb[i] : 0;
-            if (x != y) return x.CompareTo(y);
-        }
-        return 0;
     }
 
     private void SwitchTab(bool showSettings)
