@@ -77,6 +77,8 @@ public partial class MainWindow : Window
         {
             PlayLoadMotion();
             EnsureDesktopShortcut();
+            UpdateRollbackButton();
+            RefreshRecentProjects();
             if (_config.AutoCheckUpdates || !File.Exists(GetStudioExePath()))
             {
                 await CheckForUpdatesAsync(autoInstall: true);
@@ -606,6 +608,7 @@ public partial class MainWindow : Window
             Log.Write($"Update v{_latestRelease.Version} installed successfully");
             SetStatus("ОБНОВЛЕНИЕ УСТАНОВЛЕНО", $"Версия v{_latestRelease.Version} установлена и готова к запуску.", DotReady);
             UpdateIdleProgressLabel();
+            UpdateRollbackButton();
             ProgressBar.Value = 0;
             BtnUpdate.Visibility = Visibility.Collapsed;
             _latestRelease = null;
@@ -737,7 +740,6 @@ public partial class MainWindow : Window
         CopyDirectoryOverwrite(sourceAppDir, newDir);
 
         bool movedOld = false;
-        bool success = false;
         try
         {
             if (Directory.Exists(backupDir))
@@ -752,7 +754,6 @@ public partial class MainWindow : Window
             }
 
             Directory.Move(newDir, _appDir);
-            success = true;
         }
         catch
         {
@@ -762,13 +763,6 @@ public partial class MainWindow : Window
             }
             try { if (Directory.Exists(newDir)) Directory.Delete(newDir, true); } catch { }
             throw;
-        }
-        finally
-        {
-            if (success)
-            {
-                try { if (Directory.Exists(backupDir)) Directory.Delete(backupDir, true); } catch { }
-            }
         }
     }
 
@@ -981,6 +975,140 @@ public partial class MainWindow : Window
         using var src = File.OpenRead(path);
         using var dst = entry.Open();
         src.CopyTo(dst);
+    }
+
+    /// <summary>Reads the version of the previous install kept in app.bak (if any).</summary>
+    private string? GetBackupVersion()
+    {
+        string backupVersionPath = Path.Combine(_appDir + ".bak", "version.json");
+        if (!File.Exists(backupVersionPath)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(File.ReadAllText(backupVersionPath));
+            if (doc.RootElement.TryGetProperty("version", out var v) && v.ValueKind == JsonValueKind.String)
+                return v.GetString();
+            if (doc.RootElement.TryGetProperty("Version", out var v2) && v2.ValueKind == JsonValueKind.String)
+                return v2.GetString();
+        }
+        catch { }
+        return null;
+    }
+
+    private void UpdateRollbackButton()
+    {
+        string? backup = GetBackupVersion();
+        BtnRollback.IsEnabled = backup != null;
+        TxtRollbackInfo.Text = backup != null
+            ? $"Доступна предыдущая версия: v{backup}"
+            : "Резервная копия предыдущей версии отсутствует.";
+    }
+
+    private async void BtnRollback_Click(object sender, RoutedEventArgs e)
+    {
+        string backupDir = _appDir + ".bak";
+        if (_isBusy) return;
+        if (!Directory.Exists(backupDir))
+        {
+            SetStatus("НЕТ РЕЗЕРВНОЙ КОПИИ", "Предыдущая версия не найдена.", DotWarn);
+            return;
+        }
+
+        SetBusy(true, "ОТКАТ", "Восстанавливаем предыдущую версию...");
+        try
+        {
+            KillRunningStudio();
+            string tmp = _appDir + ".rollback";
+            try { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); } catch { }
+
+            if (Directory.Exists(_appDir)) Directory.Move(_appDir, tmp);
+            Directory.Move(backupDir, _appDir);
+            try { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); } catch { }
+
+            Log.Write("Rollback completed from app.bak");
+            UpdateRollbackButton();
+            var vInfo = GetInstalledVersionInfo();
+            TxtCurrentVersion.Text = $"v{Versioning.Normalize(vInfo.Version)}";
+            SetStatus("ОТКАТ ВЫПОЛНЕН", $"Восстановлена версия v{Versioning.Normalize(vInfo.Version)}.", DotReady);
+        }
+        catch (Exception ex)
+        {
+            Log.Write("Rollback failed: " + ex);
+            SetStatus("ОШИБКА ОТКАТА", ex.Message, DotError);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    // ── Recent projects ─────────────────────────────────────────────────
+    private string GetProjectsDir()
+    {
+        string dir = Path.Combine(_baseDir, "Projects");
+        try { Directory.CreateDirectory(dir); } catch { }
+        return dir;
+    }
+
+    private List<(string Path, string Name, DateTime Modified)> GetRecentProjects()
+    {
+        var result = new List<(string Path, string Name, DateTime Modified)>();
+        string dir = GetProjectsDir();
+        if (!Directory.Exists(dir)) return result;
+        foreach (string file in Directory.GetFiles(dir, "*.rcui.json", SearchOption.AllDirectories))
+        {
+            result.Add((file, Path.GetFileNameWithoutExtension(file), File.GetLastWriteTime(file)));
+        }
+        result.Sort((a, b) => b.Modified.CompareTo(a.Modified));
+        return result.Take(5).ToList();
+    }
+
+    private void RefreshRecentProjects()
+    {
+        RecentProjectsPanel.Children.Clear();
+        var projects = GetRecentProjects();
+        if (projects.Count == 0)
+        {
+            RecentProjectsPanel.Children.Add(new TextBlock
+            {
+                Text = "Сохранённых проектов пока нет",
+                FontSize = 11.5,
+                Foreground = (Brush)FindResource("TextDimBrush")
+            });
+            return;
+        }
+
+        foreach (var p in projects)
+        {
+            var btn = new Button
+            {
+                Content = p.Name,
+                Style = (Style)FindResource("SecondaryBtn"),
+                Height = 30,
+                Padding = new Thickness(12, 0, 12, 0),
+                FontSize = 11.5,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                ToolTip = p.Path
+            };
+            btn.Click += (_, _) => LaunchStudioWithProject(p.Path);
+            RecentProjectsPanel.Children.Add(btn);
+        }
+    }
+
+    private void LaunchStudioWithProject(string projectPath)
+    {
+        string exe = GetStudioExePath();
+        if (!File.Exists(exe))
+        {
+            SetStatus("ФАЙЛ НЕ НАЙДЕН", $"Исполняемый файл не найден: {exe}", DotError);
+            return;
+        }
+        Process.Start(new ProcessStartInfo(exe)
+        {
+            Arguments = $"--open \"{projectPath}\"",
+            WorkingDirectory = Path.GetDirectoryName(exe) ?? _appDir,
+            UseShellExecute = true
+        });
+        Application.Current.Shutdown(0);
     }
 
     /// <summary>
