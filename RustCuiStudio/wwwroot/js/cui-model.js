@@ -497,22 +497,22 @@ window.CuiModel = (() => {
     // Starter template catalog — single source of truth for the "New project" dialog.
     // Every entry's `key` must resolve inside createTemplate() below.
     const TEMPLATE_CATALOG = [
-        { key: 'shop',        category: 'Магазины и экономика', icon: '🛒', title: 'Магазин сервера', desc: 'Blur-фон, шапка с балансом, табы категорий, сетка товаров с ItemIcon и Tooltip.' },
-        { key: 'kit',         category: 'Магазины и экономика', icon: '🎁', title: 'Кит-меню', desc: 'Сетка наборов с иконками, описанием, кулдауном и кнопкой получения.' },
-        { key: 'bank',        category: 'Магазины и экономика', icon: '💰', title: 'Банк / кошелёк', desc: 'Баланс, перевод другому игроку и история последних операций.' },
-        { key: 'vip',         category: 'Магазины и экономика', icon: '👑', title: 'VIP-привилегии', desc: 'Три тарифа с перечнем плюшек и кнопкой покупки.' },
-        { key: 'menu',        category: 'Информация и статус', icon: '📜', title: 'Инфо-меню + промокод', desc: 'ScrollView-список правил, InputField с NeedsKeyboard и кнопка активации.' },
-        { key: 'leaderboard', category: 'Информация и статус', icon: '🏆', title: 'Топ игроков', desc: 'Топ-10 с медалями, никами и статистикой.' },
-        { key: 'notify',      category: 'Информация и статус', icon: '🔔', title: 'Уведомления', desc: 'Стопка toast-уведомлений в углу экрана с типами и цветами.' },
-        { key: 'hud',         category: 'Информация и статус', icon: '⏱', title: 'HUD рейд-блока', desc: 'Лёгкий угол HUD с акцентом и живым клиентским таймером Countdown.' },
-        { key: 'teleport',    category: 'Игровые системы', icon: '🗺️', title: 'Меню телепортов', desc: 'Список локаций с ценой и кнопкой телепортации.' },
-        { key: 'quests',      category: 'Игровые системы', icon: '📋', title: 'Ежедневные задания', desc: 'Список квестов с прогресс-барами и наградой.' },
-        { key: 'craft',       category: 'Игровые системы', icon: '🔧', title: 'Крафт-меню', desc: 'Сетка рецептов с ингредиентами и кнопкой создания.' },
-        { key: 'vote',        category: 'Игровые системы', icon: '🗳️', title: 'Голосование', desc: 'Варианты с прогресс-барами, счётчиком и таймером.' },
-        { key: 'clan',        category: 'Игровые системы', icon: '⚔️', title: 'Кланы и команды', desc: 'Карточка клана, список участников и приглашение.' },
-        { key: 'admin',       category: 'Управление', icon: '🛡️', title: 'Админ-панель', desc: 'Список игроков и действия: кик, бан, мут, телепорт, заморозка.' },
-        { key: 'settings',    category: 'Управление', icon: '⚙️', title: 'Настройки игрока', desc: 'Переключатели, ползунки и поля ввода.' },
-        { key: 'blank',       category: 'Старт', icon: '▭', title: 'Пустая панель', desc: 'Чистая центрированная панель Overlay с размытием для вашего дизайна.' }
+        { key: 'shop',        category: 'Магазины и экономика', icon: 'shop',        title: 'Магазин сервера', desc: 'Blur-фон, шапка с балансом, табы категорий, сетка товаров с ItemIcon и Tooltip.' },
+        { key: 'kit',         category: 'Магазины и экономика', icon: 'kit',         title: 'Кит-меню', desc: 'Сетка наборов с иконками, описанием, кулдауном и кнопкой получения.' },
+        { key: 'bank',        category: 'Магазины и экономика', icon: 'bank',        title: 'Банк / кошелёк', desc: 'Баланс, перевод другому игроку и история последних операций.' },
+        { key: 'vip',         category: 'Магазины и экономика', icon: 'vip',         title: 'VIP-привилегии', desc: 'Три тарифа с перечнем плюшек и кнопкой покупки.' },
+        { key: 'menu',        category: 'Информация и статус', icon: 'menu',        title: 'Инфо-меню + промокод', desc: 'ScrollView-список правил, InputField с NeedsKeyboard и кнопка активации.' },
+        { key: 'leaderboard', category: 'Информация и статус', icon: 'leaderboard', title: 'Топ игроков', desc: 'Топ-10 с медалями, никами и статистикой.' },
+        { key: 'notify',      category: 'Информация и статус', icon: 'notify',      title: 'Уведомления', desc: 'Стопка toast-уведомлений в углу экрана с типами и цветами.' },
+        { key: 'hud',         category: 'Информация и статус', icon: 'hud',         title: 'HUD рейд-блока', desc: 'Лёгкий угол HUD с акцентом и живым клиентским таймером Countdown.' },
+        { key: 'teleport',    category: 'Игровые системы', icon: 'teleport',    title: 'Меню телепортов', desc: 'Список локаций с ценой и кнопкой телепортации.' },
+        { key: 'quests',      category: 'Игровые системы', icon: 'quests',      title: 'Ежедневные задания', desc: 'Список квестов с прогресс-барами и наградой.' },
+        { key: 'craft',       category: 'Игровые системы', icon: 'craft',       title: 'Крафт-меню', desc: 'Сетка рецептов с ингредиентами и кнопкой создания.' },
+        { key: 'vote',        category: 'Игровые системы', icon: 'vote',        title: 'Голосование', desc: 'Варианты с прогресс-барами, счётчиком и таймером.' },
+        { key: 'clan',        category: 'Игровые системы', icon: 'clan',        title: 'Кланы и команды', desc: 'Карточка клана, список участников и приглашение.' },
+        { key: 'admin',       category: 'Управление', icon: 'admin',       title: 'Админ-панель', desc: 'Список игроков и действия: кик, бан, мут, телепорт, заморозка.' },
+        { key: 'settings',    category: 'Управление', icon: 'settings',    title: 'Настройки игрока', desc: 'Переключатели, ползунки и поля ввода.' },
+        { key: 'blank',       category: 'Старт', icon: 'blank',       title: 'Пустая панель', desc: 'Чистая центрированная панель Overlay с размытием для вашего дизайна.' }
     ];
 
     // Built-in professional starter templates

@@ -621,8 +621,8 @@
             row.innerHTML = `
                 <span class="layer-badge ${info?.badgeClass || 'badge-panel'}">${info?.badge || node.kind}</span>
                 <span class="layer-name" title="${node.name}">${node.name}</span>
-                <button class="layer-act" data-act="vis" title="Показать / скрыть">${node.visible === false ? '🚫' : '👁'}</button>
-                <button class="layer-act" data-act="lock" title="Блокировка">${node.locked ? '🔒' : '🔓'}</button>
+                <button class="layer-act" data-act="vis" title="Показать / скрыть">${window.CuiIcons.svg(node.visible === false ? 'eyeOff' : 'eye')}</button>
+                <button class="layer-act" data-act="lock" title="Блокировка">${window.CuiIcons.svg(node.locked ? 'lock' : 'unlock')}</button>
             `;
 
             row.addEventListener('click', (ev) => {
@@ -910,13 +910,13 @@
         // 1. Semantic Role Auto-Detection Card + Quick Actions
         html += `<div class="insp-section">
             <div style="display:flex;gap:6px;margin-bottom:8px;">
-                <button class="mini-btn" id="btnInspDup" style="flex:1;">❐ Дублировать</button>
-                <button class="mini-btn" id="btnInspDel" style="flex:1;color:#ff9494;">🗑 Удалить</button>
+                <button class="mini-btn" id="btnInspDup" style="flex:1;">${window.CuiIcons.svg('duplicate')} Дублировать</button>
+                <button class="mini-btn" id="btnInspDel" style="flex:1;color:var(--danger);">${window.CuiIcons.svg('trash')} Удалить</button>
             </div>
             <div class="semantic-box">
                 <strong>Определённый слой: ${info?.role || node.kind}</strong>
                 <p>В коде CUI: <code>${info?.cuiTarget || 'CuiElement'}</code></p>
-                ${(info?.autoFixes || []).map((fx, i) => `<button class="fix-btn" data-fix-idx="${i}">⚡ ${fx.label}</button>`).join('')}
+                ${(info?.autoFixes || []).map((fx, i) => `<button class="fix-btn" data-fix-idx="${i}">${fx.label}</button>`).join('')}
             </div>
             <div class="insp-field">
                 <label>Имя элемента (Name / ID в Rust CUI)</label>
@@ -970,7 +970,7 @@
             <div class="pin-grid">
                 ${[
                     ['topLeft', '↖ Верх-Л'], ['topCenter', '↑ Верх-Ц'], ['topRight', '↗ Верх-П'], ['stretchTop', '↔ Верх'],
-                    ['middleLeft', '← Центр-Л'], ['center', '✦ Центр'], ['middleRight', '→ Центр-П'], ['stretchMidH', '↔ Ширина'],
+                    ['middleLeft', '← Центр-Л'], ['center', 'Центр'], ['middleRight', '→ Центр-П'], ['stretchMidH', '↔ Ширина'],
                     ['bottomLeft', '↙ Низ-Л'], ['bottomCenter', '↓ Низ-Ц'], ['bottomRight', '↘ Низ-П'], ['stretchBot', '↔ Низ'],
                     ['stretchLeft', '↕ Лево'], ['stretchMidV', '↕ Высота'], ['stretchRight', '↕ Право'], ['stretchAll', '⛶ Весь']
                 ].map(([k, lbl]) => {
@@ -1720,7 +1720,7 @@
 
         if (analysis.warnings.length) {
             for (const w of analysis.warnings) {
-                html += `<div class="ad-card ${w.level}"><strong>⚠ ${escapeHtml(w.nodeName)}</strong><div>${escapeHtml(w.text)}</div></div>`;
+                html += `<div class="ad-card ${w.level}"><strong>${window.CuiIcons.svg('warning')} ${escapeHtml(w.nodeName)}</strong><div>${escapeHtml(w.text)}</div></div>`;
             }
         } else {
             html += `<div class="ad-card" style="border-color:rgba(140,200,60,0.45);"><strong>✓ Ошибок структуры CUI не найдено</strong><div style="color:var(--text-muted);margin-top:3px;">Имена уникальны, привязки и ввод настроены корректно.</div></div>`;
@@ -2071,11 +2071,14 @@
                 <div class="template-grid">
                     ${catalog.filter(t => t.category === cat).map(t => `
                         <button class="tpl-card" data-tpl="${t.key}">
-                            <strong>${t.icon} ${t.title}</strong>
+                            <strong><span class="tpl-icon" data-icon="${t.icon}"></span> ${t.title}</strong>
                             <span>${t.desc}</span>
                         </button>`).join('')}
                 </div>
             </div>`).join('');
+        if (window.CuiIcons && typeof window.CuiIcons.hydrate === 'function') {
+            window.CuiIcons.hydrate(el.modalBody);
+        }
         el.modalBackdrop.classList.remove('hidden');
         el.modalBody.querySelectorAll('[data-tpl]').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -2126,7 +2129,7 @@
         el.modalBody.innerHTML = `
             <p style="margin-top:0;color:var(--text-muted);">Вставьте код плагина (.cs) или выберите файл. Поддерживаются: встроенный маркер Rust CUI Studio, CUI JSON-строки, блоки <code>CuiElement</code>/<code>CuiPanel</code>/<code>CuiButton</code>/<code>CuiLabel</code>/<code>CuiRawImage</code>, helper-методы <code>Create*</code>/<code>Load*</code>, конфиги и частично CuiBuilder.</p>
             <div style="display:flex;gap:8px;margin-bottom:8px;">
-                <button class="tb-btn" id="btnPickCsFile" style="flex:1;justify-content:center;">📁 Выбрать .cs файл</button>
+                <button class="tb-btn" id="btnPickCsFile" style="flex:1;justify-content:center;">${window.CuiIcons.svg('folder')} Выбрать .cs файл</button>
             </div>
             <textarea id="txtImportCs" class="insp-textarea" style="height:260px;font-family:Consolas,monospace;" placeholder='// вставьте код Oxide-плагина с CUI...'></textarea>
             <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;">

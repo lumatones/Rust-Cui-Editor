@@ -25,7 +25,7 @@
 
                 <div class="menu-group">
                     <button class="tb-btn" id="btnNewProject" title="Новый проект / Шаблоны">
-                        <span class="ico">＋</span> Шаблоны
+                        <span data-icon="plus"></span> Шаблоны
                     </button>
                     <button class="tb-btn" id="btnOpenFile" title="Открыть проект (.rcui.json)">
                         Открыть
@@ -35,7 +35,7 @@
                     </button>
                     <div class="menu-dropdown">
                         <button class="tb-btn" id="btnImportMenu" title="Импорт и отчёты">
-                            Импорт <span class="menu-chev">▾</span>
+                            Импорт <span class="menu-chev" data-icon="chevron"></span>
                         </button>
                         <div class="menu-pop hidden" id="importMenu">
                             <button class="menu-item" id="btnImportJson">Импорт CUI JSON</button>
@@ -50,8 +50,8 @@
                 <div class="divider-v"></div>
 
                 <div class="menu-group">
-                    <button class="tb-icon-btn" id="btnUndo" title="Отменить (Ctrl+Z)">↶</button>
-                    <button class="tb-icon-btn" id="btnRedo" title="Повторить (Ctrl+Y)">↷</button>
+                    <button class="tb-icon-btn" id="btnUndo" title="Отменить (Ctrl+Z)"><span data-icon="undo"></span></button>
+                    <button class="tb-icon-btn" id="btnRedo" title="Повторить (Ctrl+Y)"><span data-icon="redo"></span></button>
                 </div>
             </div>
 
@@ -62,7 +62,7 @@
                         <span class="dot dot-blue"></span> Редактор
                     </button>
                     <button class="mode-tab" data-mode="preview">
-                        <span class="dot dot-green"></span> Предпросмотр ▶
+                        <span class="dot dot-green"></span> Предпросмотр
                     </button>
                     <button class="mode-tab" data-mode="code">
                         <span class="dot dot-orange"></span> Код C# / JSON
@@ -85,7 +85,7 @@
                     <button class="zoom-btn" id="btnZoomFit" title="Вписать в экран">Fit</button>
                 </div>
                 <button class="tb-primary-btn" id="btnAutoAnalyze" title="Определить роли слоёв, исправить привязки и открыть код">
-                    ⚡ Анализ → Код
+                    <span data-icon="analyze"></span> Анализ → Код
                 </button>
             </div>
         </header>
@@ -120,32 +120,32 @@
                         <div class="palette-title">Базовые элементы</div>
                         <div class="palette-grid">
                             <button class="palette-card" data-add-kind="panel">
-                                <div class="p-ico">▭</div>
+                                <div class="p-ico" data-icon="panel"></div>
                                 <strong>Panel</strong>
                                 <span>Фон / Контейнер</span>
                             </button>
                             <button class="palette-card" data-add-kind="button">
-                                <div class="p-ico">▣</div>
+                                <div class="p-ico" data-icon="button"></div>
                                 <strong>Button</strong>
                                 <span>Кнопка с текстом</span>
                             </button>
                             <button class="palette-card" data-add-kind="label">
-                                <div class="p-ico">T</div>
+                                <div class="p-ico" data-icon="label"></div>
                                 <strong>Label</strong>
                                 <span>Текст / Заголовок</span>
                             </button>
                             <button class="palette-card" data-add-kind="image">
-                                <div class="p-ico">▨</div>
+                                <div class="p-ico" data-icon="image"></div>
                                 <strong>Image</strong>
                                 <span>Спрайт / 9-Slice</span>
                             </button>
                             <button class="palette-card" data-add-kind="rawimage">
-                                <div class="p-ico">🖼</div>
+                                <div class="p-ico" data-icon="rawimage"></div>
                                 <strong>RawImage</strong>
                                 <span>URL / PNG / Steam</span>
                             </button>
                             <button class="palette-card" data-add-kind="itemicon">
-                                <div class="p-ico">🔫</div>
+                                <div class="p-ico" data-icon="itemicon"></div>
                                 <strong>ItemIcon</strong>
                                 <span>Предмет Rust</span>
                             </button>
@@ -156,12 +156,12 @@
                         <div class="palette-title">Интерактив и таймеры</div>
                         <div class="palette-grid">
                             <button class="palette-card" data-add-kind="input">
-                                <div class="p-ico">⌨</div>
+                                <div class="p-ico" data-icon="input"></div>
                                 <strong>InputField</strong>
                                 <span>Поле ввода</span>
                             </button>
                             <button class="palette-card" data-add-kind="countdown">
-                                <div class="p-ico">⏱</div>
+                                <div class="p-ico" data-icon="countdown"></div>
                                 <strong>Countdown</strong>
                                 <span>Клиентский таймер</span>
                             </button>
@@ -172,22 +172,22 @@
                         <div class="palette-title">Контейнеры и раскладка (Auto-Layout)</div>
                         <div class="palette-grid">
                             <button class="palette-card" data-add-kind="scrollview">
-                                <div class="p-ico">⇵</div>
+                                <div class="p-ico" data-icon="scrollview"></div>
                                 <strong>ScrollView</strong>
                                 <span>Список с прокруткой</span>
                             </button>
                             <button class="palette-card" data-add-kind="hlayout">
-                                <div class="p-ico">⫴</div>
+                                <div class="p-ico" data-icon="hlayout"></div>
                                 <strong>Horizontal</strong>
                                 <span>Ряд элементов</span>
                             </button>
                             <button class="palette-card" data-add-kind="vlayout">
-                                <div class="p-ico">☰</div>
+                                <div class="p-ico" data-icon="vlayout"></div>
                                 <strong>Vertical</strong>
                                 <span>Колонка элементов</span>
                             </button>
                             <button class="palette-card" data-add-kind="gridlayout">
-                                <div class="p-ico">⊞</div>
+                                <div class="p-ico" data-icon="gridlayout"></div>
                                 <strong>GridLayout</strong>
                                 <span>Сетка карточек</span>
                             </button>
@@ -226,7 +226,7 @@
                             <button class="tb-btn" id="btnAddUrlPhoto" title="Добавить картинку по HTTPS URL">+ URL</button>
                         </div>
                         <button class="tb-btn" id="btnExportImageLibrary" style="width:100%;justify-content:center;" title="Сохранить плагин ImageLibrary.cs для сервера Oxide/Carbon">
-                            📦 Скачать плагин ImageLibrary.cs
+                            <span data-icon="download"></span> Скачать плагин ImageLibrary.cs
                         </button>
                     </div>
                     <div class="assets-hint">Загрузите свои логотипы, фоны или баннеры — они автоматически подключатся к ImageLibrary.</div>
@@ -297,8 +297,8 @@
                             <span id="previewResInfo">1920 × 1080</span>
                         </div>
                         <div class="preview-actions">
-                            <button class="tb-btn" id="btnPreviewReset">↺ Сбросить закрытые панели</button>
-                            <button class="tb-primary-btn" id="btnBackToEditor">✎ Вернуться в редактор</button>
+                            <button class="tb-btn" id="btnPreviewReset"><span data-icon="reset"></span> Сбросить закрытые панели</button>
+                            <button class="tb-primary-btn" id="btnBackToEditor"><span data-icon="edit"></span> Вернуться в редактор</button>
                         </div>
                     </div>
 
@@ -331,15 +331,15 @@
                             <label class="chk-inline" title="Сжимать повторяющиеся карточки/кнопки в хелпер-методы"><input type="checkbox" id="chkSmartLoops" checked /> Сжатие повторов</label>
                         </div>
                         <div class="code-actions">
-                            <button class="tb-btn" id="btnCopyCode">📋 Копировать</button>
-                            <button class="tb-primary-btn" id="btnSaveCode">💾 Сохранить файл</button>
+                            <button class="tb-btn" id="btnCopyCode"><span data-icon="copy"></span> Копировать</button>
+                            <button class="tb-primary-btn" id="btnSaveCode"><span data-icon="save"></span> Сохранить файл</button>
                         </div>
                     </div>
 
                     <div class="code-split">
                         <div class="analyzer-drawer">
                             <div class="ad-header">
-                                <strong>🧠 Авто-анализ слоёв</strong>
+                                <strong>Авто-анализ слоёв</strong>
                                 <button class="mini-btn" id="btnApplyAllFixes">Исправить всё</button>
                             </div>
                             <div id="analyzerReport" class="ad-body"></div>
@@ -360,7 +360,7 @@
 
                 <div class="right-pane active" id="rightPaneInspector">
                     <div id="inspectorEmpty" class="inspector-empty">
-                        <div class="ie-icon">✦</div>
+                        <div class="ie-icon" data-icon="spark"></div>
                         <strong>Ничего не выбрано</strong>
                         <p>Кликните по элементу на холсте или в дереве слоёв слева, чтобы настроить его геометрию, цвета, спрайты, команды и модификаторы.</p>
                     </div>
@@ -397,6 +397,7 @@
 
     <script src="data/rust-items.js"></script>
     <script src="data/rust-assets.js"></script>
+    <script src="js/icons.js"></script>
     <script src="js/cui-model.js"></script>
     <script src="js/cui-analyzer.js"></script>
     <script src="js/cui-codegen.js"></script>
