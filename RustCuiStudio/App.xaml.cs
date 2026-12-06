@@ -432,6 +432,9 @@ public partial class App : Application
             ".png" => "image/png",
             ".cs" => "text/plain; charset=utf-8",
             ".ico" => "image/x-icon",
+            ".ttf" => "font/ttf",
+            ".woff" => "font/woff",
+            ".woff2" => "font/woff2",
             _ => "application/octet-stream"
         };
     }

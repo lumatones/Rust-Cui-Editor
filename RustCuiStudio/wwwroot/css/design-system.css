@@ -5,6 +5,15 @@
    final visual authority.
    ═══════════════════════════════════════════════════════════════════════ */
 
+/* Local Rust UI fonts (shipped in the vault so preview matches the game offline). */
+@font-face {
+    font-family: 'Roboto Condensed';
+    src: url('../fonts/robotocondensed-variable.ttf') format('truetype');
+    font-weight: 300 700;
+    font-style: normal;
+    font-display: swap;
+}
+
 :root {
     /* Neutral surfaces (slightly cool, not blue-purple) */
     --bg-root: #0b0c0f;
