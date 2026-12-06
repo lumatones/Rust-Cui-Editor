@@ -1,10 +1,10 @@
 {
-    "size":  357900,
-    "version":  "1.0.4",
-    "appSha256":  "0ab8c4b2c393abd83a9017334b5b2e5051a5dd547c7e163c321b6fb452e87ec8",
-    "assetName":  "RustCuiStudio-Portable-v1.0.4.zip",
-    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.4.zip",
-    "zipSha256":  "c9bf62576bef23851a426b48b20b5ca59561347e3b8589d93dd451436ac98f6e",
-    "notes":  "Rust CUI Studio v1.0.4 — Motion Studio: новый интерфейс редактора и строгий motion-дизайн лаунчера.\n\n- Редактор: floating glass-панели, центрированный mode switch со скользящим glider, canvas chrome, аккуратный инспектор и dropdown-импорт.\n- Motion: каскадный вход, view-переходы Editor/Preview/Code, spring hover/press, анимированные вкладки, пульс выделения, модалки и toast.\n- Лаунчер: каскад hero/cards/dock, ENTER-подсказка и press-анимация CTA, Enter/Esc/F5, улучшенные отступы.\n- Импорт: screen picker + отчёт импорта, 30/30 тестов.\n- Supply crate hero, aurora-фон и острые поверхности сохранены.",
-    "updatedAt":  "2026-12-06T00:42:01.7110388Z"
+  "zipSha256": "5cc1203d57867a7fbb1355902cd5072ff55013946424ba9bc30e799a1eab4dd2",
+  "version": "1.0.4",
+  "appSha256": "8e87e566f0071a8a6f1ec01f3a2810a2380939333ccedf13babd0b94da558096",
+  "assetName": "RustCuiStudio-Portable-v1.0.4.zip",
+  "updatedAt": "2026-12-06T00:45:47.6311357Z",
+  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.4.zip",
+  "size": 364533,
+  "notes": "Rust CUI Studio v1.0.4 — Motion Studio: новый интерфейс редактора и строгий motion-дизайн лаунчера.\n\n- Редактор: floating glass-панели, центрированный mode switch со скользящим glider, canvas chrome, аккуратный инспектор и dropdown-импорт.\n- Motion: каскадный вход, view-переходы Editor/Preview/Code, spring hover/press, анимированные вкладки, пульс выделения, модалки и toast.\n- Лаунчер: каскад hero/cards/dock, ENTER-подсказка и press-анимация CTA, Enter/Esc/F5, улучшенные отступы.\n- Импорт: screen picker + отчёт импорта, 30/30 тестов.\n- Supply crate hero, aurora-фон и острые поверхности сохранены."
 }
