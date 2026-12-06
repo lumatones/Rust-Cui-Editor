@@ -1,12 +1,12 @@
 {
-    "appSha256":  "51421fbc53b3bbf83a6ed87afdc6ae5bd7c8fab30ad9afa855ec02dc4e98e94c",
-    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.1.1.zip",
-    "launcherDownloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
-    "size":  1341102,
-    "version":  "1.1.1",
-    "notes":  "Rust CUI Studio v1.1.1 — фикс drag-and-drop.\n\n- Элементы из палитры теперь встают точно под курсор при перетаскивании на холст (раньше притягивались к центру панели).",
-    "assetName":  "RustCuiStudio-Portable-v1.1.1.zip",
-    "updatedAt":  "2026-12-06T19:23:51.8256403Z",
-    "zipSha256":  "00ce4d58e4386b12ec96efff7e85ed7354d47ef00841dd2477a668bfb0566a68",
-    "launcherSha256":  "7172c0af9066eed35c167bda7e691084d05b4c890d6a4a9ad53fe7403eb9bf8c"
+  "updatedAt": "2026-12-06T19:25:11.6763973Z",
+  "launcherSha256": "888158da2ac53313a3c0a0007a0c0538073b4ca7bad7c0fb05c1de567a656598",
+  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.1.1.zip",
+  "appSha256": "67198a5e61efdcb465776f58874b6fcbccffd4ca6b89bd34a6ff3e8d7a4dc5cc",
+  "launcherDownloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
+  "assetName": "RustCuiStudio-Portable-v1.1.1.zip",
+  "size": 1348554,
+  "zipSha256": "d444587441103f8e65902d490aa2d2f947702d4b114f07af63f680cba0f4c528",
+  "notes": "Rust CUI Studio v1.1.1 — фикс drag-and-drop.\n\n- Элементы из палитры теперь встают точно под курсор при перетаскивании на холст (раньше притягивались к центру панели).",
+  "version": "1.1.1"
 }
