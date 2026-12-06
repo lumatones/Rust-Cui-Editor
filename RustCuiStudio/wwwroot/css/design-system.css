@@ -540,6 +540,8 @@ input, textarea, select, pre, code { user-select: text; }
     background-size: 24px 24px, 24px 24px, auto;
 }
 
+.canvas-viewport.drag-over .rust-frame { box-shadow: 0 0 0 2px var(--accent), var(--shadow-2); }
+
 .canvas-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
 
 .rust-frame {

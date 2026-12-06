@@ -8,10 +8,19 @@ window.RUST_ASSETS = {
     ],
 
     layers: [
-        { label: 'Overlay (Поверх всего — меню)', value: 'Overlay' },
-        { label: 'Hud (Игровой HUD)', value: 'Hud' },
-        { label: 'Hud.Menu (Игровое меню)', value: 'Hud.Menu' },
-        { label: 'Under (Под HUD)', value: 'Under' }
+        { label: 'Overall (поверх всего)', value: 'Overall' },
+        { label: 'Overlay (меню)', value: 'Overlay' },
+        { label: 'OverlayNonScaled', value: 'OverlayNonScaled' },
+        { label: 'Hud (игровой HUD)', value: 'Hud' },
+        { label: 'Hud.Menu (игровое меню)', value: 'Hud.Menu' },
+        { label: 'Under (под HUD)', value: 'Under' },
+        { label: 'UnderNonScaled', value: 'UnderNonScaled' },
+        { label: 'Inventory (инвентарь)', value: 'Inventory' },
+        { label: 'Crafting (крафт)', value: 'Crafting' },
+        { label: 'Contacts (контакты)', value: 'Contacts' },
+        { label: 'Clans (кланы)', value: 'Clans' },
+        { label: 'TechTree (технологии)', value: 'TechTree' },
+        { label: 'Map (карта)', value: 'Map' }
     ],
 
     sprites: [

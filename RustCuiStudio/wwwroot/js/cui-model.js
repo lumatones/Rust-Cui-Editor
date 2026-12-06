@@ -106,6 +106,10 @@ window.CuiModel = (() => {
         };
     }
 
+    // Native Rust CUI parent layers (Oxide/Carbon). Offsets are always 1280×720-based.
+    const CUI_LAYERS = ['Overall', 'Overlay', 'OverlayNonScaled', 'Hud', 'Hud.Menu', 'Under', 'UnderNonScaled', 'Inventory', 'Crafting', 'Contacts', 'Clans', 'TechTree', 'Map'];
+    const isCuiLayer = (name) => typeof name === 'string' && CUI_LAYERS.includes(name);
+
     // Constraint presets (Unity 9-point + stretch)
     const CONSTRAINT_PRESETS = {
         topLeft:      { anchorMin: '0 1',   anchorMax: '0 1',   label: 'Верх-Лево' },
@@ -1300,7 +1304,7 @@ window.CuiModel = (() => {
 
             const node = createNode(kind, {
                 name: el.name || genId('Cui'),
-                layer: ['Overlay', 'Hud', 'Hud.Menu', 'Under'].includes(el.parent) ? el.parent : 'Overlay',
+                layer: CUI_LAYERS.includes(el.parent) ? el.parent : 'Overlay',
                 fadeOut: Number(el.fadeOut) || 0,
                 destroyUi: el.destroyUi || '',
                 update: Boolean(el.update),
@@ -1495,7 +1499,7 @@ window.CuiModel = (() => {
 
         // Link hierarchy; merge pure NeedsCursor/NeedsKeyboard/Modifier-only child elements if parent exists
         for (const { node, parentName } of byName.values()) {
-            if (!parentName || ['Overlay', 'Hud', 'Hud.Menu', 'Under'].includes(parentName)) {
+            if (!parentName || CUI_LAYERS.includes(parentName)) {
                 roots.push(node);
             } else if (byName.has(parentName)) {
                 const parentNode = byName.get(parentName).node;
@@ -1532,6 +1536,8 @@ window.CuiModel = (() => {
         pixelsToOffsets,
         pixelsToAnchorsOnly,
         CONSTRAINT_PRESETS,
+        CUI_LAYERS,
+        isCuiLayer,
         createNode,
         cloneNode,
         findNode,

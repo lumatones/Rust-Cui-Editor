@@ -2,6 +2,11 @@
 // (or our own generated code) and converts it into the editor's root node list.
 window.CuiImporter = (() => {
 
+    // Native CUI parent layers — shared with the model (source of truth).
+    const CUI_LAYERS = (window.CuiModel && Array.isArray(window.CuiModel.CUI_LAYERS))
+        ? window.CuiModel.CUI_LAYERS
+        : ['Overall', 'Overlay', 'OverlayNonScaled', 'Hud', 'Hud.Menu', 'Under', 'UnderNonScaled', 'Inventory', 'Crafting', 'Contacts', 'Clans', 'TechTree', 'Map'];
+
     // ── Low-level helpers ─────────────────────────────────────────────
     function extractBalanced(str, openIndex) {
         const open = str[openIndex];
@@ -950,7 +955,7 @@ window.CuiImporter = (() => {
             w = ev(argsRaw[7]); h = ev(argsRaw[8]);
         }
         const rect = calcPos(parentW, parentH, x, y, w, h);
-        const node = M.createNode('panel', { name: name, layer: ['Overlay','Hud','Hud.Menu','Under'].includes(parentName) ? parentName : 'Overlay' });
+        const node = M.createNode('panel', { name: name, layer: CUI_LAYERS.includes(parentName) ? parentName : 'Overlay' });
         node.rect.anchorMin = '0.5 0.5';
         node.rect.anchorMax = '0.5 0.5';
         node.rect.offsetMin = rect.offsetMin;
@@ -1241,7 +1246,7 @@ window.CuiImporter = (() => {
 
         const node = M.createNode('panel', {
             name: name || M.genId('Cui'),
-            layer: ['Overlay', 'Hud', 'Hud.Menu', 'Under'].includes(parentName) ? parentName : 'Overlay'
+            layer: CUI_LAYERS.includes(parentName) ? parentName : 'Overlay'
         });
 
         const imgShort = parseShorthand(props.Image);
@@ -1746,7 +1751,7 @@ window.CuiImporter = (() => {
         const kind = spec.kind === 'container' ? 'panel' : spec.kind;
         const name = args.str(prop('name'), '') || M.genId('Cui');
         const parentName = spec.isContainer ? 'Overlay' : (args.str(prop('parent'), 'Overlay') || 'Overlay');
-        const layer = ['Overlay', 'Hud', 'Hud.Menu', 'Under'].includes(parentName) ? parentName : 'Overlay';
+        const layer = CUI_LAYERS.includes(parentName) ? parentName : 'Overlay';
         const node = M.createNode(kind, { name, layer });
 
         node.rect.anchorMin = args.str(prop('anchormin'), '0 0') || '0 0';
@@ -2162,7 +2167,7 @@ window.CuiImporter = (() => {
                 }
             }
         }
-        const layerLiteral = /"(?:Overlay|Hud|Hud\.Menu|Under)"/;
+        const layerLiteral = /"(?:Overall|OverlayNonScaled|Overlay|Hud\.Menu|Hud|UnderNonScaled|Under)"/;
         let entries = [...uiMethods.values()].filter(method => !uiCalled.has(method.name) && layerLiteral.test(method.body));
         if (!entries.length) entries = [...uiMethods.values()].filter(method => !uiCalled.has(method.name));
         if (!entries.length) entries = [...uiMethods.values()];
@@ -2178,7 +2183,7 @@ window.CuiImporter = (() => {
         // so variants stay separate instead of being merged into one broken tree.
         const usedNames = new Set();
         const nameAliases = new Map();
-        const layerNames = new Set(['Overlay', 'Hud', 'Hud.Menu', 'Under']);
+        const layerNames = new Set(CUI_LAYERS);
         for (const item of parsed) {
             if (item.parentName && !layerNames.has(item.parentName) && nameAliases.has(item.parentName)) {
                 item.parentName = nameAliases.get(item.parentName);
@@ -2207,7 +2212,7 @@ window.CuiImporter = (() => {
 
         const roots = [];
         for (const { node, parentName } of parsed) {
-            if (!parentName || ['Overlay', 'Hud', 'Hud.Menu', 'Under'].includes(parentName)) {
+            if (!parentName || CUI_LAYERS.includes(parentName)) {
                 roots.push(node);
             } else if (byName.has(parentName)) {
                 const parentNode = byName.get(parentName).node;
@@ -2265,7 +2270,7 @@ window.CuiImporter = (() => {
             for (const a of args) {
                 const s = smartStr(a);
                 if (!s) continue;
-                if (['Overlay', 'Hud', 'Hud.Menu', 'Under'].includes(s)) { parent = s; continue; }
+                if (CUI_LAYERS.includes(s)) { parent = s; continue; }
                 if (/^\d+(\.\d+)?( \d+(\.\d+)?)?$/.test(s)) continue; // anchor/offset
                 if (/^\d+(\.\d+)? \d+(\.\d+)? \d+(\.\d+)? \d+(\.\d+)?$/.test(s)) continue; // color
                 if (!name) name = s;

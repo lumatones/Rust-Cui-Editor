@@ -699,6 +699,54 @@
         return newNode;
     }
 
+    // Drop a palette element at a specific canvas point (drag-and-drop from "Элементы").
+    function dropElementAt(kind, clientX, clientY) {
+        const selected = state.selectedId ? M.findNode(state.roots, state.selectedId) : null;
+        const isLayout = selected && ['hlayout', 'vlayout', 'gridlayout', 'scrollview'].includes(selected.kind);
+        // Layout groups and scrollviews position their own children — fall back to default add.
+        if (isLayout) { addElement(kind); return; }
+
+        const isContainer = selected && ['panel', 'scrollview', 'hlayout', 'vlayout', 'gridlayout'].includes(selected.kind);
+        const parentNode = isContainer
+            ? selected
+            : (state.roots.length > 0 && kind !== 'panel' ? state.roots[0] : null);
+
+        const parentBox = parentNode
+            ? (getNodeCanvasBox(parentNode.id) || { x: 0, y: 0, w: state.viewportW, h: state.viewportH })
+            : { x: 0, y: 0, w: state.viewportW, h: state.viewportH };
+
+        const frameRect = el.rustFrame.getBoundingClientRect();
+        const fx = (clientX - frameRect.left) / state.zoom - parentBox.x;
+        const fy = (clientY - frameRect.top) / state.zoom - parentBox.y;
+        const localX = Math.min(Math.max(fx, 0), parentBox.w);
+        const localY = Math.min(Math.max(fy, 0), parentBox.h);
+
+        pushHistory();
+        const existingCount = M.flattenNodes(state.roots).length + 1;
+        const baseName = M.createNode(kind).name + '_' + existingCount;
+        const newNode = M.createNode(kind, { name: baseName });
+
+        const [oMinX, oMinY] = M.parseVec2(newNode.rect.offsetMin, 0, 0);
+        const [oMaxX, oMaxY] = M.parseVec2(newNode.rect.offsetMax, 0, 0);
+        const w = oMaxX - oMinX;
+        const h = oMaxY - oMinY;
+
+        const offs = M.pixelsToOffsets(
+            { x: localX - w / 2, y: localY - h / 2, w, h },
+            '0.5 0.5', '0.5 0.5', parentBox.w, parentBox.h);
+        newNode.rect.anchorMin = '0.5 0.5';
+        newNode.rect.anchorMax = '0.5 0.5';
+        newNode.rect.offsetMin = offs.offsetMin;
+        newNode.rect.offsetMax = offs.offsetMax;
+
+        if (parentNode) parentNode.children.push(newNode);
+        else state.roots.push(newNode);
+
+        state.selectedId = newNode.id;
+        renderAll();
+        toast(`Добавлен элемент: ${newNode.name}`);
+    }
+
     // ── Items Browser (ALL 1,064 Rust items with categories + incremental scroll) ──
     function getFilteredItems() {
         const items = window.RUST_ITEMS || [];
@@ -2447,11 +2495,48 @@
     });
 
     document.querySelectorAll('[data-add-kind], [data-quick-add]').forEach(btn => {
+        const kindOf = () => btn.dataset.addKind || btn.dataset.quickAdd;
+        btn.setAttribute('draggable', 'true');
         btn.addEventListener('click', () => {
-            const kind = btn.dataset.addKind || btn.dataset.quickAdd;
             if (state.mode !== 'editor') setMode('editor');
-            addElement(kind);
+            addElement(kindOf());
         });
+        btn.addEventListener('dragstart', (ev) => {
+            ev.dataTransfer.setData('text/plain', kindOf());
+            ev.dataTransfer.effectAllowed = 'copy';
+        });
+    });
+
+    // Drop target: the canvas accepts palette elements dragged onto it.
+    let _dragDepth = 0;
+    const hasDropKind = (ev) => {
+        try { return ev.dataTransfer && Array.from(ev.dataTransfer.types).includes('text/plain'); } catch { return false; }
+    };
+    el.canvasViewport.addEventListener('dragover', (ev) => {
+        if (!hasDropKind(ev)) return;
+        ev.preventDefault();
+        ev.dataTransfer.dropEffect = 'copy';
+    });
+    el.canvasViewport.addEventListener('dragenter', (ev) => {
+        if (!hasDropKind(ev)) return;
+        ev.preventDefault();
+        _dragDepth++;
+        el.canvasViewport.classList.add('drag-over');
+    });
+    el.canvasViewport.addEventListener('dragleave', (ev) => {
+        if (!hasDropKind(ev)) return;
+        _dragDepth = Math.max(0, _dragDepth - 1);
+        if (_dragDepth === 0) el.canvasViewport.classList.remove('drag-over');
+    });
+    el.canvasViewport.addEventListener('drop', (ev) => {
+        if (!hasDropKind(ev)) return;
+        ev.preventDefault();
+        _dragDepth = 0;
+        el.canvasViewport.classList.remove('drag-over');
+        const kind = ev.dataTransfer.getData('text/plain');
+        if (!kind) return;
+        if (state.mode !== 'editor') setMode('editor');
+        dropElementAt(kind, ev.clientX, ev.clientY);
     });
 
     document.getElementById('btnAddRootPanel').addEventListener('click', () => {
