@@ -1,10 +1,10 @@
 {
-    "version": "1.0.7",
-    "updatedAt": "2026-12-06T10:23:53.6322749Z",
-    "zipSha256": "6d1ca9a9e62aa1368238e3a8525c9c96e535b7fe06dc515fda86d67f36c3ce78",
-    "assetName": "RustCuiStudio-Portable-v1.0.7.zip",
-    "appSha256": "0f1ef117a84b48792995f6668214e34ebc051b4995b2d115234d3b06c6c3c643",
-    "notes": "Rust CUI Studio v1.0.7 — 16 стартовых шаблонов.\n\n• +12 новых: Кит, Банк, VIP, Топ игроков, Уведомления, Телепорты, Квесты, Крафт, Голосование, Кланы, Админ-панель, Настройки.\n• Выбор шаблона сгруппирован по категориям.",
-    "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.7.zip",
-    "size": 375709
+  "zipSha256": "23b9a3a661876ed5ba213f8b481901a06cd942c959355be4092730c2f67b90ed",
+  "assetName": "RustCuiStudio-Portable-v1.0.7.zip",
+  "size": 375694,
+  "appSha256": "aaca36cab1e6d4d24f685b5e76e623a45b76bafd721c842d3f1c2727d7c00812",
+  "version": "1.0.7",
+  "notes": "Rust CUI Studio v1.0.7 — 16 стартовых шаблонов.\n\n• +12 новых: Кит, Банк, VIP, Топ игроков, Уведомления, Телепорты, Квесты, Крафт, Голосование, Кланы, Админ-панель, Настройки.\n• Выбор шаблона сгруппирован по категориям.",
+  "updatedAt": "2026-12-06T10:32:16.7759722Z",
+  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.7.zip"
 }
