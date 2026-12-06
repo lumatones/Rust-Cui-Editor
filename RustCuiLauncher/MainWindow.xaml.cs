@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     private LauncherConfig _config = new();
     private ReleaseInfo? _latestRelease;
     private bool _isBusy;
+    private CancellationTokenSource? _downloadCts;
 
     private static readonly Brush DotReady = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#4CAF63"));
     private static readonly Brush DotWarn = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F0B429"));
@@ -503,6 +504,11 @@ public partial class MainWindow : Window
         Log.Write($"Downloading v{_latestRelease.Version} from {_latestRelease.DownloadUrl}");
         BtnUpdate.IsEnabled = false;
         BtnLaunch.IsEnabled = false;
+        BtnCancel.Visibility = Visibility.Visible;
+        BtnCancel.IsEnabled = true;
+
+        _downloadCts = new CancellationTokenSource();
+        CancellationToken token = _downloadCts.Token;
 
         string tempDir = Path.Combine(Path.GetTempPath(), "RustCuiStudioUpdate_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tempDir);
@@ -510,25 +516,33 @@ public partial class MainWindow : Window
         try
         {
             string downloadPath = Path.Combine(tempDir, _latestRelease.AssetName);
-            using (var resp = await _http.GetAsync(_latestRelease.DownloadUrl, HttpCompletionOption.ResponseHeadersRead))
+            using (var resp = await _http.GetAsync(_latestRelease.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, token))
             {
                 resp.EnsureSuccessStatusCode();
                 long totalBytes = resp.Content.Headers.ContentLength ?? _latestRelease.Size;
-                await using var src = await resp.Content.ReadAsStreamAsync();
+                await using var src = await resp.Content.ReadAsStreamAsync(token);
                 await using var dst = File.Create(downloadPath);
 
                 byte[] buffer = new byte[81920];
                 long totalRead = 0;
                 int read;
-                while ((read = await src.ReadAsync(buffer)) > 0)
+                var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+                while ((read = await src.ReadAsync(buffer, token)) > 0)
                 {
-                    await dst.WriteAsync(buffer.AsMemory(0, read));
+                    await dst.WriteAsync(buffer.AsMemory(0, read), token);
                     totalRead += read;
                     if (totalBytes > 0)
                     {
                         double pct = (double)totalRead / totalBytes * 100.0;
+                        double mb = totalRead / 1048576.0;
+                        double totalMb = totalBytes / 1048576.0;
+                        double speed = stopwatch.Elapsed.TotalSeconds > 0.5 ? (totalRead / 1048576.0) / stopwatch.Elapsed.TotalSeconds : 0;
+                        string eta = speed > 0 && totalBytes > totalRead
+                            ? $" · осталось ~{TimeSpan.FromSeconds((totalBytes - totalRead) / (speed * 1048576.0)):m\\:ss}"
+                            : "";
                         ProgressBar.Value = Math.Min(100, pct);
-                        TxtProgressDetail.Text = $"Загружено {totalRead / 1048576.0:F2} / {totalBytes / 1048576.0:F2} МБ ({pct:F0}%)";
+                        ProgressBar.IsIndeterminate = false;
+                        TxtProgressDetail.Text = $"Загружено {mb:F2} / {totalMb:F2} МБ ({pct:F0}%) · {speed:F1} МБ/с{eta}";
                     }
                     else
                     {
@@ -596,6 +610,14 @@ public partial class MainWindow : Window
             BtnUpdate.Visibility = Visibility.Collapsed;
             _latestRelease = null;
         }
+        catch (OperationCanceledException)
+        {
+            Log.Write("Update download cancelled by user");
+            SetStatus("ЗАГРУЗКА ОТМЕНЕНА", "Загрузка обновления прервана. Установлена текущая версия.", DotWarn);
+            ProgressBar.IsIndeterminate = false;
+            ProgressBar.Value = 0;
+            BtnUpdate.IsEnabled = _latestRelease != null;
+        }
         catch (Exception ex)
         {
             Log.Write("Update failed: " + ex);
@@ -608,8 +630,17 @@ public partial class MainWindow : Window
         {
             try { Directory.Delete(tempDir, true); } catch { }
             BtnLaunch.IsEnabled = File.Exists(GetStudioExePath());
+            BtnCancel.Visibility = Visibility.Collapsed;
+            _downloadCts?.Dispose();
+            _downloadCts = null;
             SetBusy(false);
         }
+    }
+
+    private void BtnCancel_Click(object sender, RoutedEventArgs e)
+    {
+        _downloadCts?.Cancel();
+        BtnCancel.IsEnabled = false;
     }
 
     private static string GetLauncherVersion()
@@ -897,6 +928,101 @@ public partial class MainWindow : Window
     private void BtnOpenFolder_Click(object sender, RoutedEventArgs e)
     {
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{_baseDir}\"") { UseShellExecute = true });
+    }
+
+    /// <summary>
+    /// Verifies the installed app's key files and SHA-256 against the published manifest,
+    /// re-downloading the current version if anything is missing or corrupt.
+    /// </summary>
+    private async void BtnRepair_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy) return;
+        SetBusy(true, "ПРОВЕРКА", "Проверяем целостность установленных файлов...");
+
+        try
+        {
+            string exe = GetStudioExePath();
+            string dll = Path.Combine(_appDir, "RustCuiStudio.dll");
+            bool missing = !File.Exists(exe) || !File.Exists(dll);
+
+            string? installedSha = missing ? null : ComputeFileSha256(dll);
+            var manifest = await FetchFromRepoManifestAsync(NormalizeGitHubRepo(_config.GitHubRepo));
+            bool hashMismatch = manifest != null
+                && !string.IsNullOrWhiteSpace(manifest.AppSha256)
+                && !string.Equals(installedSha, manifest.AppSha256, StringComparison.OrdinalIgnoreCase);
+
+            if (!missing && !hashMismatch)
+            {
+                SetStatus("ФАЙЛЫ В ПОРЯДКЕ", "Проверка SHA-256 пройдена — установка не повреждена.", DotReady);
+                return;
+            }
+
+            string reason = missing ? "файлы приложения отсутствуют" : "хеш RustCuiStudio.dll не совпадает с манифестом";
+            Log.Write($"Repair triggered: {reason}");
+            SetStatus("ТРЕБУЕТСЯ ВОССТАНОВЛЕНИЕ", $"Обнаружена проблема ({reason}) — перекачиваем актуальную версию...", DotWarn);
+
+            _latestRelease = manifest ?? await FetchFromReleasesAsync(NormalizeGitHubRepo(_config.GitHubRepo), _config.AssetPattern);
+            if (_latestRelease == null)
+            {
+                SetStatus("НЕ УДАЛОСЬ", "Не удалось получить манифест релиза для восстановления.", DotError);
+                return;
+            }
+            await DownloadAndApplyUpdateAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Write("Repair failed: " + ex);
+            SetStatus("ОШИБКА ПРОВЕРКИ", ex.Message, DotError);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private void BtnCollectDiagnostics_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            string outDir = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            string zipPath = Path.Combine(outDir, $"RustCuiStudio-Diagnostics-{DateTime.Now:yyyyMMdd-HHmmss}.zip");
+
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                FileName = Path.GetFileName(zipPath),
+                Filter = "ZIP-архив (*.zip)|*.zip",
+                Title = "Сохранить диагностический архив",
+                InitialDirectory = outDir
+            };
+            if (dlg.ShowDialog() != true) return;
+            zipPath = dlg.FileName;
+
+            using var fs = new FileStream(zipPath, FileMode.Create);
+            using var zip = new ZipArchive(fs, ZipArchiveMode.Create);
+            AddDiagnosticFile(zip, Log.FilePath, "launcher.log");
+            AddDiagnosticFile(zip, Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "RustCuiStudio", "logs", "studio.log"), "studio.log");
+            AddDiagnosticFile(zip, _versionPath, "version.json");
+            AddDiagnosticFile(zip, _configPath, "launcher.config.json");
+
+            Log.Write("Diagnostics archive written: " + zipPath);
+            SetStatus("ОТЧЁТ СОБРАН", $"Архив сохранён: {Path.GetFileName(zipPath)}", DotReady);
+        }
+        catch (Exception ex)
+        {
+            Log.Write("Diagnostics collection failed: " + ex);
+            MessageBox.Show($"Не удалось собрать отчёт:\n{ex.Message}", "Rust CUI Studio");
+        }
+    }
+
+    private static void AddDiagnosticFile(ZipArchive zip, string path, string entryName)
+    {
+        if (!File.Exists(path)) return;
+        ZipArchiveEntry entry = zip.CreateEntry(entryName, CompressionLevel.Optimal);
+        using var src = File.OpenRead(path);
+        using var dst = entry.Open();
+        src.CopyTo(dst);
     }
 
     /// <summary>
