@@ -746,7 +746,7 @@ window.CuiModel = (() => {
                 sampleItems.forEach((it, idx) => {
                     const card = createNode('panel', {
                         name: `ItemCard_${catIdx}_${idx + 1}`,
-                        image: { enabled: true, color: '0.13 0.15 0.19 0.96', sprite: 'assets/content/ui/ui.background.rounded.png', material: '', imageType: 'Sliced', slice: '6 6 6 6', fillCenter: true, ppuMultiplier: 1, fadeIn: 0 }
+                        image: { enabled: true, color: '0.13 0.15 0.19 0.96', sprite: 'assets/content/ui/ui.background.rounded.png', material: '', imageType: 'Sliced', slice: '6 6 6 6', fillCenter: true, ppuMultiplier: 1, fadeIn: 0.12 }
                     });
                     const priceBadge = createNode('panel', {
                         name: `PriceBadge_${catIdx}_${idx + 1}`,

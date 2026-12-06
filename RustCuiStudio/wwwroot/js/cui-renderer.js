@@ -2,6 +2,36 @@
 window.CuiRenderer = (() => {
     const { rectToPixels, rgbaToCss, parseVec2 } = window.CuiModel;
 
+    // Preview fade-in bookkeeping (persists across renders within the current mode).
+    let _lastMode = null;
+    let _prevVisible = new Set();
+    const prefersReducedMotion = () => typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Highest FadeIn (seconds) among a node's enabled visual components.
+    function elementFadeIn(node) {
+        const src = [node.image, node.button, node.text, node.input, node.countdown, node.itemIcon, node.rawImage];
+        let max = 0;
+        for (const c of src) {
+            if (c && c.enabled) {
+                const v = Number(c.fadeIn) || 0;
+                if (v > max) max = v;
+            }
+        }
+        return max;
+    }
+
+    function fadeEl(el, seconds) {
+        if (prefersReducedMotion() || typeof el.animate !== 'function') return;
+        try {
+            el.animate([{ opacity: 0 }, { opacity: 1 }], {
+                duration: Math.max(50, seconds * 1000),
+                easing: 'ease-out',
+                fill: 'backwards'
+            });
+        } catch { /* no-op */ }
+    }
+
     function escapeHtml(s) {
         return String(s ?? '')
             .replace(/&/g, '&amp;')
@@ -148,6 +178,12 @@ window.CuiRenderer = (() => {
     }) {
         container.innerHTML = '';
 
+        if (mode !== _lastMode) {
+            _prevVisible = new Set();
+            _lastMode = mode;
+        }
+        const curVisible = new Set();
+
         // Collect tab groups -> target panel names
         const groupTargets = new Map();
         const selectedTabTargetInEditor = new Set();
@@ -230,10 +266,16 @@ window.CuiRenderer = (() => {
                 }
             }
 
+            curVisible.add(node.id);
+            const fadeSeconds = (mode === 'preview' && !_prevVisible.has(node.id) && !(node.modifiers?.canvasGroup?.enabled))
+                ? elementFadeIn(node)
+                : 0;
+
             const el = document.createElement('div');
             el.className = 'cui-node';
             el.dataset.nodeId = node.id;
             el.dataset.nodeName = node.name;
+            if (fadeSeconds > 0) fadeEl(el, fadeSeconds);
 
             const isIgnoredByLayout = node.modifiers?.layoutElement?.enabled && node.modifiers.layoutElement.ignoreLayout;
             const parentIsLayoutGroup = Boolean(parentLG);
@@ -660,6 +702,7 @@ window.CuiRenderer = (() => {
         for (const root of roots) {
             renderNode(root, container, viewportW, viewportH, null);
         }
+        _prevVisible = curVisible;
     }
 
     return {
