@@ -1,12 +1,12 @@
 {
-  "size": 1348565,
-  "appSha256": "d4fbaea327cc35fcd5bbcafef108cde45d1c5ea886554fc362cb42c08a60f123",
-  "zipSha256": "53db11789de33466c2c830bdcf87e62cce375aaa4cf822d622425177f3c46283",
-  "launcherDownloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
-  "version": "1.1.0",
-  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.1.0.zip",
-  "notes": "Rust CUI Studio v1.1.0 — профессиональный редизайн и автообновление лаунчера.\n\n- Плоский тёмный интерфейс с одним акцентом, SVG-иконки вместо эмодзи.\n- Drag-and-drop элементов на холст, 13 нативных слоёв CUI, фото через ImageLibrary.\n- Лаунчер обновляет сам себя; исправлено повторное скачивание.",
-  "assetName": "RustCuiStudio-Portable-v1.1.0.zip",
-  "updatedAt": "2026-12-06T19:17:20.8676929Z",
-  "launcherSha256": "117fc03720609cc11835e66495290d6d63c48a11005ecb873f83bd7a3f6c65ac"
+    "appSha256":  "51421fbc53b3bbf83a6ed87afdc6ae5bd7c8fab30ad9afa855ec02dc4e98e94c",
+    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.1.1.zip",
+    "launcherDownloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
+    "size":  1341102,
+    "version":  "1.1.1",
+    "notes":  "Rust CUI Studio v1.1.1 — фикс drag-and-drop.\n\n- Элементы из палитры теперь встают точно под курсор при перетаскивании на холст (раньше притягивались к центру панели).",
+    "assetName":  "RustCuiStudio-Portable-v1.1.1.zip",
+    "updatedAt":  "2026-12-06T19:23:51.8256403Z",
+    "zipSha256":  "00ce4d58e4386b12ec96efff7e85ed7354d47ef00841dd2477a668bfb0566a68",
+    "launcherSha256":  "7172c0af9066eed35c167bda7e691084d05b4c890d6a4a9ad53fe7403eb9bf8c"
 }
