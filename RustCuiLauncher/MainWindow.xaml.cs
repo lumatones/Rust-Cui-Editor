@@ -50,6 +50,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         InitializeHero3D();
+        PreviewKeyDown += MainWindow_PreviewKeyDown;
 
         _baseDir = (App.OverrideBaseDir ?? AppContext.BaseDirectory)
             .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
@@ -161,14 +162,16 @@ public partial class MainWindow : Window
         };
     }
 
-    private static void AnimateElementIn(FrameworkElement element, double offsetY = 8, int durationMs = 180)
+    private static void AnimateElementIn(FrameworkElement element, double offsetY = 8, int durationMs = 180, int delayMs = 0)
     {
         if (!MotionEnabled) return;
         if (element.RenderTransform is not TranslateTransform)
             element.RenderTransform = new TranslateTransform();
         var transform = (TranslateTransform)element.RenderTransform;
-        element.BeginAnimation(UIElement.OpacityProperty, Motion(0, 1, durationMs));
-        transform.BeginAnimation(TranslateTransform.YProperty, Motion(offsetY, 0, durationMs));
+        element.Opacity = 0;
+        transform.Y = offsetY;
+        element.BeginAnimation(UIElement.OpacityProperty, Motion(0, 1, durationMs, delayMs));
+        transform.BeginAnimation(TranslateTransform.YProperty, Motion(offsetY, 0, durationMs, delayMs));
     }
 
     private void PlayLoadMotion()
@@ -187,6 +190,9 @@ public partial class MainWindow : Window
         HeroVisualScale.BeginAnimation(ScaleTransform.ScaleXProperty, Motion(0.92, 1, 520, 120));
         HeroVisualScale.BeginAnimation(ScaleTransform.ScaleYProperty, Motion(0.92, 1, 520, 120));
         HeroVisualTranslate.BeginAnimation(TranslateTransform.YProperty, Motion(10, 0, 420, 120));
+        AnimateElementIn(HeroIdentity, 10, 460, 60);
+        AnimateElementIn(LowerDeck, 14, 460, 220);
+        AnimateElementIn(CommandDock, 18, 460, 320);
 
         var warmDriftX = new DoubleAnimation(-26, 22, new Duration(TimeSpan.FromSeconds(13)))
         {
@@ -1258,6 +1264,35 @@ public partial class MainWindow : Window
     private void BtnTabSettings_Click(object sender, RoutedEventArgs e) => SwitchTab(true);
     private void BtnMinimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
     private void BtnClose_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            if (PanelSettings.Visibility == Visibility.Visible) SwitchTab(false);
+            else Close();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.F5)
+        {
+            if (BtnRefreshTop.IsEnabled)
+            {
+                BtnCheckUpdates_Click(BtnRefreshTop, new RoutedEventArgs());
+                e.Handled = true;
+            }
+            return;
+        }
+
+        if (e.Key == Key.Enter && BtnLaunch.IsEnabled && !_isBusy)
+        {
+            // Let focused controls handle Enter themselves; otherwise launch.
+            if (Keyboard.FocusedElement is Button || Keyboard.FocusedElement is CheckBox) return;
+            BtnLaunch_Click(BtnLaunch, new RoutedEventArgs());
+            e.Handled = true;
+        }
+    }
 
     private async void BtnCheckUpdates_Click(object sender, RoutedEventArgs e)
     {

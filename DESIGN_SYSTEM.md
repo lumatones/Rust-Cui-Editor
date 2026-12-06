@@ -65,6 +65,11 @@
 
 ### Редактор (CSS)
 
+- **Motion Studio 2.0:** floating glass-панели, центрированный mode switch с скользящим glider, canvas chrome, editorial inspector cards и topbar с dropdown-импортом.
+- Вход: topbar slide-down, sidebars slide-in, center stage scale/fade, canvas chrome fade-up; задержки 40–120 ms.
+- Mode switch: glider 340 ms spring; смена Editor/Preview/Code — view fade + 7 px lift.
+- Buttons: hover lift + sheen, press scale 0.985, focus ring; панельные вкладки — анимированный underline.
+- Selection: пульсирующий cyan glow; handles и snap guides остаются мгновенными.
 - `ds-fade-up` — появление панелей, toast, preview HUD.
 - `ds-scale-in` — модалки и контекстные меню.
 - `ds-pulse` — live/status indicator.
@@ -84,10 +89,11 @@
 - Hero stage упакован в `Viewbox` (`DownOnly`), поэтому сцена корректно уменьшается при минимальном размере окна.
 - Lower deck: редакционный блок LATEST RELEASE (крупная версия, stable channel, scroll notes) + компактный системный список Editor / Runtime / Updates без одинаковых карточек.
 - Settings: двухколоночный «Центр управления» — обновления и пути слева, диагностика и About справа; aurora-фон и крупный водяной знак RUST.
+- Вход: hero identity, lower deck и command dock появляются каскадом (fade + 10–18 px slide).
 - Вкладки Обзор/Настройки: fade + 10 px slide, 180 ms.
 - Busy/status dot: пульс масштаба и opacity, 850 ms.
 - Появление кнопки обновления и уведомления «Настройки сохранены» — fade/slide.
-- CTA «Запустить Studio»: rust-gradient, мягкая тень, hover scale 1.025.
+- CTA «Запустить Studio»: rust-gradient, мягкая тень, hover scale 1.025, press scale 0.975 и клавиша `ENTER`; Enter запускает, Esc закрывает/возвращает из настроек, F5 проверяет обновления.
 - `SystemParameters.ClientAreaAnimation` отключает motion, если пользователь выключил анимации Windows.
 
 ### Reduced motion

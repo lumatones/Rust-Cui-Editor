@@ -364,6 +364,38 @@
                                     </Storyboard>
                                 </BeginStoryboard>
                             </EventTrigger>
+                            <EventTrigger RoutedEvent="PreviewMouseLeftButtonDown">
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation To="0.975" Duration="0:0:0.08" Storyboard.TargetName="Bg" Storyboard.TargetProperty="RenderTransform.ScaleX">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation To="0.975" Duration="0:0:0.08" Storyboard.TargetName="Bg" Storyboard.TargetProperty="RenderTransform.ScaleY">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
+                            <EventTrigger RoutedEvent="PreviewMouseLeftButtonUp">
+                                <BeginStoryboard>
+                                    <Storyboard>
+                                        <DoubleAnimation To="1.025" Duration="0:0:0.14" Storyboard.TargetName="Bg" Storyboard.TargetProperty="RenderTransform.ScaleX">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                        <DoubleAnimation To="1.025" Duration="0:0:0.14" Storyboard.TargetName="Bg" Storyboard.TargetProperty="RenderTransform.ScaleY">
+                                            <DoubleAnimation.EasingFunction>
+                                                <CubicEase EasingMode="EaseOut"/>
+                                            </DoubleAnimation.EasingFunction>
+                                        </DoubleAnimation>
+                                    </Storyboard>
+                                </BeginStoryboard>
+                            </EventTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bg" Property="Background">
                                     <Setter.Value>
@@ -562,7 +594,7 @@
                             </Grid.ColumnDefinitions>
 
                             <!-- Left: identity -->
-                            <StackPanel Grid.Column="0" VerticalAlignment="Center" MaxWidth="520" HorizontalAlignment="Left">
+                            <StackPanel x:Name="HeroIdentity" Grid.Column="0" VerticalAlignment="Center" MaxWidth="520" HorizontalAlignment="Left">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="{StaticResource SuccessBrush}" Margin="0,0,9,0" RenderTransformOrigin="0.5,0.5">
                                         <Ellipse.RenderTransform>
@@ -668,7 +700,7 @@
                 </Border>
 
                 <!-- LOWER DECK -->
-                <Grid Grid.Row="1" Margin="24,16,24,0">
+                <Grid x:Name="LowerDeck" Grid.Row="1" Margin="24,16,24,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="1.42*"/>
                         <ColumnDefinition Width="*"/>
@@ -750,7 +782,7 @@
                 </Grid>
 
                 <!-- BOTTOM COMMAND DECK -->
-                <Border Grid.Row="2" Margin="24,14,24,20" CornerRadius="2" BorderBrush="#252D3A" BorderThickness="1">
+                <Border x:Name="CommandDock" Grid.Row="2" Margin="24,14,24,20" CornerRadius="2" BorderBrush="#252D3A" BorderThickness="1">
                     <Border.Background>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
                             <GradientStop Color="#151A23" Offset="0"/>
@@ -792,6 +824,9 @@
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <Path x:Name="LaunchIcon" Data="M 1 0.5 L 9.5 5.5 L 1 10.5 Z" Fill="#FFFFFF" Margin="0,0,11,0" VerticalAlignment="Center"/>
                                         <TextBlock x:Name="TxtLaunchBtn" Text="Запустить Studio" VerticalAlignment="Center" FontSize="14"/>
+                                        <Border Background="#2AFFFFFF" BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="3" Padding="5,2" Margin="12,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="ENTER" FontSize="8.5" FontWeight="SemiBold" Foreground="#FFE8E0"/>
+                                        </Border>
                                     </StackPanel>
                                 </Button>
                             </StackPanel>

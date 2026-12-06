@@ -42,7 +42,7 @@
 Нужны .NET 10 SDK, PowerShell и `csc.exe` из .NET Framework 4.8 (есть в Windows).
 
 ```powershell
-.\build-release.ps1 -Version 1.0.3
+.\build-release.ps1 -Version 1.0.4
 ```
 
 Скрипт собирает и тестирует оба приложения, шифрует ассеты в vault (это защита от простого копирования: ключ хранится в сборке, а не криптографическая тайна), компилирует single-file `RustCuiLauncher.exe` и установщик, а результат складывает в `Release/` и `updates/`. Без `-Version` версия берётся из `updates/latest.json`.

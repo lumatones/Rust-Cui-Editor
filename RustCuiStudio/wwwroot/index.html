@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="css/design-system.css" />
 </head>
 <body>
-    <div id="app" class="studio-shell">
+    <div id="app" class="studio-shell" data-mode="editor">
         <!-- TOP TOOLBAR -->
         <header class="topbar">
             <div class="topbar-left">
@@ -33,18 +33,18 @@
                     <button class="tb-btn" id="btnSaveFile" title="Сохранить проект (.rcui.json)">
                         Сохранить
                     </button>
-                    <button class="tb-btn" id="btnImportJson" title="Импортировать готовый CUI JSON">
-                        Импорт JSON
-                    </button>
-                    <button class="tb-btn" id="btnImportCs" title="Импортировать дизайн из Oxide .cs плагина">
-                        Импорт .cs
-                    </button>
-                    <button class="tb-btn" id="btnImportPhoto" title="Загрузить свои фото/картинки для CUI и ImageLibrary">
-                        🖼 Импорт фото
-                    </button>
-                    <button class="tb-btn hidden" id="btnImportReport" title="Последний отчёт импорта">
-                        Отчёт импорта
-                    </button>
+                    <div class="menu-dropdown">
+                        <button class="tb-btn" id="btnImportMenu" title="Импорт и отчёты">
+                            Импорт <span class="menu-chev">▾</span>
+                        </button>
+                        <div class="menu-pop hidden" id="importMenu">
+                            <button class="menu-item" id="btnImportJson">Импорт CUI JSON</button>
+                            <button class="menu-item" id="btnImportCs">Импорт Oxide .cs</button>
+                            <button class="menu-item" id="btnImportPhoto">Фото / изображения</button>
+                            <div class="menu-sep"></div>
+                            <button class="menu-item hidden" id="btnImportReport">Отчёт импорта</button>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="divider-v"></div>
@@ -57,6 +57,7 @@
 
             <div class="topbar-center">
                 <div class="mode-tabs">
+                    <span class="mode-glider" aria-hidden="true"></span>
                     <button class="mode-tab active" data-mode="editor">
                         <span class="dot dot-blue"></span> Редактор
                     </button>
@@ -72,10 +73,10 @@
             <div class="topbar-right">
                 <select id="selResolution" class="tb-select" title="Разрешение экрана Rust"></select>
                 <select id="selBackdrop" class="tb-select" title="Фон игры для предпросмотра">
-                    <option value="rust-night">Фон: Ночной Rust</option>
-                    <option value="rust-day">Фон: Дневной Rust</option>
-                    <option value="rust-inv">Фон: Инвентарь</option>
-                    <option value="dark-grid">Фон: Сетка</option>
+                    <option value="rust-night">Ночной Rust</option>
+                    <option value="rust-day">Дневной Rust</option>
+                    <option value="rust-inv">Инвентарь</option>
+                    <option value="dark-grid">Сетка</option>
                 </select>
                 <div class="zoom-pill">
                     <button class="zoom-btn" id="btnZoomOut">−</button>
@@ -84,7 +85,7 @@
                     <button class="zoom-btn" id="btnZoomFit" title="Вписать в экран">Fit</button>
                 </div>
                 <button class="tb-primary-btn" id="btnAutoAnalyze" title="Определить роли слоёв, исправить привязки и открыть код">
-                    ⚡ Определить слои → Код
+                    ⚡ Анализ → Код
                 </button>
             </div>
         </header>
@@ -237,6 +238,19 @@
             <main class="center-stage">
                 <!-- EDITOR & PREVIEW VIEWPORT -->
                 <div id="canvasViewport" class="canvas-viewport">
+                    <div class="canvas-chrome" id="canvasChrome">
+                        <div class="canvas-chrome-left">
+                            <span class="cc-live"></span>
+                            <span class="cc-kicker">CANVAS</span>
+                            <strong id="ccNodeName">ShopMain</strong>
+                            <span class="cc-kind" id="ccNodeKind">Panel</span>
+                        </div>
+                        <div class="canvas-chrome-right">
+                            <span id="ccModeLabel">Editor</span>
+                            <span class="cc-sep"></span>
+                            <span id="ccZoomLabel">65%</span>
+                        </div>
+                    </div>
                     <div id="canvasWorld" class="canvas-world">
                         <div id="rustFrame" class="rust-frame backdrop-rust-night">
                             <div id="cuiStage" class="cui-stage"></div>

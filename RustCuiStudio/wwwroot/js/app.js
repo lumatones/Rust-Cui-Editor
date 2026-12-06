@@ -49,6 +49,14 @@
 
     // DOM refs
     const el = {
+        app: document.getElementById('app'),
+        centerStage: document.querySelector('.center-stage'),
+        modeTabs: document.querySelector('.mode-tabs'),
+        modeGlider: document.querySelector('.mode-glider'),
+        ccNodeName: document.getElementById('ccNodeName'),
+        ccNodeKind: document.getElementById('ccNodeKind'),
+        ccModeLabel: document.getElementById('ccModeLabel'),
+        ccZoomLabel: document.getElementById('ccZoomLabel'),
         selResolution: document.getElementById('selResolution'),
         selBackdrop: document.getElementById('selBackdrop'),
         lblZoom: document.getElementById('lblZoom'),
@@ -158,7 +166,7 @@
     ASSETS.resolutions.forEach((res, idx) => {
         const opt = document.createElement('option');
         opt.value = idx;
-        opt.textContent = res.label;
+        opt.textContent = `${res.w} × ${res.h}`;
         el.selResolution.appendChild(opt);
     });
 
@@ -170,6 +178,25 @@
     }
 
     // ── Fit Frame to Viewport ──
+    function updateModeGlider() {
+        if (!el.modeTabs || !el.modeGlider) return;
+        const active = el.modeTabs.querySelector('.mode-tab.active');
+        if (!active) return;
+        el.modeGlider.style.width = `${active.offsetWidth}px`;
+        el.modeGlider.style.transform = `translateX(${active.offsetLeft}px)`;
+    }
+
+    function updateCanvasChrome() {
+        const selected = state.selectedId ? M.findNode(state.roots, state.selectedId) : null;
+        const current = selected || state.roots[0] || null;
+        if (el.ccNodeName) el.ccNodeName.textContent = current?.name || 'Workspace';
+        if (el.ccNodeKind) el.ccNodeKind.textContent = String(current?.kind || 'canvas').toUpperCase();
+        if (el.ccModeLabel) {
+            el.ccModeLabel.textContent = state.mode === 'preview' ? 'Preview' : state.mode === 'code' ? 'Code' : 'Editor';
+        }
+        if (el.ccZoomLabel) el.ccZoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
+    }
+
     function fitToScreen() {
         const rect = el.canvasViewport.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
@@ -187,6 +214,7 @@
         el.canvasWorld.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
         el.lblZoom.textContent = `${Math.round(state.zoom * 100)}%`;
         el.previewResInfo.textContent = `${state.viewportW} × ${state.viewportH}`;
+        updateCanvasChrome();
     }
 
     // ── Master Render ──
@@ -200,6 +228,7 @@
         if (!skipInspector) renderInspector();
         renderQuickCode();
         if (state.mode === 'code') renderCodeViewport();
+        updateCanvasChrome();
     }
 
     function renderCanvasStage() {
@@ -1718,6 +1747,15 @@
     function setMode(newMode) {
         state.mode = newMode;
         document.querySelectorAll('.mode-tab').forEach(t => t.classList.toggle('active', t.dataset.mode === newMode));
+        if (el.app) el.app.dataset.mode = newMode;
+        updateModeGlider();
+        updateCanvasChrome();
+        if (el.centerStage) {
+            el.centerStage.classList.remove('view-enter');
+            void el.centerStage.offsetWidth;
+            el.centerStage.classList.add('view-enter');
+            setTimeout(() => el.centerStage?.classList.remove('view-enter'), 360);
+        }
 
         if (newMode === 'code') {
             el.canvasViewport.classList.add('hidden');
@@ -2468,6 +2506,17 @@
     document.getElementById('btnExportImageLibrary')?.addEventListener('click', downloadImageLibraryPlugin);
 
     document.getElementById('btnNewProject').addEventListener('click', openTemplatesModal);
+    const importMenu = document.getElementById('importMenu');
+    document.getElementById('btnImportMenu').addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        importMenu.classList.toggle('hidden');
+    });
+    importMenu.querySelectorAll('.menu-item').forEach(item => {
+        item.addEventListener('click', () => importMenu.classList.add('hidden'));
+    });
+    document.addEventListener('click', (ev) => {
+        if (!ev.target.closest('.menu-dropdown')) importMenu.classList.add('hidden');
+    });
     document.getElementById('btnImportJson').addEventListener('click', openImportJsonModal);
     document.getElementById('btnImportCs').addEventListener('click', openImportCsModal);
     el.btnImportReport?.addEventListener('click', () => openImportReportModal());
@@ -2559,9 +2608,15 @@
     renderItemsBrowser(true);
     renderPhotosBrowser();
     loadImageLibrarySource().catch(() => {});
-    window.addEventListener('resize', fitToScreen);
+    window.addEventListener('resize', () => {
+        fitToScreen();
+        updateModeGlider();
+        updateCanvasChrome();
+    });
     setTimeout(() => {
         fitToScreen();
         renderAll();
+        updateModeGlider();
+        updateCanvasChrome();
     }, 30);
 })();
