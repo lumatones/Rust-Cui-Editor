@@ -79,6 +79,7 @@ public partial class MainWindow : Window
             EnsureDesktopShortcut();
             UpdateRollbackButton();
             RefreshRecentProjects();
+            _ = LoadChangelogAsync();
             if (_config.AutoCheckUpdates || !File.Exists(GetStudioExePath()))
             {
                 await CheckForUpdatesAsync(autoInstall: true);
@@ -113,6 +114,7 @@ public partial class MainWindow : Window
             SaveConfig();
 
         ChkAutoCheck.IsChecked = _config.AutoCheckUpdates;
+        ChkBeta.IsChecked = string.Equals(_config.UpdateChannel, "beta", StringComparison.OrdinalIgnoreCase);
         UpdateIdleProgressLabel();
 
         var vInfo = GetInstalledVersionInfo();
@@ -307,6 +309,7 @@ public partial class MainWindow : Window
         _config.GitHubRepo = NormalizeGitHubRepo(_config.GitHubRepo);
         _config.AssetPattern = string.IsNullOrWhiteSpace(_config.AssetPattern) ? DefaultAssetPattern : _config.AssetPattern.Trim();
         _config.AutoCheckUpdates = ChkAutoCheck.IsChecked == true;
+        _config.UpdateChannel = ChkBeta.IsChecked == true ? "beta" : "stable";
         File.WriteAllText(_configPath, JsonSerializer.Serialize(_config, PrettyJsonOpts));
         UpdateIdleProgressLabel();
     }
@@ -363,8 +366,9 @@ public partial class MainWindow : Window
     {
         try
         {
+            string channel = string.Equals(_config.UpdateChannel, "beta", StringComparison.OrdinalIgnoreCase) ? "beta" : "latest";
             long ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            string url = $"https://raw.githubusercontent.com/{repo}/main/updates/latest.json?t={ts}";
+            string url = $"https://raw.githubusercontent.com/{repo}/main/updates/{channel}.json?t={ts}";
             using var resp = await _http.GetAsync(url);
             if (!resp.IsSuccessStatusCode) return null;
 
@@ -380,6 +384,36 @@ public partial class MainWindow : Window
         {
             return null;
         }
+    }
+
+    /// <summary>Fetches the last N release tags + bodies for the changelog view.</summary>
+    private async Task<List<(string Tag, string Notes)>> FetchChangelogAsync(int count = 5)
+    {
+        var list = new List<(string, string)>();
+        try
+        {
+            string repo = NormalizeGitHubRepo(_config.GitHubRepo);
+            using var resp = await _http.GetAsync($"https://api.github.com/repos/{repo}/releases?per_page={count}");
+            if (!resp.IsSuccessStatusCode) return list;
+            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
+            foreach (var el in doc.RootElement.EnumerateArray())
+            {
+                string tag = el.TryGetProperty("tag_name", out var t) ? (t.GetString() ?? "") : "";
+                string notes = el.TryGetProperty("body", out var b) ? (b.GetString() ?? "") : "";
+                list.Add((tag.TrimStart('v', 'V'), notes));
+            }
+        }
+        catch { }
+        return list;
+    }
+
+    private async Task LoadChangelogAsync()
+    {
+        var releases = await FetchChangelogAsync(5);
+        TxtChangelog.Text = releases.Count == 0
+            ? "Не удалось загрузить историю версий."
+            : string.Join("\n\n", releases.Select(r =>
+                $"v{r.Tag}\n{string.Join("\n", (r.Notes ?? "").Split('\n').Take(6))}"));
     }
 
     private async Task CheckForUpdatesAsync(bool autoInstall)
@@ -1181,6 +1215,7 @@ public partial class MainWindow : Window
         public string GitHubRepo { get; set; } = DefaultRepo;
         public string AssetPattern { get; set; } = DefaultAssetPattern;
         public bool AutoCheckUpdates { get; set; } = true;
+        public string UpdateChannel { get; set; } = "stable";
     }
 
     private sealed class VersionFile

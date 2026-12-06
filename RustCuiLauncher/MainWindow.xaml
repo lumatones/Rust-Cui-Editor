@@ -659,6 +659,8 @@
                                                       Content="Автоматически проверять и скачивать обновления" IsChecked="True" Margin="0,0,0,7"/>
                                             <TextBlock Text="При запуске лаунчер сверяет версию с GitHub, проверяет SHA-256 и устанавливает обновление атомарно. При ошибке остаётся предыдущая рабочая версия."
                                                        FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="28,0,0,0" HorizontalAlignment="Left"/>
+                                            <CheckBox x:Name="ChkBeta" Style="{StaticResource StudioCheck}"
+                                                      Content="Бета-канал (updates/beta.json)" IsChecked="False" Margin="0,8,0,0"/>
                                         </StackPanel>
                                         <Border Grid.Column="1" Background="#1A1D22" BorderBrush="#31363F" BorderThickness="1" CornerRadius="2" Padding="9,4" VerticalAlignment="Top" Margin="12,0,0,0">
                                             <TextBlock Text="SHA-256" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}"/>
@@ -672,6 +674,13 @@
                                         <Button DockPanel.Dock="Right" Content="Открыть папку" Style="{StaticResource SecondaryBtn}" Height="30" Padding="13,0" FontSize="11.5" Margin="12,0,0,0" Click="BtnOpenFolder_Click"/>
                                         <TextBlock x:Name="TxtInstallPath" Text="C:\..." FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                     </DockPanel>
+                                </Border>
+
+                                <TextBlock Text="ИСТОРИЯ ВЕРСИЙ" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource TextDimBrush}" Margin="0,0,0,8"/>
+                                <Border Background="{StaticResource BgPanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="2" Padding="14,12" Margin="0,0,0,16">
+                                    <ScrollViewer MaxHeight="180" VerticalScrollBarVisibility="Auto">
+                                        <TextBlock x:Name="TxtChangelog" Text="Загрузка…" FontSize="11" LineHeight="17" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap"/>
+                                    </ScrollViewer>
                                 </Border>
 
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,2,0,0">
