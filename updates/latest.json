@@ -1,12 +1,12 @@
 {
-    "appSha256":  "5e9a1def0e5e49c56ebee291bedc041630ff99ca4de4b9530a72a166f02758da",
-    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.2.0.zip",
-    "launcherDownloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
-    "size":  13764990,
-    "version":  "1.2.0",
-    "notes":  "Rust CUI Studio v1.2.0 — Публикации, уведомления и надёжность.\n\n- Вкладка «Публикации»: галерея сообщества, аккаунты, публикация и импорт работ (бесплатно или со ссылкой на оплату), свой хаб RustCuiHub.\n- Windows toast-уведомления о доступных обновлениях в редакторе и лаунчере.\n- Импорт .cs: config-управляемая геометрия и многоэлементные helper-методы.\n- Лаунчер: отмена загрузки со скоростью/ETA, «Проверить и починить», ZIP-отчёт для баг-репорта.\n- Студия: --open \u003cфайл\u003e, защита от потери данных, надёжный выбор порта.\n- Исправления: первая установка, undo стрелок, JSON-экспорт кнопок и другое.",
-    "assetName":  "RustCuiStudio-Portable-v1.2.0.zip",
-    "updatedAt":  "2026-12-06T20:59:04.5673967Z",
-    "zipSha256":  "e3f6ff93b53bdd5d72b5b3fc4ca48e36852c11a1d7eaa9f940f0327c1a07e459",
-    "launcherSha256":  "026cec0a570b325febd5becd26d5dd05b2ddc9355ec6a8e59cd8bbc9eb69417f"
+  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.2.0.zip",
+  "launcherDownloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
+  "size": 14569612,
+  "assetName": "RustCuiStudio-Portable-v1.2.0.zip",
+  "launcherSha256": "e7168eb46db28a0eaeaf9785952699ad824e15fd77ecf010030e6f72fc4e4daf",
+  "notes": "Rust CUI Studio v1.2.0 — Публикации, уведомления и надёжность.\n\n- Вкладка «Публикации»: галерея сообщества, аккаунты, публикация и импорт работ (бесплатно или со ссылкой на оплату), свой хаб RustCuiHub.\n- Windows toast-уведомления о доступных обновлениях в редакторе и лаунчере.\n- Импорт .cs: config-управляемая геометрия и многоэлементные helper-методы.\n- Лаунчер: отмена загрузки со скоростью/ETA, «Проверить и починить», ZIP-отчёт для баг-репорта.\n- Студия: --open <файл>, защита от потери данных, надёжный выбор порта.\n- Исправления: первая установка, undo стрелок, JSON-экспорт кнопок и другое.",
+  "zipSha256": "a97253676eba834058c89d6cb309369ffbe7953501b7029805f66a35b0e3dec7",
+  "version": "1.2.0",
+  "appSha256": "3c79fd313a97b3d8838c187452eb0f2a42fbd6419c0e74e3a6107780b1be0604",
+  "updatedAt": "2026-12-06T21:00:58.4860576Z"
 }
