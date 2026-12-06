@@ -1,10 +1,10 @@
 {
-    "size":  361125,
-    "version":  "1.0.6",
-    "appSha256":  "b6527c65ebc1f3f600255834cb39c73a791a44ad5c2d4099a0708ce21d880ce0",
-    "assetName":  "RustCuiStudio-Portable-v1.0.6.zip",
-    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.6.zip",
-    "zipSha256":  "e6f7891e897d7a4b24c72ced4b6055a967200b281460502a474480fa93670f91",
-    "notes":  "Rust CUI Studio v1.0.6 — Reactor Core: 2D-герой вместо 3D, чистые настройки.\n\n- Замена 3D supply crate на 2D reactor core: вращающиеся кольца, тик-рейтаут, орбитальные частицы, пульсирующее ядро и локальный скан.\n- Ядро и кольца анимируются токсично-зелёным при заражении (contamination из v1.0.5).\n- Mouse parallax: вся сцена следует за курсором.\n- Настройки: центрированный контент, исправленные отступы кнопок и баланс колонок.\n- Contamination, ambient dust, scan-band, ENTER/Esc/F5 и glitch-текст сохранены.",
-    "updatedAt":  "2026-12-06T10:05:04.2304371Z"
+  "notes": "Rust CUI Studio v1.0.6 — Reactor Core: 2D-герой вместо 3D, чистые настройки.\n\n- Замена 3D supply crate на 2D reactor core: вращающиеся кольца, тик-рейтаут, орбитальные частицы, пульсирующее ядро и локальный скан.\n- Ядро и кольца анимируются токсично-зелёным при заражении (contamination из v1.0.5).\n- Mouse parallax: вся сцена следует за курсором.\n- Настройки: центрированный контент, исправленные отступы кнопок и баланс колонок.\n- Contamination, ambient dust, scan-band, ENTER/Esc/F5 и glitch-текст сохранены.",
+  "size": 367251,
+  "version": "1.0.6",
+  "updatedAt": "2026-12-06T10:07:00.3908028Z",
+  "zipSha256": "ca604ae17086ea613a099432e04a30fcc484cb79cce97356752df4ba3390f355",
+  "assetName": "RustCuiStudio-Portable-v1.0.6.zip",
+  "appSha256": "e3c18889ce054486285e2772195263c98b3295b1af462da34ea671a90edc3cb6",
+  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.6.zip"
 }
