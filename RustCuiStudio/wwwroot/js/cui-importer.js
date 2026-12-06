@@ -901,6 +901,122 @@ window.CuiImporter = (() => {
         }
 
         applyConfigDefaults(source, scope);
+
+        // Resolve the Configuration class so `_config.Ui.MainPanel.Width` etc. evaluate.
+        try {
+            const configObj = buildConfigObject(source);
+            if (configObj && Object.keys(configObj).length) {
+                if (!scope._config) scope._config = configObj;
+                if (!scope.config) scope.config = configObj;
+            }
+        } catch { /* ignore */ }
+
+        return scope;
+    }
+
+    // Resolve a plugin's Configuration class (and nested settings classes) into a plain
+    // object, so config-driven geometry like `_config.Ui.MainPanel.Width` can be evaluated.
+    function buildConfigObject(source) {
+        const classes = new Map(); // name -> Map<fieldName, rawExpr>
+        const classRe = /\b(?:public|private|internal|protected)?\s*(?:static|sealed|abstract|partial)?\s*class\s+(\w+)\s*(?::\s*[^{]+)?\s*\{/g;
+        let m;
+        while ((m = classRe.exec(source)) !== null) {
+            const name = m[1];
+            if (classes.has(name)) continue;
+            const open = source.indexOf('{', m.index);
+            const body = extractBalanced(source, open);
+            if (!body) { classRe.lastIndex = open + 1; continue; }
+            const inner = body.slice(1, -1);
+            const fields = new Map();
+
+            const fieldRe = /\b(?:public|private|internal|protected)\s+(?:static\s+|readonly\s+)*(?:[A-Za-z_]\w*(?:\.\w+)*)(?:<[^>]*>)?\s+(\w+)\s*=\s*([^;]+);/g;
+            let fm;
+            while ((fm = fieldRe.exec(inner)) !== null) {
+                if (!fields.has(fm[1])) fields.set(fm[1], fm[2].trim());
+            }
+
+            const ctorRe = /\bpublic\s+(\w+)\s*\([^)]*\)\s*\{/g;
+            let cm;
+            while ((cm = ctorRe.exec(inner)) !== null) {
+                const ctorOpen = inner.indexOf('{', cm.index);
+                const ctorBody = extractBalanced(inner, ctorOpen);
+                if (!ctorBody) continue;
+                const assignRe = /\b([A-Za-z_]\w*)\s*=\s*([^;]+);/g;
+                let am;
+                while ((am = assignRe.exec(ctorBody)) !== null) {
+                    if (!/^[A-Za-z_]\w*$/.test(am[1])) continue;
+                    fields.set(am[1], am[2].trim());
+                }
+            }
+
+            classes.set(name, fields);
+            classRe.lastIndex = open + 1;
+        }
+
+        const cache = new Map();
+        function resolveValue(raw, depth) {
+            if (depth > 8) return undefined;
+            const text = String(raw === undefined || raw === null ? '' : raw).trim();
+            if (!text) return undefined;
+            if (/^-?\d+(\.\d+)?f?$/.test(text)) return parseFloat(text);
+            if (/^(true|false)$/.test(text)) return text === 'true';
+            if (/^@?"/.test(text)) {
+                const lit = extractString(text);
+                return lit !== '' ? lit : undefined;
+            }
+            const newMatch = text.match(/^new\s+([\w.<>]+)\s*(?:\([^)]*\))?\s*\{?/);
+            if (newMatch) {
+                const typeName = newMatch[1].split('.').pop().replace(/<.*>$/, '');
+                const base = resolve(typeName, depth + 1);
+                if (base === undefined) return undefined;
+                const result = { ...base };
+                const initOpen = text.indexOf('{');
+                if (initOpen >= 0) {
+                    const initBody = extractBalanced(text, initOpen);
+                    if (initBody) {
+                        const props = parseProps(initBody);
+                        for (const key of Object.keys(props)) {
+                            const v = resolveValue(props[key], depth + 1);
+                            if (v !== undefined) result[key] = v;
+                        }
+                    }
+                }
+                return result;
+            }
+            return undefined;
+        }
+
+        function resolve(name, depth) {
+            if (cache.has(name)) return cache.get(name);
+            const cls = classes.get(name);
+            if (!cls) return undefined;
+            const obj = {};
+            for (const [field, raw] of cls) {
+                const value = resolveValue(raw, depth + 1);
+                if (value !== undefined) obj[field] = value;
+            }
+            cache.set(name, obj);
+            return obj;
+        }
+
+        return resolve('Configuration', 0);
+    }
+
+    // Bind nested-type aliases such as `Configuration.UiSettings ui = _config.Ui;` so
+    // `ui.MainPanel.Width` resolves against the config object.
+    function applyObjectAliases(body, scope) {
+        const aliasRe = /\b([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+)\s+(@?\w+)\s*=\s*([^;]+);/g;
+        let m;
+        const aliases = [];
+        while ((m = aliasRe.exec(body)) !== null) aliases.push({ name: m[2], expr: m[3].trim() });
+        for (const a of aliases) {
+            const value = evalExpr(a.expr, scope);
+            if (value !== undefined) scope[a.name] = value;
+            else {
+                const approx = evalExprApprox(a.expr, scope);
+                if (approx !== undefined) scope[a.name] = approx;
+            }
+        }
         return scope;
     }
     function stripHelperMethods(source) {
@@ -1603,7 +1719,14 @@ window.CuiImporter = (() => {
         method.params.forEach((param, index) => {
             const raw = argsRaw[index] !== undefined ? argsRaw[index] : param.defaultExpr;
             if (raw === undefined || raw === null || raw === '') return;
-            const value = evalExpr(raw, parentScope);
+            let value = evalExpr(raw, parentScope);
+            if (value === undefined) {
+                // Enum-like literals such as TextAnchor.UpperLeft have no runtime
+                // binding; keep the last segment as the CUI value.
+                const enumLike = raw.match(/^(?:[A-Za-z_]\w*\.)+([A-Za-z_]\w*)$/);
+                if (enumLike) value = enumLike[1];
+                else value = evalExprApprox(raw, parentScope);
+            }
             if (value !== undefined) scope[param.name] = value;
         });
         return scope;
@@ -1672,14 +1795,19 @@ window.CuiImporter = (() => {
 
         const paramNames = new Set(method.params.map(p => p.name));
         const propMap = {};
-        const assignRe = /\b([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*)\b/g;
+        const assignRe = /\b([A-Za-z_]\w*)\s*=\s*([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\b/g;
         let match;
         while ((match = assignRe.exec(method.body)) !== null) {
             const prop = match[1].toLowerCase();
             const value = match[2];
             if (paramNames.has(value) && !propMap[prop]) propMap[prop] = value;
+            else if (paramNames.has(value.split('.')[0]) && !propMap[prop]) propMap[prop] = value;
         }
 
+        // Prefer an explicit `parent`/`parentName` parameter over the trailing-arg
+        // heuristic, which otherwise mistakes the trailing `name` argument for the parent.
+        const parentParam = method.params.find(p => /^parent(Name)?$/i.test(p.name));
+        if (parentParam) propMap.parent = parentParam.name;
         if (!propMap.parent) {
             const trailingRe = /,\s*([A-Za-z_]\w*)\s*\)/g;
             while ((match = trailingRe.exec(method.body)) !== null) {
@@ -1696,7 +1824,7 @@ window.CuiImporter = (() => {
             propMap.name = nameParam.name;
             propMap.parent = null;
         } else if (!propMap.name) {
-            const nameParam = method.params.find(p => /^(name|elementName)$/i.test(p.name));
+            const nameParam = method.params.find(p => /^(name|elementName|panelName|uiName)$/i.test(p.name));
             if (nameParam && new RegExp('\\b' + escapeRegExp(nameParam.name) + '\\b').test(method.body)) {
                 propMap.name = nameParam.name;
             }
@@ -1725,17 +1853,27 @@ window.CuiImporter = (() => {
         method.params.forEach((param, index) => {
             values[param.name] = argsRaw[index] !== undefined ? argsRaw[index] : param.defaultExpr;
         });
-        const raw = (name) => values[name];
+        // Resolve a prop that may be a bare param or a member access on it (`rect`,
+        // `rect.BackgroundColor`), substituting the bound call-site argument.
+        const rawOf = (name) => {
+            if (name && name.includes('.')) {
+                const paramName = name.split('.')[0];
+                const argExpr = values[paramName];
+                if (argExpr !== undefined && argExpr !== null) return argExpr + name.slice(paramName.length);
+            }
+            return values[name];
+        };
+        const raw = (name) => rawOf(name);
         const str = (name, def) => {
-            const value = values[name];
+            const value = rawOf(name);
             return value === undefined || value === null ? def : smartStr(value, def);
         };
         const num = (name, def) => {
-            const value = values[name];
+            const value = rawOf(name);
             return value === undefined || value === null ? def : smartNum(value, def);
         };
         const bool = (name, def) => {
-            const value = values[name];
+            const value = rawOf(name);
             if (value === undefined || value === null) return def;
             const evaluated = evalExpr(value, scope);
             return typeof evaluated === 'boolean' ? evaluated : parseBool(value, def);
@@ -1746,6 +1884,37 @@ window.CuiImporter = (() => {
     function buildNodeFromHelperSpec(spec, argsRaw, scope) {
         const M = window.CuiModel;
         if (!M) return null;
+        const method = spec.method;
+
+        // Expand the real method body with bound arguments so computed geometry
+        // (interpolation, local declarations, member access on config objects)
+        // resolves through the evaluator. This covers config-driven factories such
+        // as AddPanelFromConfig(elements, parent, name, settings) where the rect is
+        // derived from a settings object rather than passed in directly.
+        if (spec.kind !== 'container') {
+            const childScope = bindMethodScope(method, argsRaw, scope);
+            applyObjectAliases(method.body, childScope);
+            applyLocalDeclarations(method.body, childScope);
+            const body = selectActiveBranches(method.body, childScope);
+            const blocks = findElementBlocks(body);
+            if (blocks.length) {
+                const block = blocks[0];
+                const props = parseProps(block.block);
+                const components = parseComponents(props.Components || props.components || '');
+                let parentName = 'Overlay';
+                let nameOverride = '';
+                if (block.trailing) {
+                    const trimmed = block.trailing.replace(/^\s*,\s*/, '').replace(/\)\s*$/, '');
+                    const args = splitTopLevel(trimmed);
+                    CURRENT_SCOPE = childScope;
+                    if (args.length >= 1) parentName = smartStr(args[0], 'Overlay') || 'Overlay';
+                    if (args.length >= 2) nameOverride = smartStr(args[1], '') || '';
+                }
+                const node = buildNodeFromRaw(block.kind, props, components, parentName, nameOverride, childScope);
+                if (node) return { node, parentName };
+            }
+        }
+
         const args = makeArgAccessor(spec.method, argsRaw, scope);
         const prop = (key) => spec.propMap[key];
         const kind = spec.kind === 'container' ? 'panel' : spec.kind;
@@ -2017,6 +2186,7 @@ window.CuiImporter = (() => {
 
         const rawBody = method.body;
         const base = baseIndex !== undefined ? baseIndex : method.start;
+        applyObjectAliases(rawBody, scope);
         applyLocalDeclarations(rawBody, scope);
         const body = selectActiveBranches(rawBody, scope);
 

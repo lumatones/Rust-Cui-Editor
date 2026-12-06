@@ -508,3 +508,159 @@ test('helper calls are linked to helper-created parents', () => {
     assert.equal(result.roots[0].children[0].name, 'Title');
     assert.equal(result.warnings.length, 0);
 });
+
+test('expands config-driven panel factory with member-access geometry', () => {
+    const src = `
+        private Configuration _config;
+
+        private class Configuration
+        {
+            public UiSettings Ui = new UiSettings();
+
+            internal class UiSettings
+            {
+                public MainPanelSettings MainPanel = new MainPanelSettings();
+                public SlotsPanelSettings SlotsPanel = new SlotsPanelSettings();
+            }
+
+            internal class PanelRectSettings
+            {
+                public float Width;
+                public float Height;
+                public float OffsetX;
+                public float OffsetY;
+                public string BackgroundColor;
+            }
+
+            internal class MainPanelSettings : PanelRectSettings
+            {
+                public MainPanelSettings()
+                {
+                    Width = 800f;
+                    Height = 450f;
+                    OffsetX = 0f;
+                    OffsetY = 0f;
+                    BackgroundColor = "0 0 0 0";
+                }
+            }
+
+            internal class SlotsPanelSettings : PanelRectSettings
+            {
+                public SlotsPanelSettings()
+                {
+                    Width = 580f;
+                    Height = 247f;
+                    OffsetX = 0f;
+                    OffsetY = 0f;
+                    BackgroundColor = "0.05 0.05 0.05 0.9";
+                }
+            }
+        }
+
+        private void AddPanelFromConfig(CuiElementContainer elements, string parent, string name, Configuration.PanelRectSettings rect)
+        {
+            float halfW = rect.Width * 0.5f;
+            float halfH = rect.Height * 0.5f;
+            elements.Add(new CuiPanel
+            {
+                Image = { Color = rect.BackgroundColor },
+                RectTransform =
+                {
+                    AnchorMin = "0.5 0.5",
+                    AnchorMax = "0.5 0.5",
+                    OffsetMin = $"{rect.OffsetX - halfW} {rect.OffsetY - halfH}",
+                    OffsetMax = $"{rect.OffsetX + halfW} {rect.OffsetY + halfH}"
+                }
+            }, parent, name);
+        }
+
+        private void OpenFarmUi()
+        {
+            var elements = new CuiElementContainer();
+            Configuration.UiSettings ui = _config.Ui;
+            AddPanelFromConfig(elements, "Overlay", "VM_MainBox", ui.MainPanel);
+            AddPanelFromConfig(elements, "VM_MainBox", "VM_Slots", ui.SlotsPanel);
+        }
+    `;
+
+    const result = CuiImporter.importFromCSharp(src);
+    assert.equal(result.roots.length, 1);
+    assert.equal(result.roots[0].name, 'VM_MainBox');
+    // MainPanel: 800x450 centered on 0.5
+    assert.equal(result.roots[0].image.color, '0 0 0 0');
+    assert.ok(result.roots[0].rect.offsetMin.includes('-400'));
+    assert.ok(result.roots[0].rect.offsetMin.includes('-225'));
+    assert.ok(result.roots[0].rect.offsetMax.includes('400'));
+    assert.ok(result.roots[0].rect.offsetMax.includes('225'));
+    // SlotsPanel becomes a child of VM_MainBox, not a self-referential root
+    assert.equal(result.roots[0].children.length, 1);
+    assert.equal(result.roots[0].children[0].name, 'VM_Slots');
+    assert.equal(result.roots[0].children[0].image.color, '0.05 0.05 0.05 0.9');
+    assert.ok(result.roots[0].children[0].rect.offsetMax.includes('290'));
+});
+
+test('expands multi-element draw helpers driven by config aliases', () => {
+    const src = `
+        private Configuration _config;
+
+        private class Configuration
+        {
+            public UiSettings Ui = new UiSettings();
+
+            internal class UiSettings
+            {
+                public HeaderPanelSettings HeaderPanel = new HeaderPanelSettings();
+            }
+
+            internal class HeaderPanelSettings
+            {
+                public HeaderPanelSettings()
+                {
+                    Width = 580f;
+                    Height = 40f;
+                    BackgroundColor = "0.1 0.1 0.1 1";
+                }
+                public float Width;
+                public float Height;
+                public string BackgroundColor;
+            }
+        }
+
+        private void AddPanel(CuiElementContainer elements, string parent, string name, Configuration.HeaderPanelSettings cfg)
+        {
+            elements.Add(new CuiPanel
+            {
+                Image = { Color = cfg.BackgroundColor },
+                RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "0 0", OffsetMax = "580 40" }
+            }, parent, name);
+        }
+
+        private void DrawHeader(CuiElementContainer elements, string parent)
+        {
+            Configuration.UiSettings ui = _config.Ui;
+            AddPanel(elements, parent, "VM_Header", ui.HeaderPanel);
+            elements.Add(new CuiLabel
+            {
+                Text = { Text = "Farm", FontSize = 18, Align = TextAnchor.MiddleLeft },
+                RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" }
+            }, "VM_Header", "VM_Title");
+        }
+
+        private void Open()
+        {
+            var elements = new CuiElementContainer();
+            AddPanel(elements, "Overlay", "VM_MainBox", _config.Ui.HeaderPanel);
+            DrawHeader(elements, "VM_MainBox");
+        }
+    `;
+
+    const result = CuiImporter.importFromCSharp(src);
+    assert.equal(result.roots.length, 1);
+    assert.equal(result.roots[0].name, 'VM_MainBox');
+    assert.equal(result.roots[0].image.color, '0.1 0.1 0.1 1');
+    assert.equal(result.roots[0].children.length, 1);
+    assert.equal(result.roots[0].children[0].name, 'VM_Header');
+    assert.equal(result.roots[0].children[0].children.length, 1);
+    assert.equal(result.roots[0].children[0].children[0].name, 'VM_Title');
+    assert.equal(result.roots[0].children[0].children[0].text.text, 'Farm');
+});
