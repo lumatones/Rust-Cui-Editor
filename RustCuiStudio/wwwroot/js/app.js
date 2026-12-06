@@ -40,6 +40,7 @@
         history: [],
         future: [],
         clipboard: null,
+        dirty: false,
         closedInPreview: new Set(),
         previewActiveTabs: new Map(),
         countdownTimers: [],
@@ -142,6 +143,7 @@
         state.history.push(JSON.stringify(state.roots));
         if (state.history.length > 60) state.history.shift();
         state.future = [];
+        state.dirty = true;
     }
 
     function undo() {
@@ -2349,6 +2351,7 @@
                 const writable = await handle.createWritable();
                 await writable.write(content);
                 await writable.close();
+                state.dirty = false;
                 toast(`Сохранено: ${handle.name}`);
                 return;
             } catch (err) {
@@ -2362,6 +2365,7 @@
         document.body.appendChild(a);
         a.click();
         a.remove();
+        state.dirty = false;
         toast(`Файл сохранён в Загрузки: ${defaultFileName}`);
     }
 
@@ -2820,6 +2824,26 @@
         importProject: importPublicationProject,
         toast
     });
+
+    // Warn before leaving with unsaved edits (data-loss protection).
+    window.addEventListener('beforeunload', (ev) => {
+        if (!state.dirty) return;
+        ev.preventDefault();
+        ev.returnValue = '';
+    });
+
+    // Open a project passed via `RustCuiStudio.exe --open "<path>"`.
+    (async function loadInitialProject() {
+        try {
+            const resp = await apiFetch('/api/initial-project');
+            if (!resp.ok) return;
+            const data = await resp.json();
+            if (data && data.hasProject && data.content) {
+                loadLoadedText(data.content, data.fileName || 'project.rcui.json');
+            }
+        } catch {}
+    })();
+
     window.addEventListener('resize', () => {
         fitToScreen();
         updateModeGlider();

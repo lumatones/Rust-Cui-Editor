@@ -22,6 +22,8 @@ public partial class App : Application
     private DateTime _lastHeartbeat = DateTime.UtcNow;
     private volatile bool _hasClientConnected;
     private string _sessionToken = string.Empty;
+    private string? _openProjectPath;
+    private string? _openProjectContent;
     private const long MaxApiBodyBytes = 64L * 1024 * 1024;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -32,6 +34,7 @@ public partial class App : Application
 
         bool isSelfTest = e.Args.Any(a => a.Equals("--self-test", StringComparison.OrdinalIgnoreCase));
 
+        ParseOpenArgument(e.Args);
         ToastService.Initialize();
 
         try
@@ -52,7 +55,7 @@ public partial class App : Application
             _port = GetFreeTcpPort();
             _sessionToken = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
             _cts = new CancellationTokenSource();
-            StartEmbeddedServer(_port, _cts.Token);
+            _port = StartEmbeddedServer(_port, _cts.Token);
 
             string url = $"http://127.0.0.1:{_port}/index.html?t={_sessionToken}";
             StudioLog.Write($"Host started on 127.0.0.1:{_port} (pid {Environment.ProcessId})");
@@ -84,11 +87,57 @@ public partial class App : Application
         return ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
-    private void StartEmbeddedServer(int port, CancellationToken ct)
+    private void ParseOpenArgument(string[] args)
     {
-        _listener = new HttpListener();
-        _listener.Prefixes.Add($"http://127.0.0.1:{port}/");
-        _listener.Start();
+        for (int i = 0; i < args.Length - 1; i++)
+        {
+            if (string.Equals(args[i], "--open", StringComparison.OrdinalIgnoreCase))
+            {
+                string path = args[i + 1];
+                try
+                {
+                    if (File.Exists(path))
+                    {
+                        _openProjectPath = path;
+                        _openProjectContent = File.ReadAllText(path, Encoding.UTF8);
+                    }
+                    else
+                    {
+                        StudioLog.Write("--open target not found: " + path);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    StudioLog.Write("--open read failed: " + ex.Message);
+                }
+                break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Binds the loopback listener, retrying on a fresh port if the initial one was
+    /// claimed in the (narrow) TOCTOU window between picking a free port and starting.
+    /// Returns the port that was actually bound.
+    /// </summary>
+    private int StartEmbeddedServer(int port, CancellationToken ct)
+    {
+        int currentPort = port;
+        for (int attempt = 0; ; attempt++)
+        {
+            _listener = new HttpListener();
+            _listener.Prefixes.Add($"http://127.0.0.1:{currentPort}/");
+            try
+            {
+                _listener.Start();
+                break;
+            }
+            catch (HttpListenerException) when (attempt < 5)
+            {
+                _listener.Close();
+                currentPort = GetFreeTcpPort();
+            }
+        }
 
         Task.Run(async () =>
         {
@@ -113,6 +162,8 @@ public partial class App : Application
                 }
             }
         }, ct);
+
+        return currentPort;
     }
 
     private async Task HandleRequestAsync(HttpListenerContext ctx)
@@ -192,6 +243,17 @@ public partial class App : Application
             if (path == "/api/check-update")
             {
                 await WriteJsonAsync(ctx.Response, await CheckForStudioUpdateAsync());
+                return;
+            }
+
+            if (path == "/api/initial-project")
+            {
+                await WriteJsonAsync(ctx.Response, new
+                {
+                    hasProject = _openProjectContent != null,
+                    fileName = _openProjectPath != null ? Path.GetFileName(_openProjectPath) : null,
+                    content = _openProjectContent
+                });
                 return;
             }
 
