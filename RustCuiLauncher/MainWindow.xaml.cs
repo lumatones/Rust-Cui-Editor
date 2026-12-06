@@ -454,6 +454,9 @@ public partial class MainWindow : Window
                 BtnUpdate.Visibility = Visibility.Visible;
                 BtnUpdate.IsEnabled = true;
 
+                if (!autoInstall)
+                    ToastService.ShowUpdateAvailable(candidate.Version, currentStr);
+
                 SetStatus(
                     hasApp ? "ДОСТУПНО ОБНОВЛЕНИЕ" : "УСТАНОВКА ПРИЛОЖЕНИЯ",
                     autoInstall

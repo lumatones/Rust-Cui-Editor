@@ -32,6 +32,8 @@ public partial class App : Application
 
         bool isSelfTest = e.Args.Any(a => a.Equals("--self-test", StringComparison.OrdinalIgnoreCase));
 
+        ToastService.Initialize();
+
         try
         {
             _vaultAssets = AssetVault.LoadInMemory(_assembly);
@@ -583,7 +585,9 @@ public partial class App : Application
             if (!doc.RootElement.TryGetProperty("version", out var v) || v.ValueKind != JsonValueKind.String)
                 return new { updateAvailable = false, installedVersion = installed };
             string latest = v.GetString() ?? "0.0.0";
-            return new { updateAvailable = CompareVersions(latest, installed) > 0, installedVersion = installed, latestVersion = latest };
+            bool updateAvailable = CompareVersions(latest, installed) > 0;
+            if (updateAvailable) ToastService.ShowUpdateAvailable(latest, installed);
+            return new { updateAvailable, installedVersion = installed, latestVersion = latest };
         }
         catch
         {
