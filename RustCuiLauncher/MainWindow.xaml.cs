@@ -3,6 +3,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -70,6 +71,7 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             PlayLoadMotion();
+            EnsureDesktopShortcut();
             if (_config.AutoCheckUpdates || !File.Exists(GetStudioExePath()))
             {
                 await CheckForUpdatesAsync(autoInstall: true);
@@ -860,6 +862,45 @@ public partial class MainWindow : Window
     private void BtnOpenFolder_Click(object sender, RoutedEventArgs e)
     {
         Process.Start(new ProcessStartInfo("explorer.exe", $"\"{_baseDir}\"") { UseShellExecute = true });
+    }
+
+    /// <summary>
+    /// Creates a desktop shortcut to the standalone launcher on first run, so users can
+    /// launch the app from the desktop without navigating to its folder.
+    /// </summary>
+    private void EnsureDesktopShortcut()
+    {
+        try
+        {
+            string launcherExe = Path.Combine(_baseDir, "RustCuiLauncher.exe");
+            if (!File.Exists(launcherExe)) return;
+
+            // Skip when running the host directly (e.g. Debug) — there's no standalone stub.
+            string? runningPath = Environment.ProcessPath;
+            if (runningPath != null && string.Equals(Path.GetFullPath(runningPath), Path.GetFullPath(launcherExe), StringComparison.OrdinalIgnoreCase))
+                return;
+
+            string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            string lnkPath = Path.Combine(desktop, "Rust CUI Studio.lnk");
+            if (File.Exists(lnkPath)) return;
+
+            Type? shellType = Type.GetTypeFromProgID("WScript.Shell");
+            if (shellType == null) return;
+            object shell = Activator.CreateInstance(shellType)!;
+            object shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnkPath })!;
+            Type scType = shortcut.GetType();
+            scType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { launcherExe });
+            scType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { _baseDir });
+            scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Rust CUI Studio Launcher" });
+            scType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, shortcut, new object[] { launcherExe + ",0" });
+            scType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
+
+            Log.Write("Desktop shortcut created: " + lnkPath);
+        }
+        catch (Exception ex)
+        {
+            Log.Write("Desktop shortcut creation failed: " + ex);
+        }
     }
 
     private void BtnLaunch_Click(object sender, RoutedEventArgs e)

@@ -19,4 +19,8 @@
     <Optimize>true</Optimize>
   </PropertyGroup>
 
+  <ItemGroup>
+    <Resource Include="Icon.ico" />
+  </ItemGroup>
+
 </Project>
