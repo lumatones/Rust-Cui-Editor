@@ -1,10 +1,10 @@
 {
-  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.5.zip",
-  "appSha256": "671b2d8b8a3b1f9a6c7e700761f85f20c6a2dd985851ddf295c7549a3ecb6325",
-  "size": 368710,
-  "updatedAt": "2026-12-06T09:27:51.7907072Z",
-  "notes": "Rust CUI Studio v1.0.5 — Contamination Update: инфекция лаунчера и топ-левел motion.\n\n- Contamination: пока лаунчер проверяет/качает обновление, по окну расползается процедурное заражение — органические вены, споры, узлы и светящийся фронт у прогресс-бара.\n- Токсично-зелёный свет заливает 3D supply crate и прогресс-бар; статус глитчит посимвольно.\n- Ambient: дрейфующая пыль и scan-band поверх окна; scan усиливается при заражении.\n- Полный редизайн motion: каскадный вход hero/deck/dock, spring hover/press, ENTER-подсказка в CTA, Enter/Esc/F5.\n- Редактор Motion Studio 2.0: glass-панели, sliding mode glider, canvas chrome и screen picker из v1.0.4.\n- Импорт: screen picker + import report, 30/30 тестов.",
-  "assetName": "RustCuiStudio-Portable-v1.0.5.zip",
-  "zipSha256": "927fa9790c9b8989b99c9d7098c2e8e9e963e77c5c7ac3cc2fe49cf827de80ab",
-  "version": "1.0.5"
+    "size":  361125,
+    "version":  "1.0.6",
+    "appSha256":  "b6527c65ebc1f3f600255834cb39c73a791a44ad5c2d4099a0708ce21d880ce0",
+    "assetName":  "RustCuiStudio-Portable-v1.0.6.zip",
+    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.0.6.zip",
+    "zipSha256":  "e6f7891e897d7a4b24c72ced4b6055a967200b281460502a474480fa93670f91",
+    "notes":  "Rust CUI Studio v1.0.6 — Reactor Core: 2D-герой вместо 3D, чистые настройки.\n\n- Замена 3D supply crate на 2D reactor core: вращающиеся кольца, тик-рейтаут, орбитальные частицы, пульсирующее ядро и локальный скан.\n- Ядро и кольца анимируются токсично-зелёным при заражении (contamination из v1.0.5).\n- Mouse parallax: вся сцена следует за курсором.\n- Настройки: центрированный контент, исправленные отступы кнопок и баланс колонок.\n- Contamination, ambient dust, scan-band, ENTER/Esc/F5 и glitch-текст сохранены.",
+    "updatedAt":  "2026-12-06T10:05:04.2304371Z"
 }

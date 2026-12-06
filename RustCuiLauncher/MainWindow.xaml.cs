@@ -12,7 +12,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Media3D;
+using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using ShapePath = System.Windows.Shapes.Path;
 using WpfEllipse = System.Windows.Shapes.Ellipse;
@@ -35,12 +35,7 @@ public partial class MainWindow : Window
     private bool _isBusy;
     private const double HeroBaseTiltX = 6;
     private const double HeroBaseTiltY = 18;
-    private AxisAngleRotation3D? _heroSpin;
-    private AxisAngleRotation3D? _heroTiltX;
-    private AxisAngleRotation3D? _heroTiltY;
-    private AxisAngleRotation3D? _heroSway;
-    private TranslateTransform3D? _heroBob;
-    private PointLight? _beaconLight;
+    // 3D hero rotation fields removed — replaced by the 2D reactor core scene.
     private Canvas? _infectionLayer;
     private readonly List<UIElement> _infectionArt = new();
     private readonly Random _rng = new(0x5EED);
@@ -48,7 +43,6 @@ public partial class MainWindow : Window
     private WpfEllipse? _infectionFront;
     private DispatcherTimer? _infectionTimer;
     private CancellationTokenSource? _glitchCts;
-    private PointLight? _infectionLight;
 
     private static readonly Brush DotReady = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#3ECF8E"));
     private static readonly Brush DotWarn = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F0B429"));
@@ -62,7 +56,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        InitializeHero3D();
+        InitializeHero2D();
         PreviewKeyDown += MainWindow_PreviewKeyDown;
 
         _baseDir = (App.OverrideBaseDir ?? AppContext.BaseDirectory)
@@ -312,13 +306,7 @@ public partial class MainWindow : Window
 
         _infectionLayer.BeginAnimation(UIElement.OpacityProperty, Motion(0, 1, 380, 60));
 
-        if (_infectionLight is not null)
-            _infectionLight.BeginAnimation(PointLight.ColorProperty,
-                new ColorAnimation(Color.FromRgb(122, 232, 42), Ms(650)));
 
-        if (_beaconLight is not null)
-            _beaconLight.BeginAnimation(PointLight.ColorProperty,
-                new ColorAnimation(Color.FromRgb(155, 255, 61), Ms(650)));
 
         InfectProgressBar(true);
 
@@ -349,13 +337,7 @@ public partial class MainWindow : Window
             cleanup.Start();
         }
 
-        if (_infectionLight is not null)
-            _infectionLight.BeginAnimation(PointLight.ColorProperty,
-                new ColorAnimation(Color.FromRgb(0, 0, 0), Ms(700)));
 
-        if (_beaconLight is not null)
-            _beaconLight.BeginAnimation(PointLight.ColorProperty,
-                new ColorAnimation(Color.FromRgb(56, 216, 255), Ms(700)));
 
         InfectProgressBar(false);
 
@@ -636,6 +618,32 @@ public partial class MainWindow : Window
                 Ms(infect ? 550 : 750)));
     }
 
+    private void InfectCore(bool infect)
+    {
+        if (_coreGlowBrush is null || _coreBodyBrush is null) return;
+        var glow0 = infect ? Color.FromRgb(155, 255, 61) : Color.FromRgb(255, 155, 124);
+        var glow1 = infect ? Color.FromArgb(180, 122, 232, 42) : Color.FromArgb(180, 240, 113, 79);
+        var glow2 = infect ? Color.FromArgb(60, 60, 200, 30) : Color.FromArgb(60, 199, 67, 43);
+        var body0 = infect ? Color.FromRgb(200, 255, 140) : Color.FromRgb(255, 176, 148);
+        var body1 = infect ? Color.FromRgb(122, 232, 42) : Color.FromRgb(199, 67, 43);
+        var body2 = infect ? Color.FromRgb(60, 160, 30) : Color.FromRgb(142, 42, 31);
+        var dur = Ms(infect ? 600 : 750);
+
+        _coreGlowBrush.GradientStops[0].BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(glow0, dur));
+        _coreGlowBrush.GradientStops[1].BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(glow1, dur));
+        _coreGlowBrush.GradientStops[2].BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(glow2, dur));
+        _coreBodyBrush.GradientStops[0].BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(body0, dur));
+        _coreBodyBrush.GradientStops[1].BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(body1, dur));
+        _coreBodyBrush.GradientStops[2].BeginAnimation(GradientStop.ColorProperty, new ColorAnimation(body2, dur));
+
+        if (_coreGlow?.Effect is DropShadowEffect shadow)
+        {
+            shadow.BeginAnimation(DropShadowEffect.ColorProperty,
+                new ColorAnimation(
+                    infect ? Color.FromRgb(122, 232, 42) : Color.FromRgb(240, 113, 79), dur));
+        }
+    }
+
     private void GlitchText(TextBlock target, string finalText, int stepMs = 22)
     {
         if (target is null) return;
@@ -722,502 +730,434 @@ public partial class MainWindow : Window
             { RepeatBehavior = RepeatBehavior.Forever });
     }
 
-    private void InitializeHero3D()
-    {
-        if (Hero3DHost == null) return;
+    // ── Hero scene: 2D reactor core ────────────────────────────────────
+    // A precision instrument dial replaces the old 3D crate: concentric
+    // rotating rings, tick readouts, orbiting particles and a pulsing
+    // core — all rendered with WPF 2D for pixel-perfect quality.
 
-        var viewport = new Viewport3D
+    private WpfEllipse? _coreGlow;
+    private WpfEllipse? _coreBody;
+    private WpfEllipse? _coreInner;
+    private RadialGradientBrush? _coreGlowBrush;
+    private RadialGradientBrush? _coreBodyBrush;
+    private TranslateTransform? _heroParallax;
+
+    private static Duration Sec(double seconds) => new(TimeSpan.FromSeconds(seconds));
+
+    private void InitializeHero2D()
+    {
+        if (Hero3DHost is null) return;
+
+        var scene = new Canvas { Width = 430, Height = 376 };
+        double cx = 215, cy = 188;
+
+        _heroParallax = new TranslateTransform();
+        scene.RenderTransform = _heroParallax;
+
+        // ── Static reference ring (R=165) ──
+        AddStaticRing(scene, cx, cy, 165, Color.FromRgb(0x1A, 0x3A, 0x55), 1, 0.35);
+
+        // ── Tick ring (R=152) — data readout, counter-clockwise 50s ──
+        var ticks = new Canvas { Width = 430, Height = 376 };
+        AddTickRing(ticks, cx, cy, 152);
+        BeginRotation(ticks, 0, -360, 50);
+        scene.Children.Add(ticks);
+
+        // ── Arc segments ring (R=132) — 3 arcs, clockwise 28s ──
+        var arcs = new Canvas { Width = 430, Height = 376 };
+        AddArcRing(arcs, cx, cy, 132, 3, 102, 18);
+        BeginRotation(arcs, 0, 360, 28);
+        scene.Children.Add(arcs);
+
+        // ── Thin solid ring (R=106) — warm, clockwise 18s ──
+        var solidRing = new Canvas { Width = 430, Height = 376 };
+        var solid = new WpfEllipse
         {
-            Width = 430,
-            Height = 366,
-            ClipToBounds = true,
-            IsHitTestVisible = false,
-            Camera = new PerspectiveCamera
+            Width = 212, Height = 212,
+            Stroke = new SolidColorBrush(Color.FromArgb(100, 240, 113, 79)),
+            StrokeThickness = 1.5
+        };
+        Canvas.SetLeft(solid, cx - 106);
+        Canvas.SetTop(solid, cy - 106);
+        solidRing.Children.Add(solid);
+        BeginRotation(solidRing, 0, 360, 18);
+        scene.Children.Add(solidRing);
+
+        // ── Dashed ring (R=88) — cyan, counter-clockwise 14s ──
+        var dashed = new Canvas { Width = 430, Height = 376 };
+        var dash = new WpfEllipse
+        {
+            Width = 176, Height = 176,
+            Stroke = new SolidColorBrush(Color.FromArgb(130, 56, 168, 255)),
+            StrokeThickness = 1
+        };
+        dash.StrokeDashArray = new DoubleCollection { 10, 7 };
+        Canvas.SetLeft(dash, cx - 88);
+        Canvas.SetTop(dash, cy - 88);
+        dashed.Children.Add(dash);
+        BeginRotation(dashed, 0, -360, 14);
+        scene.Children.Add(dashed);
+
+        // ── Orbiting particles ──
+        AddOrbitingParticle(scene, cx, cy, 132, 4, Color.FromRgb(56, 168, 255), 360, 28);
+        AddOrbitingParticle(scene, cx, cy, 132, 4, Color.FromRgb(240, 113, 79), 360, 28, 120);
+        AddOrbitingParticle(scene, cx, cy, 132, 3, Color.FromRgb(245, 202, 69), 360, 28, 240);
+        AddOrbitingParticle(scene, cx, cy, 88, 3, Color.FromRgb(240, 113, 79), -360, 14);
+        AddOrbitingParticle(scene, cx, cy, 88, 3, Color.FromRgb(56, 168, 255), -360, 14, 180);
+
+        // ── Pulse ring — expanding radar ping ──
+        AddPulseRing(scene, cx, cy);
+
+        // ── Core ──
+        _coreGlowBrush = new RadialGradientBrush
+        {
+            GradientOrigin = new Point(0.5, 0.5),
+            Center = new Point(0.5, 0.5),
+            RadiusX = 0.5,
+            RadiusY = 0.5
+        };
+        _coreGlowBrush.GradientStops.Add(new GradientStop(Color.FromRgb(255, 155, 124), 0));
+        _coreGlowBrush.GradientStops.Add(new GradientStop(Color.FromArgb(180, 240, 113, 79), 0.35));
+        _coreGlowBrush.GradientStops.Add(new GradientStop(Color.FromArgb(60, 199, 67, 43), 0.65));
+        _coreGlowBrush.GradientStops.Add(new GradientStop(Color.FromArgb(0, 199, 67, 43), 1));
+
+        _coreGlow = new WpfEllipse
+        {
+            Width = 96, Height = 96,
+            Fill = _coreGlowBrush,
+            Effect = new DropShadowEffect
             {
-                Position = new Point3D(0, 1.25, 5.2),
-                LookDirection = new Vector3D(0, -0.22, -1),
-                UpDirection = new Vector3D(0, 1, 0),
-                FieldOfView = 38
+                Color = Color.FromRgb(240, 113, 79),
+                BlurRadius = 30,
+                ShadowDepth = 0,
+                Opacity = 0.5
             }
         };
+        Canvas.SetLeft(_coreGlow, cx - 48);
+        Canvas.SetTop(_coreGlow, cy - 48);
+        _coreGlow.RenderTransformOrigin = new Point(0.5, 0.5);
+        _coreGlow.RenderTransform = new ScaleTransform();
+        scene.Children.Add(_coreGlow);
 
-        // Moody studio lighting with a cold beacon and warm forge rim.
-        viewport.Children.Add(new ModelVisual3D { Content = new AmbientLight(Color.FromRgb(28, 30, 32)) });
-        viewport.Children.Add(new ModelVisual3D
+        _coreBodyBrush = new RadialGradientBrush
         {
-            Content = new DirectionalLight(Color.FromRgb(255, 226, 196), new Vector3D(-0.7, -1.15, -1.05))
-        });
-        viewport.Children.Add(new ModelVisual3D
+            GradientOrigin = new Point(0.5, 0.42),
+            Center = new Point(0.5, 0.42),
+            RadiusX = 0.55,
+            RadiusY = 0.55
+        };
+        _coreBodyBrush.GradientStops.Add(new GradientStop(Color.FromRgb(255, 176, 148), 0));
+        _coreBodyBrush.GradientStops.Add(new GradientStop(Color.FromRgb(199, 67, 43), 0.55));
+        _coreBodyBrush.GradientStops.Add(new GradientStop(Color.FromRgb(142, 42, 31), 1));
+
+        _coreBody = new WpfEllipse
         {
-            Content = new DirectionalLight(Color.FromRgb(74, 122, 138), new Vector3D(1.1, 0.25, -0.8))
-        });
-        viewport.Children.Add(new ModelVisual3D
+            Width = 46, Height = 46,
+            Fill = _coreBodyBrush,
+            Stroke = new SolidColorBrush(Color.FromArgb(80, 255, 176, 148)),
+            StrokeThickness = 0.5
+        };
+        Canvas.SetLeft(_coreBody, cx - 23);
+        Canvas.SetTop(_coreBody, cy - 23);
+        scene.Children.Add(_coreBody);
+
+        _coreInner = new WpfEllipse
         {
-            Content = new DirectionalLight(Color.FromRgb(200, 96, 48), new Vector3D(0.15, 0.9, 0.7))
-        });
-        viewport.Children.Add(new ModelVisual3D
-        {
-            Content = new PointLight(Color.FromRgb(160, 112, 80), new Point3D(-1.9, 1.8, 2.4)) { Range = 9 }
-        });
-        viewport.Children.Add(new ModelVisual3D
-        {
-            Content = new PointLight(Color.FromRgb(74, 112, 136), new Point3D(2.0, 0.6, 2.6)) { Range = 8 }
-        });
-        _beaconLight = new PointLight(Color.FromRgb(56, 216, 255), new Point3D(0, 1.05, 0.1)) { Range = 3.2 };
-        viewport.Children.Add(new ModelVisual3D { Content = _beaconLight });
-        _infectionLight = new PointLight(Color.FromRgb(0, 0, 0), new Point3D(0, 0.35, 1.7)) { Range = 7 };
-        viewport.Children.Add(new ModelVisual3D { Content = _infectionLight });
-        viewport.Children.Add(new ModelVisual3D
-        {
-            Content = new PointLight(Color.FromRgb(60, 96, 120), new Point3D(0, 0.6, -2.4)) { Range = 8 }
-        });
-
-        _heroSpin = new AxisAngleRotation3D(new Vector3D(0, 1, 0), 0);
-        _heroTiltX = new AxisAngleRotation3D(new Vector3D(1, 0, 0), HeroBaseTiltX);
-        _heroTiltY = new AxisAngleRotation3D(new Vector3D(0, 1, 0), HeroBaseTiltY);
-        _heroSway = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0);
-        _heroBob = new TranslateTransform3D();
-
-        var transforms = new Transform3DGroup();
-        transforms.Children.Add(new ScaleTransform3D(1.04, 1.04, 1.04));
-        transforms.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 0, 1), 6)));
-        transforms.Children.Add(new RotateTransform3D(_heroSway));
-        transforms.Children.Add(new RotateTransform3D(_heroTiltX));
-        transforms.Children.Add(new RotateTransform3D(_heroTiltY));
-        transforms.Children.Add(new RotateTransform3D(_heroSpin));
-        transforms.Children.Add(_heroBob);
-        transforms.Children.Add(new TranslateTransform3D(0, 0.04, 0));
-
-        var heroModel = CreateSupplyCrate();
-        heroModel.Transform = transforms;
-        viewport.Children.Add(new ModelVisual3D { Content = heroModel });
-
-        Hero3DHost.Content = viewport;
-
-        if (!MotionEnabled) return;
-
-        _heroSpin.BeginAnimation(AxisAngleRotation3D.AngleProperty,
-            new DoubleAnimation(0, 360, new Duration(TimeSpan.FromSeconds(28)))
+            Width = 16, Height = 16,
+            Fill = new RadialGradientBrush
             {
-                RepeatBehavior = RepeatBehavior.Forever
-            });
-        _heroSway.BeginAnimation(AxisAngleRotation3D.AngleProperty,
-            new DoubleAnimation(-3.5, 3.5, new Duration(TimeSpan.FromSeconds(5.2)))
-            {
-                AutoReverse = true,
-                RepeatBehavior = RepeatBehavior.Forever,
-                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-            });
-        _heroBob.BeginAnimation(TranslateTransform3D.OffsetYProperty,
-            new DoubleAnimation(-0.05, 0.05, new Duration(TimeSpan.FromSeconds(3.4)))
-            {
-                AutoReverse = true,
-                RepeatBehavior = RepeatBehavior.Forever,
-                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-            });
+                GradientOrigin = new Point(0.5, 0.5),
+                Center = new Point(0.5, 0.5),
+                RadiusX = 0.5,
+                RadiusY = 0.5
+            }
+        };
+        ((RadialGradientBrush)_coreInner.Fill).GradientStops.Add(new GradientStop(Color.FromRgb(255, 240, 230), 0));
+        ((RadialGradientBrush)_coreInner.Fill).GradientStops.Add(new GradientStop(Color.FromRgb(255, 176, 148), 0.6));
+        ((RadialGradientBrush)_coreInner.Fill).GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 155, 124), 1));
+        Canvas.SetLeft(_coreInner, cx - 8);
+        Canvas.SetTop(_coreInner, cy - 8);
+        scene.Children.Add(_coreInner);
 
-        if (_beaconLight != null)
+        // ── Core crosshair ──
+        var crossH = new System.Windows.Shapes.Line
         {
-            var pulse = new ColorAnimation(
-                Color.FromRgb(56, 216, 255),
-                Color.FromRgb(170, 245, 255),
-                new Duration(TimeSpan.FromSeconds(2.6)))
+            X1 = cx - 18, Y1 = cy, X2 = cx + 18, Y2 = cy,
+            Stroke = new SolidColorBrush(Color.FromArgb(100, 255, 176, 148)),
+            StrokeThickness = 0.75
+        };
+        var crossV = new System.Windows.Shapes.Line
+        {
+            X1 = cx, Y1 = cy - 18, X2 = cx, Y2 = cy + 18,
+            Stroke = new SolidColorBrush(Color.FromArgb(100, 255, 176, 148)),
+            StrokeThickness = 0.75
+        };
+        scene.Children.Add(crossH);
+        scene.Children.Add(crossV);
+
+        // ── Core entrance pulse ──
+        var corePulse = new DoubleAnimation(0.92, 1, Sec(2.2))
+        {
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+        };
+        ((ScaleTransform)_coreGlow.RenderTransform).BeginAnimation(ScaleTransform.ScaleXProperty, corePulse);
+        ((ScaleTransform)_coreGlow.RenderTransform).BeginAnimation(ScaleTransform.ScaleYProperty, corePulse);
+
+        // ── HUD corner brackets ──
+        AddCornerBrackets(scene);
+
+        // ── Scan sweep ──
+        AddLocalScan(scene);
+
+        Hero3DHost.Content = scene;
+    }
+
+    private static void AddStaticRing(Canvas parent, double cx, double cy, double radius, Color color, double thickness, double opacity)
+    {
+        var ring = new WpfEllipse
+        {
+            Width = radius * 2, Height = radius * 2,
+            Stroke = new SolidColorBrush(color),
+            StrokeThickness = thickness,
+            Opacity = opacity
+        };
+        Canvas.SetLeft(ring, cx - radius);
+        Canvas.SetTop(ring, cy - radius);
+        parent.Children.Add(ring);
+    }
+
+    private static void AddTickRing(Canvas parent, double cx, double cy, double radius)
+    {
+        int ticks = 48;
+        for (int i = 0; i < ticks; i++)
+        {
+            double angle = i * 360.0 / ticks;
+            bool major = i % 4 == 0;
+            double tickLength = major ? 8 : 4;
+            double thickness = major ? 1.2 : 0.7;
+            double opacity = major ? 0.7 : 0.3;
+
+            double rad = angle * Math.PI / 180;
+            double x1 = cx + (radius - tickLength) * Math.Cos(rad);
+            double y1 = cy + (radius - tickLength) * Math.Sin(rad);
+            double x2 = cx + radius * Math.Cos(rad);
+            double y2 = cy + radius * Math.Sin(rad);
+
+            var tick = new System.Windows.Shapes.Line
             {
-                AutoReverse = true,
-                RepeatBehavior = RepeatBehavior.Forever,
-                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+                X1 = x1, Y1 = y1, X2 = x2, Y2 = y2,
+                Stroke = new SolidColorBrush(Color.FromRgb(42, 92, 128)),
+                StrokeThickness = thickness,
+                Opacity = opacity
             };
-            _beaconLight.BeginAnimation(PointLight.ColorProperty, pulse);
+            parent.Children.Add(tick);
         }
     }
 
-    private static Model3DGroup CreateSupplyCrate()
+    private static void AddArcRing(Canvas parent, double cx, double cy, double radius, int segments, double sweepDeg, double gapDeg)
     {
-        var group = new Model3DGroup();
-
-        var green = CreatePbrMaterial(0x2E4A40, 0x7AA89A, 40, 0x04100C08);
-        var greenLight = CreatePbrMaterial(0x35564A, 0x90C0B0, 45, 0x04100C08);
-        var greenDark = CreatePbrMaterial(0x243C34, 0x6A9888, 30, 0x00000000);
-        var metal = CreatePbrMaterial(0x1E2226, 0xA0B0C0, 60, 0x04080C10);
-        var steel = CreatePbrMaterial(0x3A3E42, 0xD0D8E0, 80, 0x04080C10);
-        var rust = CreatePbrMaterial(0x5A3222, 0xA06A4A, 20, 0x00000000);
-        var stencil = CreatePbrMaterial(0xD8D0B8, 0xFFFFFF, 12, 0x0AFFFFFF);
-        var hazard = CreatePbrMaterial(0xC8A030, 0xFFE080, 20, 0x08FFD060);
-        var black = CreatePbrMaterial(0x121212, 0x404040, 6, 0x00000000);
-
-        var beaconGlass = new MaterialGroup();
-        beaconGlass.Children.Add(new DiffuseMaterial(new SolidColorBrush(Color.FromRgb(0x1A, 0x4A, 0x55))));
-        beaconGlass.Children.Add(new SpecularMaterial(new SolidColorBrush(Color.FromRgb(0xE0, 0xFB, 0xFF)), 120));
-        beaconGlass.Children.Add(new EmissiveMaterial(new SolidColorBrush(Color.FromArgb(0xAA, 0x38, 0xD8, 0xFF))));
-
-        var glow = new MaterialGroup();
-        glow.Children.Add(new DiffuseMaterial(Brushes.Black));
-        glow.Children.Add(new EmissiveMaterial(new SolidColorBrush(Color.FromRgb(0x38, 0xD8, 0xFF))));
-
-        // Core body, lid seam, overhanging lid and raised lid plateau.
-        AddBox(group, new Point3D(0, 0, 0), 1.8, 1.15, 1.3, green);
-        AddBox(group, new Point3D(0, -0.6, 0), 1.86, 0.06, 1.36, metal);
-        AddBox(group, new Point3D(0, 0.565, 0), 1.84, 0.03, 1.34, black);
-        AddBox(group, new Point3D(0, 0.63, 0), 1.9, 0.12, 1.4, greenLight);
-        AddBox(group, new Point3D(0, 0.715, 0), 1.5, 0.06, 1.0, greenDark);
-
-        // Recessed panel frames and raised plates.
-        AddBox(group, new Point3D(0, 0, 0.655), 1.62, 0.92, 0.03, metal);
-        AddBox(group, new Point3D(0, 0, 0.672), 1.5, 0.8, 0.035, greenLight);
-        AddBox(group, new Point3D(0, 0, -0.655), 1.62, 0.92, 0.03, metal);
-        AddBox(group, new Point3D(0, 0, -0.672), 1.5, 0.8, 0.035, greenLight);
-        foreach (double side in new[] { -1.0, 1.0 })
+        double step = 360.0 / segments;
+        for (int i = 0; i < segments; i++)
         {
-            AddBox(group, new Point3D(side * 0.895, 0, 0), 0.03, 0.92, 1.22, metal);
-            AddBox(group, new Point3D(side * 0.915, 0, 0), 0.035, 0.8, 1.1, greenDark);
+            double startAngle = i * step;
+            double endAngle = startAngle + sweepDeg;
+
+            var arc = CreateArcSegment(cx, cy, radius, startAngle, endAngle);
+            // Alternate warm/cool
+            if (i % 2 == 0)
+                arc.Stroke = new SolidColorBrush(Color.FromArgb(160, 240, 113, 79));
+            else
+                arc.Stroke = new SolidColorBrush(Color.FromArgb(140, 56, 168, 255));
+            arc.StrokeThickness = 2;
+            parent.Children.Add(arc);
+        }
+    }
+
+    private static ShapePath CreateArcSegment(double cx, double cy, double radius, double startAngle, double endAngle)
+    {
+        double startRad = startAngle * Math.PI / 180;
+        double endRad = endAngle * Math.PI / 180;
+        var start = new Point(cx + radius * Math.Cos(startRad), cy + radius * Math.Sin(startRad));
+        var end = new Point(cx + radius * Math.Cos(endRad), cy + radius * Math.Sin(endRad));
+
+        var geometry = new StreamGeometry();
+        using (var ctx = geometry.Open())
+        {
+            ctx.BeginFigure(start, false, false);
+            ctx.ArcTo(end, new Size(radius, radius), 0,
+                Math.Abs(endAngle - startAngle) > 180,
+                SweepDirection.Clockwise, true, false);
         }
 
-        // Corner posts and reinforced caps.
-        foreach (double x in new[] { -0.87, 0.87 })
-        foreach (double z in new[] { -0.65, 0.65 })
+        return new ShapePath
         {
-            AddBox(group, new Point3D(x, 0, z), 0.12, 1.28, 0.12, metal);
-            AddBox(group, new Point3D(x, 0.57, z), 0.16, 0.08, 0.16, steel);
-            AddBox(group, new Point3D(x, -0.57, z), 0.16, 0.08, 0.16, rust);
-        }
+            Data = geometry,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round
+        };
+    }
 
-        // Top and bottom edge trim.
-        foreach (double y in new[] { -0.57, 0.57 })
+    private static void AddOrbitingParticle(Canvas parent, double cx, double cy, double orbitRadius, double size, Color color, double speedDeg, double seconds, double startAngle = 0)
+    {
+        var particle = new WpfEllipse
         {
-            AddBox(group, new Point3D(0, y, 0.67), 1.9, 0.05, 0.06, metal);
-            AddBox(group, new Point3D(0, y, -0.67), 1.9, 0.05, 0.06, metal);
-            AddBox(group, new Point3D(0.9, y, 0), 0.06, 0.05, 1.4, metal);
-            AddBox(group, new Point3D(-0.9, y, 0), 0.06, 0.05, 1.4, metal);
-        }
-
-        // Caution band on the lower front.
-        AddBox(group, new Point3D(0, -0.33, 0.7), 1.4, 0.14, 0.02, black);
-        var stripeRotation = new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 0, 1), 35));
-        for (int i = 0; i < 6; i++)
-        {
-            AddBox(group,
-                new Point3D(-0.55 + i * 0.22, -0.33, 0.715),
-                0.07, 0.15, 0.012,
-                hazard,
-                stripeRotation);
-        }
-
-        // Stencilled R and serial marks on the front.
-        AddBox(group, new Point3D(-0.45, 0.18, 0.695), 0.075, 0.38, 0.012, stencil);
-        AddBox(group, new Point3D(-0.28, 0.35, 0.695), 0.3, 0.075, 0.012, stencil);
-        AddBox(group, new Point3D(-0.13, 0.27, 0.695), 0.075, 0.16, 0.012, stencil);
-        AddBox(group, new Point3D(-0.30, 0.18, 0.695), 0.24, 0.06, 0.012, stencil);
-        var rLeg = new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 0, 1), -38));
-        AddBox(group, new Point3D(-0.28, 0.06, 0.695), 0.075, 0.3, 0.012, stencil, rLeg);
-        AddBox(group, new Point3D(0.35, 0.18, 0.695), 0.05, 0.12, 0.012, stencil);
-        AddBox(group, new Point3D(0.44, 0.18, 0.695), 0.05, 0.12, 0.012, stencil);
-        AddBox(group, new Point3D(0.53, 0.18, 0.695), 0.05, 0.12, 0.012, stencil);
-
-        // Lid latches, central lock and cyan status light.
-        foreach (double x in new[] { -0.6, 0.6 })
-        {
-            AddBox(group, new Point3D(x, 0.47, 0.72), 0.18, 0.3, 0.06, steel);
-            AddBox(group, new Point3D(x, 0.36, 0.74), 0.12, 0.12, 0.08, metal);
-            AddBox(group, new Point3D(x, 0.55, 0.75), 0.05, 0.05, 0.02, steel);
-        }
-        AddBox(group, new Point3D(0, 0.45, 0.72), 0.3, 0.24, 0.08, metal);
-        AddBox(group, new Point3D(0, 0.45, 0.77), 0.06, 0.06, 0.02, glow);
-        AddBox(group, new Point3D(0, 0.35, 0.75), 0.12, 0.04, 0.06, steel);
-
-        // Hinges on the back lid seam.
-        foreach (double x in new[] { -0.6, 0.0, 0.6 })
-            AddBox(group, new Point3D(x, 0.6, -0.72), 0.2, 0.1, 0.06, steel);
-
-        // Recessed side handles.
-        foreach (double side in new[] { -1.0, 1.0 })
-        {
-            AddBox(group, new Point3D(side * 0.93, 0.1, 0), 0.02, 0.3, 0.5, black);
-            AddBox(group, new Point3D(side * 0.97, 0.1, 0.18), 0.1, 0.06, 0.06, steel);
-            AddBox(group, new Point3D(side * 0.97, 0.1, -0.18), 0.1, 0.06, 0.06, steel);
-            AddBox(group, new Point3D(side * 1.0, 0.1, 0), 0.06, 0.06, 0.42, steel);
-        }
-
-        // Side vents.
-        foreach (double side in new[] { -1.0, 1.0 })
-        {
-            for (int i = 0; i < 3; i++)
+            Width = size, Height = size,
+            Fill = new SolidColorBrush(color),
+            Effect = new DropShadowEffect
             {
-                AddBox(group, new Point3D(side * 0.94, -0.18 + i * 0.09, 0.3), 0.015, 0.035, 0.28, black);
-                AddBox(group, new Point3D(side * 0.94, -0.18 + i * 0.09, -0.3), 0.015, 0.035, 0.28, black);
+                Color = color,
+                BlurRadius = 8,
+                ShadowDepth = 0,
+                Opacity = 0.7
             }
-        }
-
-        // Rivets on the front and side panels.
-        foreach (double x in new[] { -0.62, -0.3, 0.3, 0.62 })
-        foreach (double y in new[] { -0.28, 0.28 })
-            AddBox(group, new Point3D(x, y, 0.692), 0.05, 0.05, 0.02, steel);
-        foreach (double side in new[] { -1.0, 1.0 })
-        foreach (double z in new[] { -0.4, 0.4 })
-        foreach (double y in new[] { -0.28, 0.28 })
-            AddBox(group, new Point3D(side * 0.938, y, z), 0.02, 0.05, 0.05, steel);
-
-        // A little battlefield wear.
-        AddBox(group, new Point3D(-0.62, -0.55, 0.72), 0.3, 0.06, 0.02, rust);
-        AddBox(group, new Point3D(0.55, 0.58, 0.72), 0.2, 0.04, 0.02, rust);
-        AddBox(group, new Point3D(0.94, -0.2, 0.3), 0.02, 0.25, 0.2, rust);
-
-        // Beacon base, glowing ring, glass and cage.
-        AddCylinder(group, new Point3D(0, 0.76, 0), 0.17, 0.08, 16, metal);
-        AddCylinder(group, new Point3D(0, 0.81, 0), 0.16, 0.02, 16, glow);
-        AddCylinder(group, new Point3D(0, 0.9, 0), 0.11, 0.18, 16, beaconGlass);
-        AddCylinder(group, new Point3D(0, 1.0, 0), 0.13, 0.04, 16, steel);
-        foreach (double x in new[] { -0.14, 0.14 })
-            AddBox(group, new Point3D(x, 0.9, 0), 0.02, 0.22, 0.02, metal);
-        foreach (double z in new[] { -0.14, 0.14 })
-            AddBox(group, new Point3D(0, 0.9, z), 0.02, 0.22, 0.02, metal);
-
-        // Stencilled R on the lid, visible from the elevated camera.
-        AddBox(group, new Point3D(-0.42, 0.756, -0.05), 0.06, 0.01, 0.28, stencil);
-        AddBox(group, new Point3D(-0.32, 0.756, -0.16), 0.24, 0.01, 0.06, stencil);
-        AddBox(group, new Point3D(-0.22, 0.756, -0.10), 0.06, 0.01, 0.14, stencil);
-        AddBox(group, new Point3D(-0.34, 0.756, -0.05), 0.18, 0.01, 0.05, stencil);
-        var lidLeg = new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 1, 0), -38));
-        AddBox(group, new Point3D(-0.31, 0.756, 0.05), 0.06, 0.01, 0.24, stencil, lidLeg);
-
-        return group;
-    }
-
-    private static void AddCylinder(
-        Model3DGroup group,
-        Point3D center,
-        double radius,
-        double height,
-        int segments,
-        Material material,
-        Transform3D? rotation = null)
-    {
-        var model = new GeometryModel3D
-        {
-            Geometry = CreateCylinderMesh(radius, height, segments),
-            Material = material,
-            BackMaterial = material
         };
-        var transform = new Transform3DGroup();
-        if (rotation != null) transform.Children.Add(rotation);
-        transform.Children.Add(new TranslateTransform3D(center.X, center.Y, center.Z));
-        model.Transform = transform;
-        group.Children.Add(model);
+
+        double startRad = startAngle * Math.PI / 180;
+        Canvas.SetLeft(particle, cx + orbitRadius * Math.Cos(startRad) - size / 2);
+        Canvas.SetTop(particle, cy + orbitRadius * Math.Sin(startRad) - size / 2);
+
+        particle.RenderTransformOrigin = new Point(0.5, 0.5);
+        particle.RenderTransform = new RotateTransform(startAngle, cx - Canvas.GetLeft(particle) - size / 2, cy - Canvas.GetTop(particle) - size / 2);
+
+        // Rotate the particle around the center
+        var rotate = new RotateTransform(startAngle, cx - Canvas.GetLeft(particle) - size / 2, cy - Canvas.GetTop(particle) - size / 2);
+        particle.RenderTransform = rotate;
+        rotate.BeginAnimation(RotateTransform.AngleProperty,
+            new DoubleAnimation(startAngle, startAngle + speedDeg, Sec(seconds))
+            { RepeatBehavior = RepeatBehavior.Forever });
+
+        parent.Children.Add(particle);
     }
 
-    private static MeshGeometry3D CreateCylinderMesh(double radius, double height, int segments)
+    private static void AddPulseRing(Canvas parent, double cx, double cy)
     {
-        double h = height / 2;
-        var positions = new Point3DCollection();
-        var normals = new Vector3DCollection();
-        var indices = new Int32Collection();
-        var tex = new PointCollection();
-
-        for (int i = 0; i <= segments; i++)
+        var pulse = new WpfEllipse
         {
-            double angle = 2 * Math.PI * i / segments;
-            double cos = Math.Cos(angle);
-            double sin = Math.Sin(angle);
-            positions.Add(new Point3D(cos * radius, -h, sin * radius));
-            positions.Add(new Point3D(cos * radius, h, sin * radius));
-            normals.Add(new Vector3D(cos, 0, sin));
-            normals.Add(new Vector3D(cos, 0, sin));
-            tex.Add(new Point((double)i / segments, 0));
-            tex.Add(new Point((double)i / segments, 1));
-        }
+            Width = 90, Height = 90,
+            Stroke = new SolidColorBrush(Color.FromArgb(70, 240, 113, 79)),
+            StrokeThickness = 1.5,
+            Opacity = 0
+        };
+        Canvas.SetLeft(pulse, cx - 45);
+        Canvas.SetTop(pulse, cy - 45);
+        pulse.RenderTransformOrigin = new Point(0.5, 0.5);
+        pulse.RenderTransform = new ScaleTransform();
 
-        for (int i = 0; i < segments; i++)
+        var fade = new DoubleAnimationUsingKeyFrames
         {
-            int a = i * 2;
-            int b = a + 1;
-            int c = a + 2;
-            int d = a + 3;
-            indices.Add(a);
-            indices.Add(b);
-            indices.Add(d);
-            indices.Add(a);
-            indices.Add(d);
-            indices.Add(c);
-        }
+            RepeatBehavior = RepeatBehavior.Forever,
+            Duration = Sec(3.2)
+        };
+        fade.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        fade.KeyFrames.Add(new EasingDoubleKeyFrame(0.7, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(200))));
+        fade.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(2800))));
+        pulse.BeginAnimation(UIElement.OpacityProperty, fade);
 
-        int bottomCenter = positions.Count;
-        positions.Add(new Point3D(0, -h, 0));
-        normals.Add(new Vector3D(0, -1, 0));
-        tex.Add(new Point(0.5, 0.5));
-        int bottomStart = positions.Count;
-        for (int i = 0; i <= segments; i++)
+        var expand = new DoubleAnimationUsingKeyFrames
         {
-            double angle = 2 * Math.PI * i / segments;
-            positions.Add(new Point3D(Math.Cos(angle) * radius, -h, Math.Sin(angle) * radius));
-            normals.Add(new Vector3D(0, -1, 0));
-            tex.Add(new Point(0.5 + 0.45 * Math.Cos(angle), 0.5 + 0.45 * Math.Sin(angle)));
-        }
+            RepeatBehavior = RepeatBehavior.Forever,
+            Duration = Sec(3.2)
+        };
+        expand.KeyFrames.Add(new EasingDoubleKeyFrame(0.5, KeyTime.FromTimeSpan(TimeSpan.Zero)));
+        expand.KeyFrames.Add(new EasingDoubleKeyFrame(2.4, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(2800)), new CubicEase { EasingMode = EasingMode.EaseOut }));
+        ((ScaleTransform)pulse.RenderTransform).BeginAnimation(ScaleTransform.ScaleXProperty, expand);
+        ((ScaleTransform)pulse.RenderTransform).BeginAnimation(ScaleTransform.ScaleYProperty, expand);
 
-        int topCenter = positions.Count;
-        positions.Add(new Point3D(0, h, 0));
-        normals.Add(new Vector3D(0, 1, 0));
-        tex.Add(new Point(0.5, 0.5));
-        int topStart = positions.Count;
-        for (int i = 0; i <= segments; i++)
+        parent.Children.Add(pulse);
+    }
+
+    private static void AddCornerBrackets(Canvas scene)
+    {
+        var color = new SolidColorBrush(Color.FromRgb(44, 69, 92));
+        double opacity = 0.6;
+        double m = 16;
+        double len = 14;
+
+        // Top-left
+        scene.Children.Add(MakeBracket(m, m, len, 0, color, opacity));
+        scene.Children.Add(MakeBracket(m, m, 0, len, color, opacity));
+        // Top-right
+        scene.Children.Add(MakeBracket(430 - m, m, -len, 0, color, opacity));
+        scene.Children.Add(MakeBracket(430 - m, m, 0, len, color, opacity));
+        // Bottom-left
+        scene.Children.Add(MakeBracket(m, 376 - m, len, 0, color, opacity));
+        scene.Children.Add(MakeBracket(m, 376 - m, 0, -len, color, opacity));
+        // Bottom-right
+        scene.Children.Add(MakeBracket(430 - m, 376 - m, -len, 0, color, opacity));
+        scene.Children.Add(MakeBracket(430 - m, 376 - m, 0, -len, color, opacity));
+    }
+
+    private static System.Windows.Shapes.Line MakeBracket(double x, double y, double dx, double dy, Brush stroke, double opacity)
+    {
+        return new System.Windows.Shapes.Line
         {
-            double angle = 2 * Math.PI * i / segments;
-            positions.Add(new Point3D(Math.Cos(angle) * radius, h, Math.Sin(angle) * radius));
-            normals.Add(new Vector3D(0, 1, 0));
-            tex.Add(new Point(0.5 + 0.45 * Math.Cos(angle), 0.5 + 0.45 * Math.Sin(angle)));
-        }
-
-        for (int i = 0; i < segments; i++)
-        {
-            indices.Add(bottomCenter);
-            indices.Add(bottomStart + i);
-            indices.Add(bottomStart + i + 1);
-
-            indices.Add(topCenter);
-            indices.Add(topStart + i + 1);
-            indices.Add(topStart + i);
-        }
-
-        return new MeshGeometry3D
-        {
-            Positions = positions,
-            Normals = normals,
-            TextureCoordinates = tex,
-            TriangleIndices = indices
+            X1 = x, Y1 = y,
+            X2 = x + dx, Y2 = y + dy,
+            Stroke = stroke,
+            StrokeThickness = 1,
+            Opacity = opacity
         };
     }
 
-    private static Material CreatePbrMaterial(int diffuse, int specular, double power, int emissive)
+    private static void AddLocalScan(Canvas scene)
     {
-        var material = new MaterialGroup();
-        material.Children.Add(new DiffuseMaterial(new SolidColorBrush(Rgb(diffuse))));
-        if ((specular & 0xFFFFFF) != 0)
-            material.Children.Add(new SpecularMaterial(new SolidColorBrush(Rgb(specular)), power));
-        if ((emissive & 0xFFFFFF) != 0)
-            material.Children.Add(new EmissiveMaterial(new SolidColorBrush(Argb(emissive))));
-        return material;
-    }
-
-    private static Color Rgb(int rgb)
-    {
-        return Color.FromRgb((byte)((rgb >> 16) & 0xFF), (byte)((rgb >> 8) & 0xFF), (byte)(rgb & 0xFF));
-    }
-
-    private static Color Argb(int argb)
-    {
-        return Color.FromArgb(
-            (byte)((argb >> 24) & 0xFF),
-            (byte)((argb >> 16) & 0xFF),
-            (byte)((argb >> 8) & 0xFF),
-            (byte)(argb & 0xFF));
-    }
-
-    private static void AddBox(
-        Model3DGroup group,
-        Point3D center,
-        double width,
-        double height,
-        double depth,
-        Material material,
-        Transform3D? rotation = null)
-    {
-        var model = new GeometryModel3D
+        var scan = new System.Windows.Shapes.Rectangle
         {
-            Geometry = CreateBoxMesh(width, height, depth),
-            Material = material,
-            BackMaterial = material
+            Width = 3, Height = 300,
+            Fill = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0), EndPoint = new Point(0, 1),
+                GradientStops =
+                {
+                    new GradientStop(Color.FromArgb(0, 56, 168, 255), 0),
+                    new GradientStop(Color.FromArgb(30, 56, 168, 255), 0.5),
+                    new GradientStop(Color.FromArgb(0, 56, 168, 255), 1)
+                }
+            },
+            Opacity = 0.5
         };
-        var transform = new Transform3DGroup();
-        if (rotation != null) transform.Children.Add(rotation);
-        transform.Children.Add(new TranslateTransform3D(center.X, center.Y, center.Z));
-        model.Transform = transform;
-        group.Children.Add(model);
+        Canvas.SetTop(scan, 38);
+        scene.Children.Add(scan);
+
+        scan.BeginAnimation(Canvas.LeftProperty,
+            new DoubleAnimation(-10, 430, Sec(5))
+            { RepeatBehavior = RepeatBehavior.Forever });
     }
 
-    private static MeshGeometry3D CreateBoxMesh(double width, double height, double depth)
+    private static void BeginRotation(UIElement element, double from, double to, double seconds)
     {
-        double x = width / 2;
-        double y = height / 2;
-        double z = depth / 2;
-
-        Point3D[] p =
-        {
-            new(-x, -y, -z), new(x, -y, -z), new(x, y, -z), new(-x, y, -z),
-            new(-x, -y, z), new(x, -y, z), new(x, y, z), new(-x, y, z)
-        };
-
-        var positions = new Point3DCollection();
-        var normals = new Vector3DCollection();
-        var indices = new Int32Collection();
-
-        AddQuad(positions, normals, indices, p[0], p[3], p[2], p[1], new Vector3D(0, 0, -1));
-        AddQuad(positions, normals, indices, p[4], p[5], p[6], p[7], new Vector3D(0, 0, 1));
-        AddQuad(positions, normals, indices, p[0], p[4], p[7], p[3], new Vector3D(-1, 0, 0));
-        AddQuad(positions, normals, indices, p[1], p[2], p[6], p[5], new Vector3D(1, 0, 0));
-        AddQuad(positions, normals, indices, p[0], p[1], p[5], p[4], new Vector3D(0, -1, 0));
-        AddQuad(positions, normals, indices, p[3], p[7], p[6], p[2], new Vector3D(0, 1, 0));
-
-        return new MeshGeometry3D
-        {
-            Positions = positions,
-            Normals = normals,
-            TriangleIndices = indices
-        };
-    }
-
-    private static void AddQuad(
-        Point3DCollection positions,
-        Vector3DCollection normals,
-        Int32Collection indices,
-        Point3D a,
-        Point3D b,
-        Point3D c,
-        Point3D d,
-        Vector3D normal)
-    {
-        int start = positions.Count;
-        positions.Add(a);
-        positions.Add(b);
-        positions.Add(c);
-        positions.Add(d);
-        for (int i = 0; i < 4; i++) normals.Add(normal);
-        indices.Add(start);
-        indices.Add(start + 1);
-        indices.Add(start + 2);
-        indices.Add(start);
-        indices.Add(start + 2);
-        indices.Add(start + 3);
+        var rotate = new RotateTransform(0, 215, 188);
+        element.RenderTransform = rotate;
+        rotate.BeginAnimation(RotateTransform.AngleProperty,
+            new DoubleAnimation(from, to, Sec(seconds))
+            { RepeatBehavior = RepeatBehavior.Forever });
     }
 
     private void HeroVisual_MouseMove(object sender, MouseEventArgs e)
     {
-        if (!MotionEnabled || _heroTiltX == null || _heroTiltY == null) return;
+        if (!MotionEnabled || _heroParallax is null) return;
         var point = e.GetPosition(HeroVisual);
-        var nx = Math.Clamp(point.X / Math.Max(1, HeroVisual.ActualWidth) * 2 - 1, -1, 1);
-        var ny = Math.Clamp(point.Y / Math.Max(1, HeroVisual.ActualHeight) * 2 - 1, -1, 1);
-        _heroTiltY.BeginAnimation(AxisAngleRotation3D.AngleProperty,
-            new DoubleAnimation(HeroBaseTiltY + nx * 14, new Duration(TimeSpan.FromMilliseconds(180)))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            });
-        _heroTiltX.BeginAnimation(AxisAngleRotation3D.AngleProperty,
-            new DoubleAnimation(HeroBaseTiltX - ny * 10, new Duration(TimeSpan.FromMilliseconds(180)))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            });
+        var nx = point.X / Math.Max(1, HeroVisual.ActualWidth) * 2 - 1;
+        var ny = point.Y / Math.Max(1, HeroVisual.ActualHeight) * 2 - 1;
+        _heroParallax.BeginAnimation(TranslateTransform.XProperty,
+            new DoubleAnimation(Math.Clamp(nx, -1, 1) * 8, Ms(200))
+            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        _heroParallax.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(Math.Clamp(ny, -1, 1) * 6, Ms(200))
+            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
     }
 
     private void HeroVisual_MouseLeave(object sender, MouseEventArgs e)
     {
-        if (!MotionEnabled) return;
-        _heroTiltX?.BeginAnimation(AxisAngleRotation3D.AngleProperty,
-            new DoubleAnimation(HeroBaseTiltX, new Duration(TimeSpan.FromMilliseconds(260)))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            });
-        _heroTiltY?.BeginAnimation(AxisAngleRotation3D.AngleProperty,
-            new DoubleAnimation(HeroBaseTiltY, new Duration(TimeSpan.FromMilliseconds(260)))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            });
+        if (!MotionEnabled || _heroParallax is null) return;
+        _heroParallax.BeginAnimation(TranslateTransform.XProperty,
+            new DoubleAnimation(0, Ms(300))
+            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+        _heroParallax.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(0, Ms(300))
+            { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
     }
 
     private string GetStudioExePath()

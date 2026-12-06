@@ -836,7 +836,7 @@
             </Grid>
 
 <!-- VIEW 2: SETTINGS -->
-            <Grid x:Name="PanelSettings" Grid.Row="1" Visibility="Collapsed" Margin="24,18,24,18" RenderTransformOrigin="0.5,0.5">
+            <Grid x:Name="PanelSettings" Grid.Row="1" Visibility="Collapsed" Margin="20,14,20,14" RenderTransformOrigin="0.5,0.5">
                 <Grid.RenderTransform>
                     <TranslateTransform x:Name="SettingsTranslate"/>
                 </Grid.RenderTransform>
@@ -883,7 +883,7 @@
                 </TextBlock>
 
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel MaxWidth="900" HorizontalAlignment="Left">
+                    <StackPanel MaxWidth="920" HorizontalAlignment="Center">
                         <Grid Margin="0,0,0,20">
                             <StackPanel>
                                 <TextBlock Text="LAUNCHER SETTINGS" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"/>
@@ -906,7 +906,7 @@
                             </Grid.ColumnDefinitions>
 
                             <!-- Left column: updates and file location -->
-                            <StackPanel Grid.Column="0" Margin="0,0,12,0">
+                            <StackPanel Grid.Column="0" Margin="0,0,14,0">
                                 <TextBlock Text="ОБНОВЛЕНИЯ" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource TextDimBrush}" Margin="0,0,0,8"/>
                                 <Border Background="{StaticResource BgPanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="2" Padding="16,14" Margin="0,0,0,16">
                                     <Grid>
@@ -918,7 +918,7 @@
                                             <CheckBox x:Name="ChkAutoCheck" Style="{StaticResource StudioCheck}"
                                                       Content="Автоматически проверять и скачивать обновления" IsChecked="True" Margin="0,0,0,7"/>
                                             <TextBlock Text="При запуске лаунчер сверяет версию с GitHub, проверяет SHA-256 и устанавливает обновление атомарно. При ошибке остаётся предыдущая рабочая версия."
-                                                       FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="28,0,0,0" MaxWidth="430" HorizontalAlignment="Left"/>
+                                                       FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="28,0,0,0" HorizontalAlignment="Left"/>
                                         </StackPanel>
                                         <Border Grid.Column="1" Background="#101820" BorderBrush="#2B3A46" BorderThickness="1" CornerRadius="2" Padding="9,4" VerticalAlignment="Top" Margin="12,0,0,0">
                                             <TextBlock Text="SHA-256" FontSize="9.5" FontWeight="SemiBold" Foreground="#8FB8D8"/>
@@ -928,9 +928,9 @@
 
                                 <TextBlock Text="РАСПОЛОЖЕНИЕ ФАЙЛОВ" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource TextDimBrush}" Margin="0,0,0,8"/>
                                 <Border Background="{StaticResource BgInputBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="2" Padding="12,9" Margin="0,0,0,16">
-                                    <DockPanel>
-                                        <Button DockPanel.Dock="Right" Content="Открыть папку" Style="{StaticResource SecondaryBtn}" Height="30" Padding="13,0" FontSize="11.5" Click="BtnOpenFolder_Click"/>
-                                        <TextBlock x:Name="TxtInstallPath" Text="C:\..." FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/>
+                                    <DockPanel LastChildFill="True">
+                                        <Button DockPanel.Dock="Right" Content="Открыть папку" Style="{StaticResource SecondaryBtn}" Height="30" Padding="13,0" FontSize="11.5" Margin="12,0,0,0" Click="BtnOpenFolder_Click"/>
+                                        <TextBlock x:Name="TxtInstallPath" Text="C:\..." FontSize="12" Foreground="{StaticResource TextMutedBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                                     </DockPanel>
                                 </Border>
 
@@ -952,10 +952,10 @@
                                         <StackPanel>
                                             <TextBlock Text="Журнал лаунчера" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"/>
                                             <TextBlock Text="Если обновление не установилось, откройте лог и приложите его к сообщению об ошибке."
-                                                       FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" MaxWidth="300" HorizontalAlignment="Left" Margin="0,4,0,0"/>
+                                                       FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                         </StackPanel>
                                         <Button x:Name="BtnOpenLog" Grid.Column="1" Content="Открыть лог" Style="{StaticResource SecondaryBtn}" Height="30" Padding="13,0" FontSize="11.5"
-                                                VerticalAlignment="Top" Margin="12,0,0,0" Click="BtnOpenLog_Click"
+                                                VerticalAlignment="Center" Margin="12,0,0,0" Click="BtnOpenLog_Click"
                                                 ToolTip="Открыть файл журнала лаунчера для диагностики"/>
                                     </Grid>
                                 </Border>
