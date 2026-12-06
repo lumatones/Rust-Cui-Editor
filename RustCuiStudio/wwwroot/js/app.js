@@ -716,10 +716,8 @@
             : { x: 0, y: 0, w: state.viewportW, h: state.viewportH };
 
         const frameRect = el.rustFrame.getBoundingClientRect();
-        const fx = (clientX - frameRect.left) / state.zoom - parentBox.x;
-        const fy = (clientY - frameRect.top) / state.zoom - parentBox.y;
-        const localX = Math.min(Math.max(fx, 0), parentBox.w);
-        const localY = Math.min(Math.max(fy, 0), parentBox.h);
+        const localX = (clientX - frameRect.left) / state.zoom - parentBox.x;
+        const localY = (clientY - frameRect.top) / state.zoom - parentBox.y;
 
         pushHistory();
         const existingCount = M.flattenNodes(state.roots).length + 1;
