@@ -232,6 +232,7 @@
     }
 
     function renderCanvasStage() {
+        clearTimers();
         el.rustFrame.className = `rust-frame backdrop-${state.backdrop}`;
         R.renderTree({
             container: el.cuiStage,
@@ -593,6 +594,7 @@
 
     // ── Layers Tree ──
     let draggedLayerId = null;
+    let lastNudge = { id: null, time: 0 };
 
     function renderLayersTree() {
         const query = (el.inpLayerSearch.value || '').trim().toLowerCase();
@@ -651,6 +653,10 @@
             row.addEventListener('dragstart', (ev) => {
                 draggedLayerId = node.id;
                 ev.dataTransfer.effectAllowed = 'move';
+            });
+            row.addEventListener('dragend', () => {
+                draggedLayerId = null;
+                el.layersTree.querySelectorAll('.drag-over').forEach(r => r.classList.remove('drag-over'));
             });
             row.addEventListener('dragover', (ev) => {
                 if (draggedLayerId && draggedLayerId !== node.id) {
@@ -2478,6 +2484,10 @@
             ev.preventDefault();
             const node = M.findNode(state.roots, state.selectedId);
             if (!node || node.locked) return;
+            // Coalesce repeated key-repeat nudges of the same node into a single undo step.
+            const now = Date.now();
+            if (lastNudge.id !== node.id || now - lastNudge.time > 600) pushHistory();
+            lastNudge = { id: node.id, time: now };
             const step = ev.shiftKey ? 10 : 1;
             const pBox = getParentCanvasBox(node.id);
             const curBox = M.rectToPixels(node.rect, pBox.w, pBox.h);

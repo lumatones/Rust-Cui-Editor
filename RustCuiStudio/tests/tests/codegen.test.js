@@ -24,6 +24,12 @@ test('generateJson emits a parseable CuiElement array', () => {
     assert.ok(Array.isArray(parsed));
     assert.ok(parsed.some(entry => entry.name === 'TestRoot'));
     assert.ok(parsed.some(entry => entry.name === 'BuyButton'));
+
+    // Button text is emitted as a named child element, as Rust's CuiHelper.FromJson requires.
+    const buttonText = parsed.find(entry => entry.parent === 'BuyButton');
+    assert.ok(buttonText, 'button emits a child text element');
+    assert.ok(buttonText.name, 'button text child has a unique name');
+    assert.ok(parsed.filter(entry => entry.name === buttonText.name).length === 1, 'text child name is unique');
 });
 
 test('generateCuiBuilder produces a non-empty builder body', () => {

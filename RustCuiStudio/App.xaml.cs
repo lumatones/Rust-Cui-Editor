@@ -567,7 +567,39 @@ public partial class App : Application
     {
         if (Version.TryParse(a, out var va) && Version.TryParse(b, out var vb))
             return va.CompareTo(vb);
-        return string.Compare(a, b, StringComparison.OrdinalIgnoreCase);
+        return CompareNumericSegments(a, b);
+    }
+
+    /// <summary>
+    /// Numeric fallback for version strings <see cref="System.Version"/> cannot parse
+    /// (five-plus components or embedded suffixes). Compares each dot-separated segment's
+    /// leading digits numerically so "1.10" still sorts after "1.9".
+    /// </summary>
+    private static int CompareNumericSegments(string a, string b)
+    {
+        int[] Segments(string s)
+        {
+            var list = new List<int>();
+            foreach (string part in s.Split('.'))
+            {
+                int num = 0;
+                int i = 0;
+                while (i < part.Length && char.IsDigit(part[i])) { num = num * 10 + (part[i] - '0'); i++; }
+                list.Add(num);
+            }
+            return list.ToArray();
+        }
+
+        int[] sa = Segments(a);
+        int[] sb = Segments(b);
+        int count = Math.Max(sa.Length, sb.Length);
+        for (int i = 0; i < count; i++)
+        {
+            int x = i < sa.Length ? sa[i] : 0;
+            int y = i < sb.Length ? sb[i] : 0;
+            if (x != y) return x.CompareTo(y);
+        }
+        return 0;
     }
 
     private async Task<object> CheckForStudioUpdateAsync()

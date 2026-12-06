@@ -21,12 +21,14 @@ internal static class ToastService
     private static extern int SetCurrentProcessExplicitAppUserModelID(
         [MarshalAs(UnmanagedType.LPWStr)] string appId);
 
-    public static void Initialize()
+    public static void Initialize(string? exePath = null)
     {
         try
         {
             SetCurrentProcessExplicitAppUserModelID(AppId);
-            EnsureStartMenuShortcut(AppId, ShortcutName);
+            string? target = exePath ?? Environment.ProcessPath;
+            if (string.IsNullOrEmpty(target) || !File.Exists(target)) return;
+            EnsureStartMenuShortcut(AppId, ShortcutName, target);
         }
         catch { /* non-critical */ }
     }
@@ -51,11 +53,8 @@ internal static class ToastService
         }
     }
 
-    private static void EnsureStartMenuShortcut(string appId, string shortcutName)
+    private static void EnsureStartMenuShortcut(string appId, string shortcutName, string exePath)
     {
-        string? exePath = Environment.ProcessPath;
-        if (string.IsNullOrEmpty(exePath) || !File.Exists(exePath)) return;
-
         string startMenu = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
             "Microsoft", "Windows", "Start Menu", "Programs");

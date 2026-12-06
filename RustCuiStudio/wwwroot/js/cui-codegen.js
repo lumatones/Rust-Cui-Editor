@@ -16,6 +16,14 @@ window.CuiCodegen = (() => {
         return `${s}f`;
     }
 
+    // Returns the numeric value, falling back to `def` only for null/empty/NaN —
+    // not for a legitimate `0`.
+    function numOr(val, def) {
+        if (val === null || val === undefined || val === '') return def;
+        const n = Number(val);
+        return Number.isFinite(n) ? n : def;
+    }
+
     function sanitizeIdentifier(name, fallback = 'Element') {
         let s = (name || fallback).replace(/[^a-zA-Z0-9_]/g, '_');
         if (!s || /^[0-9]/.test(s)) s = '_' + s;
@@ -166,8 +174,8 @@ window.CuiCodegen = (() => {
                     type: 'Countdown',
                     startTime: Number(node.countdown.startTime) || 0,
                     endTime: Number(node.countdown.endTime) || 0,
-                    step: Number(node.countdown.step) || -1,
-                    interval: Number(node.countdown.interval) || 1,
+                    step: numOr(node.countdown.step, -1),
+                    interval: numOr(node.countdown.interval, 1),
                     timerFormat: node.countdown.timerFormat || 'MinutesSeconds',
                     destroyIfDone: Boolean(node.countdown.destroyIfDone)
                 };
@@ -190,7 +198,7 @@ window.CuiCodegen = (() => {
                     horizontal: Boolean(sv.horizontal),
                     vertical: Boolean(sv.vertical),
                     movementType: sv.movementType || 'Elastic',
-                    elasticity: Number(sv.elasticity) || 0.1,
+                    elasticity: numOr(sv.elasticity, 0.1),
                     inertia: Boolean(sv.inertia),
                     decelerationRate: Number(sv.decelerationRate) || 0.135,
                     scrollSensitivity: Number(sv.scrollSensitivity) || 30
@@ -340,6 +348,7 @@ window.CuiCodegen = (() => {
             // Note: In Rust CUI, CuiButton text is rendered via a child CuiTextComponent element in JSON!
             if (node.button?.enabled && node.text?.enabled && node.text.text) {
                 out.push({
+                    name: node.name + '_Text',
                     parent: node.name,
                     components: [
                         {

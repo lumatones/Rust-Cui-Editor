@@ -5,6 +5,7 @@ window.CuiRenderer = (() => {
     // Preview fade-in bookkeeping (persists across renders within the current mode).
     let _lastMode = null;
     let _prevVisible = new Set();
+    let _hoveredEl = null;
     const prefersReducedMotion = () => typeof window.matchMedia === 'function'
         && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -177,6 +178,7 @@ window.CuiRenderer = (() => {
         countdownTimers = []
     }) {
         container.innerHTML = '';
+        _hoveredEl = null;
 
         if (mode !== _lastMode) {
             _prevVisible = new Set();
@@ -686,6 +688,9 @@ window.CuiRenderer = (() => {
                 });
                 el.addEventListener('mouseenter', (ev) => {
                     ev.stopPropagation();
+                    if (_hoveredEl && _hoveredEl !== el) _hoveredEl.classList.remove('is-hovered');
+                    if (!selectedIds.includes(node.id)) el.classList.add('is-hovered');
+                    _hoveredEl = el;
                     if (onHoverNode) onHoverNode(node.id);
                 });
             }

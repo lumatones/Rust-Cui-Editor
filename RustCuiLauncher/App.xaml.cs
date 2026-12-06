@@ -23,7 +23,6 @@ public partial class App : Application
             return;
         }
 
-        ToastService.Initialize();
         base.OnStartup(e);
     }
 }
