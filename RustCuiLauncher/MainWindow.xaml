@@ -20,24 +20,24 @@
     </WindowChrome.WindowChrome>
 
     <Window.Resources>
-        <!-- Shared design tokens. These mirror the web editor's palette and motion. -->
-        <SolidColorBrush x:Key="BgRootBrush" Color="#0B0D12"/>
-        <SolidColorBrush x:Key="BgPanelBrush" Color="#151820"/>
-        <SolidColorBrush x:Key="BgElevatedBrush" Color="#20252F"/>
-        <SolidColorBrush x:Key="BgInputBrush" Color="#10131A"/>
-        <SolidColorBrush x:Key="BorderBrush" Color="#252B38"/>
-        <SolidColorBrush x:Key="BorderStrongBrush" Color="#3B4455"/>
-        <SolidColorBrush x:Key="TextBrush" Color="#F2F5FA"/>
-        <SolidColorBrush x:Key="TextMutedBrush" Color="#98A2B2"/>
-        <SolidColorBrush x:Key="TextDimBrush" Color="#697487"/>
-        <SolidColorBrush x:Key="AccentBrush" Color="#38A8FF"/>
-        <SolidColorBrush x:Key="AccentHoverBrush" Color="#67C3FF"/>
+        <!-- Shared design tokens. Mirror the web editor's flat dark palette. -->
+        <SolidColorBrush x:Key="BgRootBrush" Color="#0B0C0F"/>
+        <SolidColorBrush x:Key="BgPanelBrush" Color="#131518"/>
+        <SolidColorBrush x:Key="BgElevatedBrush" Color="#1A1D22"/>
+        <SolidColorBrush x:Key="BgInputBrush" Color="#0F1114"/>
+        <SolidColorBrush x:Key="BorderBrush" Color="#242830"/>
+        <SolidColorBrush x:Key="BorderStrongBrush" Color="#31363F"/>
+        <SolidColorBrush x:Key="TextBrush" Color="#E7EAEE"/>
+        <SolidColorBrush x:Key="TextMutedBrush" Color="#9AA1AC"/>
+        <SolidColorBrush x:Key="TextDimBrush" Color="#68717E"/>
+        <SolidColorBrush x:Key="AccentBrush" Color="#D4553F"/>
+        <SolidColorBrush x:Key="AccentHoverBrush" Color="#E06650"/>
         <SolidColorBrush x:Key="RustRedBrush" Color="#D4553F"/>
-        <SolidColorBrush x:Key="RustGreenBrush" Color="#9AD64A"/>
-        <SolidColorBrush x:Key="RustGoldBrush" Color="#F5CA45"/>
-        <SolidColorBrush x:Key="DangerBrush" Color="#EF5B60"/>
-        <SolidColorBrush x:Key="SuccessBrush" Color="#3ECF8E"/>
-        <SolidColorBrush x:Key="WarningBrush" Color="#F0B429"/>
+        <SolidColorBrush x:Key="RustGreenBrush" Color="#4CAF63"/>
+        <SolidColorBrush x:Key="RustGoldBrush" Color="#D9A441"/>
+        <SolidColorBrush x:Key="DangerBrush" Color="#E05050"/>
+        <SolidColorBrush x:Key="SuccessBrush" Color="#4CAF63"/>
+        <SolidColorBrush x:Key="WarningBrush" Color="#D9A441"/>
 
         <!-- Clean Modern Dark ScrollBar -->
         <Style TargetType="ScrollBar">
@@ -308,16 +308,9 @@
         <Style TargetType="Button" x:Key="RustCtaBtn">
             <Setter Property="Height" Value="40"/>
             <Setter Property="Padding" Value="22,0"/>
-            <Setter Property="Background">
-                <Setter.Value>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                        <GradientStop Color="#E85C40" Offset="0"/>
-                        <GradientStop Color="#C73A24" Offset="1"/>
-                    </LinearGradientBrush>
-                </Setter.Value>
-            </Setter>
+            <Setter Property="Background" Value="#D4553F"/>
             <Setter Property="Foreground" Value="#FFFFFF"/>
-            <Setter Property="BorderBrush" Value="#F07A60"/>
+            <Setter Property="BorderBrush" Value="#D4553F"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="FontSize" Value="13.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
@@ -329,86 +322,17 @@
                         <Border x:Name="Bg" Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="2" Padding="{TemplateBinding Padding}"
-                                RenderTransformOrigin="0.5,0.5">
-                            <Border.RenderTransform>
-                                <ScaleTransform x:Name="BgScale"/>
-                            </Border.RenderTransform>
-                            <Border.Effect>
-                                <DropShadowEffect Color="#D3442A" BlurRadius="20" ShadowDepth="0" Opacity="0.38"/>
-                            </Border.Effect>
+                                CornerRadius="4" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <EventTrigger RoutedEvent="MouseEnter">
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation To="1.025" Duration="0:0:0.14" Storyboard.TargetName="Bg" Storyboard.TargetProperty="RenderTransform.ScaleX">
-                                            <DoubleAnimation.EasingFunction>
-                                                <CubicEase EasingMode="EaseOut"/>
-                                            </DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                        <DoubleAnimation To="1.025" Duration="0:0:0.14" Storyboard.TargetName="Bg" Storyboard.TargetProperty="RenderTransform.ScaleY">
-                                            <DoubleAnimation.EasingFunction>
-                                                <CubicEase EasingMode="EaseOut"/>
-                                            </DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </EventTrigger>
-                            <EventTrigger RoutedEvent="MouseLeave">
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation To="1" Duration="0:0:0.12" Storyboard.TargetName="Bg" Storyboard.TargetProperty="RenderTransform.ScaleX"/>
-                                        <DoubleAnimation To="1" Duration="0:0:0.12" Storyboard.TargetName="Bg" Storyboard.TargetProperty="RenderTransform.ScaleY"/>
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </EventTrigger>
-                            <EventTrigger RoutedEvent="PreviewMouseLeftButtonDown">
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation To="0.975" Duration="0:0:0.08" Storyboard.TargetName="Bg" Storyboard.TargetProperty="RenderTransform.ScaleX">
-                                            <DoubleAnimation.EasingFunction>
-                                                <CubicEase EasingMode="EaseOut"/>
-                                            </DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                        <DoubleAnimation To="0.975" Duration="0:0:0.08" Storyboard.TargetName="Bg" Storyboard.TargetProperty="RenderTransform.ScaleY">
-                                            <DoubleAnimation.EasingFunction>
-                                                <CubicEase EasingMode="EaseOut"/>
-                                            </DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </EventTrigger>
-                            <EventTrigger RoutedEvent="PreviewMouseLeftButtonUp">
-                                <BeginStoryboard>
-                                    <Storyboard>
-                                        <DoubleAnimation To="1.025" Duration="0:0:0.14" Storyboard.TargetName="Bg" Storyboard.TargetProperty="RenderTransform.ScaleX">
-                                            <DoubleAnimation.EasingFunction>
-                                                <CubicEase EasingMode="EaseOut"/>
-                                            </DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                        <DoubleAnimation To="1.025" Duration="0:0:0.14" Storyboard.TargetName="Bg" Storyboard.TargetProperty="RenderTransform.ScaleY">
-                                            <DoubleAnimation.EasingFunction>
-                                                <CubicEase EasingMode="EaseOut"/>
-                                            </DoubleAnimation.EasingFunction>
-                                        </DoubleAnimation>
-                                    </Storyboard>
-                                </BeginStoryboard>
-                            </EventTrigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bg" Property="Background">
-                                    <Setter.Value>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                            <GradientStop Color="#F27156" Offset="0"/>
-                                            <GradientStop Color="#D04328" Offset="1"/>
-                                        </LinearGradientBrush>
-                                    </Setter.Value>
-                                </Setter>
-                                <Setter TargetName="Bg" Property="BorderBrush" Value="#FA947E"/>
+                                <Setter TargetName="Bg" Property="Background" Value="#E06650"/>
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="#E06650"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bg" Property="Background" Value="#B43622"/>
+                                <Setter TargetName="Bg" Property="Background" Value="#B9452F"/>
+                                <Setter TargetName="Bg" Property="BorderBrush" Value="#B9452F"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
                                 <Setter Property="Opacity" Value="0.45"/>
@@ -425,15 +349,9 @@
             BorderThickness="1"
             CornerRadius="2"
             ClipToBounds="True"
+            Background="#0B0C0F"
             Opacity="0"
             RenderTransformOrigin="0.5,0.5">
-        <Border.Background>
-            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                <GradientStop Color="#0C0A0C" Offset="0"/>
-                <GradientStop Color="#0B0F15" Offset="0.45"/>
-                <GradientStop Color="#07090D" Offset="1"/>
-            </LinearGradientBrush>
-        </Border.Background>
         <Border.RenderTransform>
             <TranslateTransform x:Name="RootTranslate" Y="14"/>
         </Border.RenderTransform>
@@ -444,14 +362,7 @@
             </Grid.RowDefinitions>
 
             <!-- CUSTOM TITLE BAR -->
-            <Border Grid.Row="0" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="#120E0F" Offset="0"/>
-                        <GradientStop Color="#0D1117" Offset="0.55"/>
-                        <GradientStop Color="#0B0E13" Offset="1"/>
-                    </LinearGradientBrush>
-                </Border.Background>
+            <Border Grid.Row="0" Background="#131518" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -505,7 +416,7 @@
                     <Border Grid.Column="3" Background="#0A0C11" BorderBrush="#1E242F" BorderThickness="1" CornerRadius="2" Padding="3" Margin="0,0,14,0" VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
                             <Button x:Name="BtnTabHome" Content="Обзор" Style="{StaticResource NavTabBtn}"
-                                    Background="#232C39" Foreground="#FFFFFF" Margin="0,0,2,0" Click="BtnTabHome_Click"/>
+                                    Background="#1A1D22" Foreground="#FFFFFF" Margin="0,0,2,0" Click="BtnTabHome_Click"/>
                             <Button x:Name="BtnTabSettings" Content="Настройки" Style="{StaticResource NavTabBtn}" Click="BtnTabSettings_Click"/>
                         </StackPanel>
                     </Border>
@@ -533,68 +444,12 @@
                     <RowDefinition Height="96"/>
                 </Grid.RowDefinitions>
 
-                <!-- CINEMATIC HERO -->
-                <Border Grid.Row="0" ClipToBounds="True">
-                    <Border.Background>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                            <GradientStop Color="#171016" Offset="0"/>
-                            <GradientStop Color="#0F131C" Offset="0.5"/>
-                            <GradientStop Color="#090B10" Offset="1"/>
-                        </LinearGradientBrush>
-                    </Border.Background>
-
+                <!-- HERO -->
+                <Border Grid.Row="0" Background="#0B0C0F">
                     <Grid>
-                        <!-- Slow aurora fields replace the old blueprint grid. -->
-                        <Border x:Name="AuroraWarm" Width="780" Height="580"
-                                HorizontalAlignment="Left" VerticalAlignment="Top"
-                                Margin="-240,-280,0,0" Opacity="0.62" IsHitTestVisible="False"
-                                RenderTransformOrigin="0.5,0.5">
-                            <Border.RenderTransform>
-                                <TranslateTransform x:Name="AuroraWarmTranslate"/>
-                            </Border.RenderTransform>
-                            <Border.Background>
-                                <RadialGradientBrush GradientOrigin="0.5,0.5" Center="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
-                                    <GradientStop Color="#965A2A3E" Offset="0"/>
-                                    <GradientStop Color="#205A2A3E" Offset="0.55"/>
-                                    <GradientStop Color="#005A2A3E" Offset="1"/>
-                                </RadialGradientBrush>
-                            </Border.Background>
-                        </Border>
-
-                        <Border x:Name="HeroGlow" Width="720" Height="600"
-                                HorizontalAlignment="Right" VerticalAlignment="Center"
-                                Margin="0,0,-160,0" Opacity="0.5" IsHitTestVisible="False"
-                                RenderTransformOrigin="0.5,0.5">
-                            <Border.RenderTransform>
-                                <TranslateTransform x:Name="AuroraCoolTranslate"/>
-                            </Border.RenderTransform>
-                            <Border.Background>
-                                <RadialGradientBrush GradientOrigin="0.5,0.5" Center="0.5,0.5" RadiusX="0.55" RadiusY="0.6">
-                                    <GradientStop Color="#7A1E6FA8" Offset="0"/>
-                                    <GradientStop Color="#181E6FA8" Offset="0.55"/>
-                                    <GradientStop Color="#001E6FA8" Offset="1"/>
-                                </RadialGradientBrush>
-                            </Border.Background>
-                        </Border>
-
-                        <!-- Vignette keeps the edges deep without visible geometry. -->
-                        <Rectangle IsHitTestVisible="False">
-                            <Rectangle.Fill>
-                                <RadialGradientBrush GradientOrigin="0.5,0.46" Center="0.5,0.46" RadiusX="0.78" RadiusY="0.9">
-                                    <GradientStop Color="#00000000" Offset="0.4"/>
-                                    <GradientStop Color="#7A000000" Offset="1"/>
-                                </RadialGradientBrush>
-                            </Rectangle.Fill>
-                        </Rectangle>
-
-                        <Grid Margin="34,30,26,24">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-
-                            <!-- Left: identity -->
-                            <StackPanel x:Name="HeroIdentity" Grid.Column="0" VerticalAlignment="Center" MaxWidth="520" HorizontalAlignment="Left">
+                        <Grid Margin="48,44,48,32">
+                            <!-- Identity -->
+                            <StackPanel x:Name="HeroIdentity" VerticalAlignment="Center" MaxWidth="560" HorizontalAlignment="Left">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <Ellipse x:Name="StatusDot" Width="7" Height="7" Fill="{StaticResource SuccessBrush}" Margin="0,0,9,0" RenderTransformOrigin="0.5,0.5">
                                         <Ellipse.RenderTransform>
@@ -616,15 +471,7 @@
                                     <Run Text=" Studio" FontWeight="Light" Foreground="#8C9AAC"/>
                                 </TextBlock>
 
-                                <Border Width="72" Height="3" HorizontalAlignment="Left" CornerRadius="2" Margin="0,16,0,18">
-                                    <Border.Background>
-                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                            <GradientStop Color="#FF8A5C" Offset="0"/>
-                                            <GradientStop Color="#D8432B" Offset="0.55"/>
-                                            <GradientStop Color="#38A8FF" Offset="1"/>
-                                        </LinearGradientBrush>
-                                    </Border.Background>
-                                </Border>
+                                <Border Width="72" Height="3" HorizontalAlignment="Left" CornerRadius="2" Margin="0,16,0,18" Background="{StaticResource AccentBrush}"/>
 
                                 <TextBlock Text="Дизайн интерфейсов и codegen для Rust — от макета до готового Oxide / Carbon плагина."
                                            FontSize="15.5" LineHeight="24" Foreground="#C3CDDB" TextWrapping="Wrap" MaxWidth="500"/>
@@ -640,61 +487,6 @@
                                     <TextBlock Text="PORTABLE UPDATES" FontSize="9.5" FontWeight="SemiBold" Foreground="#6B788A"/>
                                 </StackPanel>
                             </StackPanel>
-
-                            <!-- Right: floating ember crystal -->
-                            <Viewbox Grid.Column="1" Width="470" Height="414" Margin="14,0,0,0"
-                                     Stretch="Uniform" StretchDirection="DownOnly"
-                                     HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <Grid Width="470" Height="414">
-                                    <Ellipse Width="430" Height="430" Opacity="0.9">
-                                        <Ellipse.Fill>
-                                            <RadialGradientBrush GradientOrigin="0.5,0.5" Center="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
-                                                <GradientStop Color="#55FF7A45" Offset="0"/>
-                                                <GradientStop Color="#001E6FA8" Offset="1"/>
-                                            </RadialGradientBrush>
-                                        </Ellipse.Fill>
-                                    </Ellipse>
-                                    <Ellipse Width="350" Height="350" Opacity="0.8">
-                                        <Ellipse.Fill>
-                                            <RadialGradientBrush GradientOrigin="0.5,0.5" Center="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
-                                                <GradientStop Color="#332F8CC4" Offset="0"/>
-                                                <GradientStop Color="#001E6FA8" Offset="1"/>
-                                            </RadialGradientBrush>
-                                        </Ellipse.Fill>
-                                    </Ellipse>
-
-                                    <!-- ground light + soft contact shadow -->
-                                    <Ellipse Width="300" Height="54" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,46" Opacity="0.9">
-                                        <Ellipse.Fill>
-                                            <RadialGradientBrush GradientOrigin="0.5,0.5" Center="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
-                                                <GradientStop Color="#77FF7A45" Offset="0"/>
-                                                <GradientStop Color="#002E8CC4" Offset="1"/>
-                                            </RadialGradientBrush>
-                                        </Ellipse.Fill>
-                                    </Ellipse>
-                                    <Ellipse Width="240" Height="32" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,50">
-                                        <Ellipse.Fill>
-                                            <RadialGradientBrush GradientOrigin="0.5,0.5" Center="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
-                                                <GradientStop Color="#70000000" Offset="0"/>
-                                                <GradientStop Color="#00000000" Offset="1"/>
-                                            </RadialGradientBrush>
-                                        </Ellipse.Fill>
-                                    </Ellipse>
-
-                                    <Border x:Name="HeroVisual" Width="430" Height="376"
-                                            Background="Transparent" VerticalAlignment="Center" HorizontalAlignment="Center"
-                                            RenderTransformOrigin="0.5,0.5"
-                                            MouseMove="HeroVisual_MouseMove" MouseLeave="HeroVisual_MouseLeave">
-                                        <Border.RenderTransform>
-                                            <TransformGroup>
-                                                <ScaleTransform x:Name="HeroVisualScale"/>
-                                                <TranslateTransform x:Name="HeroVisualTranslate" Y="10"/>
-                                            </TransformGroup>
-                                        </Border.RenderTransform>
-                                        <ContentControl x:Name="Hero3DHost" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                </Grid>
-                            </Viewbox>
                         </Grid>
                     </Grid>
                 </Border>
@@ -706,7 +498,7 @@
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
 
-                    <Border Grid.Column="0" Margin="0,0,10,0" Background="#0F131A" BorderBrush="#1D2430"
+                    <Border Grid.Column="0" Margin="0,0,10,0" Background="{StaticResource BgPanelBrush}" BorderBrush="{StaticResource BorderBrush}"
                             BorderThickness="1" CornerRadius="2" Padding="20,16">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -726,7 +518,7 @@
 
                             <StackPanel Grid.Column="2" VerticalAlignment="Top">
                                 <TextBlock Text="ЧТО НОВОГО" FontSize="9" FontWeight="SemiBold" Foreground="#5D6B7E" Margin="0,0,0,5"/>
-                                <ScrollViewer MaxHeight="96" VerticalScrollBarVisibility="Auto">
+                                <ScrollViewer MaxHeight="120" VerticalScrollBarVisibility="Auto">
                                     <TextBlock x:Name="TxtReleaseNotes"
                                                Text="v1.0.3 — редактор CUI, codegen и portable-обновления.&#10;&#10;• Figma-style canvas: слои, снапы, инспектор&#10;• Oxide / Carbon export и импорт .cs"
                                                FontSize="11.5" LineHeight="18" Foreground="#B4BFCF" TextWrapping="Wrap" Margin="0,0,8,0"/>
@@ -735,7 +527,7 @@
                         </Grid>
                     </Border>
 
-                    <Border Grid.Column="1" Background="#0F131A" BorderBrush="#1D2430"
+                    <Border Grid.Column="1" Background="{StaticResource BgPanelBrush}" BorderBrush="{StaticResource BorderBrush}"
                             BorderThickness="1" CornerRadius="2" Padding="18,14">
                         <StackPanel>
                             <TextBlock Text="SYSTEM" FontSize="9" FontWeight="SemiBold" Foreground="#5D6B7E"/>
@@ -782,25 +574,8 @@
                 </Grid>
 
                 <!-- BOTTOM COMMAND DECK -->
-                <Border x:Name="CommandDock" Grid.Row="2" Margin="24,14,24,20" CornerRadius="2" BorderBrush="#252D3A" BorderThickness="1">
-                    <Border.Background>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                            <GradientStop Color="#151A23" Offset="0"/>
-                            <GradientStop Color="#0E1219" Offset="1"/>
-                        </LinearGradientBrush>
-                    </Border.Background>
+                <Border x:Name="CommandDock" Grid.Row="2" Margin="24,14,24,20" CornerRadius="4" Background="#131518" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
                     <Grid>
-                        <Border Height="1" VerticalAlignment="Top" IsHitTestVisible="False">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                    <GradientStop Color="#00FFFFFF" Offset="0"/>
-                                    <GradientStop Color="#1FFFFFFF" Offset="0.35"/>
-                                    <GradientStop Color="#08FFFFFF" Offset="0.7"/>
-                                    <GradientStop Color="#00FFFFFF" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Border.Background>
-                        </Border>
-
                         <Grid Margin="20,0" VerticalAlignment="Center" Height="54">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -841,47 +616,6 @@
                     <TranslateTransform x:Name="SettingsTranslate"/>
                 </Grid.RenderTransform>
 
-                <Border HorizontalAlignment="Left" VerticalAlignment="Top" Width="700" Height="520"
-                        Margin="-220,-260,0,0" Opacity="0.42" IsHitTestVisible="False">
-                    <Border.Background>
-                        <RadialGradientBrush GradientOrigin="0.5,0.5" Center="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
-                            <GradientStop Color="#8C5A2A3E" Offset="0"/>
-                            <GradientStop Color="#005A2A3E" Offset="1"/>
-                        </RadialGradientBrush>
-                    </Border.Background>
-                </Border>
-
-                <Border HorizontalAlignment="Right" VerticalAlignment="Top" Width="640" Height="440"
-                        Margin="0,-80,-150,0" Opacity="0.4" IsHitTestVisible="False">
-                    <Border.Background>
-                        <RadialGradientBrush GradientOrigin="0.5,0.5" Center="0.5,0.5" RadiusX="0.55" RadiusY="0.6">
-                            <GradientStop Color="#6E1E6FA8" Offset="0"/>
-                            <GradientStop Color="#001E6FA8" Offset="1"/>
-                        </RadialGradientBrush>
-                    </Border.Background>
-                </Border>
-
-                <Rectangle IsHitTestVisible="False">
-                    <Rectangle.Fill>
-                        <RadialGradientBrush GradientOrigin="0.5,0.4" Center="0.5,0.4" RadiusX="0.8" RadiusY="0.9">
-                            <GradientStop Color="#00000000" Offset="0.45"/>
-                            <GradientStop Color="#66000000" Offset="1"/>
-                        </RadialGradientBrush>
-                    </Rectangle.Fill>
-                </Rectangle>
-
-                <TextBlock Text="RUST" FontSize="150" FontWeight="Bold"
-                           HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                           Margin="0,0,28,2" IsHitTestVisible="False">
-                    <TextBlock.Foreground>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                            <GradientStop Color="#18FF8A5C" Offset="0"/>
-                            <GradientStop Color="#10FF8A5C" Offset="0.55"/>
-                            <GradientStop Color="#05FF8A5C" Offset="1"/>
-                        </LinearGradientBrush>
-                    </TextBlock.Foreground>
-                </TextBlock>
-
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel MaxWidth="920" HorizontalAlignment="Center">
                         <Grid Margin="0,0,0,20">
@@ -891,10 +625,10 @@
                                 <TextBlock Text="Обновления, расположение Portable-версии и диагностика лаунчера."
                                            FontSize="12.5" Foreground="{StaticResource TextMutedBrush}" Margin="0,5,0,0"/>
                             </StackPanel>
-                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#101820" BorderBrush="#24384A" BorderThickness="1" CornerRadius="2" Padding="11,5">
+                            <Border HorizontalAlignment="Right" VerticalAlignment="Top" Background="#1A1D22" BorderBrush="#31363F" BorderThickness="1" CornerRadius="2" Padding="11,5">
                                 <StackPanel Orientation="Horizontal">
                                     <Ellipse Width="5" Height="5" Fill="{StaticResource AccentBrush}" Margin="0,0,7,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="PORTABLE · WINDOWS X64" FontSize="9" FontWeight="SemiBold" Foreground="#8FB8D8"/>
+                                    <TextBlock Text="PORTABLE · WINDOWS X64" FontSize="9" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}"/>
                                 </StackPanel>
                             </Border>
                         </Grid>
@@ -920,8 +654,8 @@
                                             <TextBlock Text="При запуске лаунчер сверяет версию с GitHub, проверяет SHA-256 и устанавливает обновление атомарно. При ошибке остаётся предыдущая рабочая версия."
                                                        FontSize="11.5" Foreground="{StaticResource TextMutedBrush}" TextWrapping="Wrap" Margin="28,0,0,0" HorizontalAlignment="Left"/>
                                         </StackPanel>
-                                        <Border Grid.Column="1" Background="#101820" BorderBrush="#2B3A46" BorderThickness="1" CornerRadius="2" Padding="9,4" VerticalAlignment="Top" Margin="12,0,0,0">
-                                            <TextBlock Text="SHA-256" FontSize="9.5" FontWeight="SemiBold" Foreground="#8FB8D8"/>
+                                        <Border Grid.Column="1" Background="#1A1D22" BorderBrush="#31363F" BorderThickness="1" CornerRadius="2" Padding="9,4" VerticalAlignment="Top" Margin="12,0,0,0">
+                                            <TextBlock Text="SHA-256" FontSize="9.5" FontWeight="SemiBold" Foreground="{StaticResource TextMutedBrush}"/>
                                         </Border>
                                     </Grid>
                                 </Border>
@@ -974,11 +708,11 @@
                                     </Grid>
                                 </Border>
 
-                                <Border Background="#0E141C" BorderBrush="#1E2A37" BorderThickness="1" CornerRadius="2" Padding="14,11" Margin="0,16,0,0">
+                                <Border Background="{StaticResource BgPanelBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" CornerRadius="2" Padding="14,11" Margin="0,16,0,0">
                                     <StackPanel Orientation="Horizontal">
                                         <Border Width="3" Background="{StaticResource SuccessBrush}" CornerRadius="2" Margin="0,1,11,1"/>
                                         <StackPanel>
-                                            <TextBlock Text="Атомарные обновления" FontSize="11.5" FontWeight="SemiBold" Foreground="#B9C7D6"/>
+                                            <TextBlock Text="Атомарные обновления" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource TextBrush}"/>
                                             <TextBlock Text="Старая версия сохраняется до успешной проверки хеша." FontSize="10.5" Foreground="{StaticResource TextDimBrush}" Margin="0,2,0,0"/>
                                         </StackPanel>
                                     </StackPanel>
@@ -988,25 +722,6 @@
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
-
-            <!-- Ambient dust layer -->
-            <Canvas x:Name="AmbientLayer" Grid.Row="0" Grid.RowSpan="2" IsHitTestVisible="False" ClipToBounds="True"/>
-
-            <!-- Contamination / infection overlay -->
-            <Canvas x:Name="InfectionLayer" Grid.Row="0" Grid.RowSpan="2" IsHitTestVisible="False" ClipToBounds="True" Opacity="0"/>
-
-            <!-- Scan sweep -->
-            <Canvas x:Name="ScanLayer" Grid.Row="0" Grid.RowSpan="2" IsHitTestVisible="False" ClipToBounds="True" Opacity="0.1">
-                <Rectangle x:Name="ScanBand" Width="{Binding ActualWidth, ElementName=ScanLayer}" Height="150" Canvas.Left="0" Canvas.Top="-160">
-                    <Rectangle.Fill>
-                        <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                            <GradientStop Color="#00FFFFFF" Offset="0"/>
-                            <GradientStop Color="#40FFFFFF" Offset="0.5"/>
-                            <GradientStop Color="#00FFFFFF" Offset="1"/>
-                        </LinearGradientBrush>
-                    </Rectangle.Fill>
-                </Rectangle>
-            </Canvas>
         </Grid>
     </Border>
 </Window>
