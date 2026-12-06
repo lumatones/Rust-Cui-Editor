@@ -1,12 +1,12 @@
 {
-  "updatedAt": "2026-12-06T19:39:47.1732630Z",
-  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.1.2.zip",
-  "notes": "Rust CUI Studio v1.1.2 — иконки, папка проектов и мелочи.\n\n- Иконки с прозрачным фоном, favicon редактора, иконка окна лаунчера.\n- Ярлык на рабочем столе, Studio открывается на весь экран.\n- Сохранение/открытие проектов в папке Projects рядом с лаунчером.",
-  "appSha256": "cb12136ed7b2ef8bdce8e71a348d283081dcb1747b2b950574163055fe173280",
-  "assetName": "RustCuiStudio-Portable-v1.1.2.zip",
-  "launcherSha256": "1edad6821398a88ec5fdcf02a03bd0dab8aaebc89bbcfdf17d93b8ce0d6c5336",
-  "size": 1385944,
-  "zipSha256": "7afdc4c9a3c26cf9a13536252e5ab490333d22f7248b3f30be82c451b3c3055e",
-  "version": "1.1.2",
-  "launcherDownloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe"
+    "appSha256":  "5e9a1def0e5e49c56ebee291bedc041630ff99ca4de4b9530a72a166f02758da",
+    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.2.0.zip",
+    "launcherDownloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
+    "size":  13764990,
+    "version":  "1.2.0",
+    "notes":  "Rust CUI Studio v1.2.0 — Публикации, уведомления и надёжность.\n\n- Вкладка «Публикации»: галерея сообщества, аккаунты, публикация и импорт работ (бесплатно или со ссылкой на оплату), свой хаб RustCuiHub.\n- Windows toast-уведомления о доступных обновлениях в редакторе и лаунчере.\n- Импорт .cs: config-управляемая геометрия и многоэлементные helper-методы.\n- Лаунчер: отмена загрузки со скоростью/ETA, «Проверить и починить», ZIP-отчёт для баг-репорта.\n- Студия: --open \u003cфайл\u003e, защита от потери данных, надёжный выбор порта.\n- Исправления: первая установка, undo стрелок, JSON-экспорт кнопок и другое.",
+    "assetName":  "RustCuiStudio-Portable-v1.2.0.zip",
+    "updatedAt":  "2026-12-06T20:59:04.5673967Z",
+    "zipSha256":  "e3f6ff93b53bdd5d72b5b3fc4ca48e36852c11a1d7eaa9f940f0327c1a07e459",
+    "launcherSha256":  "026cec0a570b325febd5becd26d5dd05b2ddc9355ec6a8e59cd8bbc9eb69417f"
 }
