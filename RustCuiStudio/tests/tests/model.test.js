@@ -69,6 +69,29 @@ test('shop template keeps its header and close button', () => {
     assert.ok(names.includes('CloseBtn'));
 });
 
+test('template catalog exposes 16 starter templates that all build valid geometry', () => {
+    const catalog = CuiModel.getTemplateCatalog();
+    assert.ok(Array.isArray(catalog));
+    assert.equal(catalog.length, 16);
+    assert.ok(catalog.every(t => t.key && t.title && t.category));
+
+    const keys = catalog.map(t => t.key);
+    assert.equal(new Set(keys).size, 16, 'template keys are unique');
+
+    for (const key of keys) {
+        const roots = CuiModel.createTemplate(key);
+        assert.ok(Array.isArray(roots), `${key}: returns an array`);
+        assert.ok(roots.length >= 1, `${key}: produces at least one root`);
+        assert.ok(roots[0].name, `${key}: root has a name`);
+
+        for (const entry of CuiModel.flattenNodes(roots)) {
+            const n = entry.node;
+            const off = `${n.rect.offsetMin} ${n.rect.offsetMax} ${n.rect.anchorMin} ${n.rect.anchorMax}`;
+            assert.ok(!/NaN|undefined|null/.test(off), `${key}:${n.name} has valid geometry (${off})`);
+        }
+    }
+});
+
 test('importFromRustJson restores a minimal CuiElement list', () => {
     const json = JSON.stringify([
         {

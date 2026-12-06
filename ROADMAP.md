@@ -59,7 +59,7 @@
 - [ ] Настройки проекта: namespace, author, version, permissions, hooks.
 - [ ] Генерация команд и обработчиков из actions/кнопок.
 - [ ] Менеджер ImageLibrary: импорт, ключи, дубликаты, экспорт.
-- [ ] Шаблоны плагинов: Shop, HUD, Menu, Admin Panel, Kit UI.
+- [x] Шаблоны плагинов: 16 starter-шаблонов (Shop, HUD, Menu, Admin, Kit, Bank, VIP, Leaderboard, Teleport, Quests, Craft, Vote, Clan, Notify, Settings, Blank).
 - [ ] Диффы при повторной генерации: не затирать ручные правки без предупреждения.
 - [ ] Unit-тесты на каждый поддерживаемый CUI-компонент.
 

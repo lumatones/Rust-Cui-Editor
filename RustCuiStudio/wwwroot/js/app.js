@@ -2055,24 +2055,27 @@
     // ── Modals (Templates & Import JSON) ──
     function openTemplatesModal() {
         el.modalTitle.textContent = 'Выберите шаблон интерфейса Rust CUI';
-        el.modalBody.innerHTML = `<div class="template-grid">
-            <button class="tpl-card" data-tpl="shop">
-                <strong>🛒 Магазин сервера (Shop UI)</strong>
-                <span>Blur-фон, шапка с балансом, кнопка закрытия, табы, сетка GridLayout с ItemIcon и Tooltip.</span>
-            </button>
-            <button class="tpl-card" data-tpl="menu">
-                <strong>📜 Инфо-меню + Промокод</strong>
-                <span>ScrollView-список правил, InputField с NeedsKeyboard, кнопка активации и кнопка закрытия.</span>
-            </button>
-            <button class="tpl-card" data-tpl="hud">
-                <strong>⏱ HUD-виджет Рейд-блока</strong>
-                <span>Лёгкий угол HUD-а с Blur, акцентной полосой и живым клиентским таймером Countdown.</span>
-            </button>
-            <button class="tpl-card" data-tpl="blank">
-                <strong>▭ Пустая панель (с нуля)</strong>
-                <span>Чистая центрированная панель Overlay с размытием для вашего уникального дизайна.</span>
-            </button>
-        </div>`;
+        const catalog = (typeof M.getTemplateCatalog === 'function') ? M.getTemplateCatalog() : [];
+        if (!catalog.length) {
+            el.modalBody.innerHTML = `<p style="color:var(--text-muted);">Каталог шаблонов недоступен.</p>`;
+            el.modalBackdrop.classList.remove('hidden');
+            return;
+        }
+        const categories = [];
+        for (const t of catalog) {
+            if (!categories.includes(t.category)) categories.push(t.category);
+        }
+        el.modalBody.innerHTML = categories.map(cat => `
+            <div class="tpl-category">
+                <div class="tpl-category-title">${cat}</div>
+                <div class="template-grid">
+                    ${catalog.filter(t => t.category === cat).map(t => `
+                        <button class="tpl-card" data-tpl="${t.key}">
+                            <strong>${t.icon} ${t.title}</strong>
+                            <span>${t.desc}</span>
+                        </button>`).join('')}
+                </div>
+            </div>`).join('');
         el.modalBackdrop.classList.remove('hidden');
         el.modalBody.querySelectorAll('[data-tpl]').forEach(btn => {
             btn.addEventListener('click', () => {

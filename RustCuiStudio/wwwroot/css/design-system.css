@@ -1137,6 +1137,17 @@ body::before {
     box-shadow: 0 16px 34px rgba(0, 0, 0, 0.36);
 }
 
+.tpl-category { margin-bottom: 20px; }
+.tpl-category:last-child { margin-bottom: 0; }
+.tpl-category-title {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: rgba(255, 255, 255, 0.42);
+    margin: 0 0 8px 2px;
+    font-weight: 600;
+}
+
 .context-menu {
     background: rgba(18, 23, 30, 0.98);
     border: 1px solid rgba(255, 255, 255, 0.11);

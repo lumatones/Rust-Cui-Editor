@@ -494,8 +494,126 @@ window.CuiModel = (() => {
         return out;
     }
 
+    // Starter template catalog — single source of truth for the "New project" dialog.
+    // Every entry's `key` must resolve inside createTemplate() below.
+    const TEMPLATE_CATALOG = [
+        { key: 'shop',        category: 'Магазины и экономика', icon: '🛒', title: 'Магазин сервера', desc: 'Blur-фон, шапка с балансом, табы категорий, сетка товаров с ItemIcon и Tooltip.' },
+        { key: 'kit',         category: 'Магазины и экономика', icon: '🎁', title: 'Кит-меню', desc: 'Сетка наборов с иконками, описанием, кулдауном и кнопкой получения.' },
+        { key: 'bank',        category: 'Магазины и экономика', icon: '💰', title: 'Банк / кошелёк', desc: 'Баланс, перевод другому игроку и история последних операций.' },
+        { key: 'vip',         category: 'Магазины и экономика', icon: '👑', title: 'VIP-привилегии', desc: 'Три тарифа с перечнем плюшек и кнопкой покупки.' },
+        { key: 'menu',        category: 'Информация и статус', icon: '📜', title: 'Инфо-меню + промокод', desc: 'ScrollView-список правил, InputField с NeedsKeyboard и кнопка активации.' },
+        { key: 'leaderboard', category: 'Информация и статус', icon: '🏆', title: 'Топ игроков', desc: 'Топ-10 с медалями, никами и статистикой.' },
+        { key: 'notify',      category: 'Информация и статус', icon: '🔔', title: 'Уведомления', desc: 'Стопка toast-уведомлений в углу экрана с типами и цветами.' },
+        { key: 'hud',         category: 'Информация и статус', icon: '⏱', title: 'HUD рейд-блока', desc: 'Лёгкий угол HUD с акцентом и живым клиентским таймером Countdown.' },
+        { key: 'teleport',    category: 'Игровые системы', icon: '🗺️', title: 'Меню телепортов', desc: 'Список локаций с ценой и кнопкой телепортации.' },
+        { key: 'quests',      category: 'Игровые системы', icon: '📋', title: 'Ежедневные задания', desc: 'Список квестов с прогресс-барами и наградой.' },
+        { key: 'craft',       category: 'Игровые системы', icon: '🔧', title: 'Крафт-меню', desc: 'Сетка рецептов с ингредиентами и кнопкой создания.' },
+        { key: 'vote',        category: 'Игровые системы', icon: '🗳️', title: 'Голосование', desc: 'Варианты с прогресс-барами, счётчиком и таймером.' },
+        { key: 'clan',        category: 'Игровые системы', icon: '⚔️', title: 'Кланы и команды', desc: 'Карточка клана, список участников и приглашение.' },
+        { key: 'admin',       category: 'Управление', icon: '🛡️', title: 'Админ-панель', desc: 'Список игроков и действия: кик, бан, мут, телепорт, заморозка.' },
+        { key: 'settings',    category: 'Управление', icon: '⚙️', title: 'Настройки игрока', desc: 'Переключатели, ползунки и поля ввода.' },
+        { key: 'blank',       category: 'Старт', icon: '▭', title: 'Пустая панель', desc: 'Чистая центрированная панель Overlay с размытием для вашего дизайна.' }
+    ];
+
     // Built-in professional starter templates
     function createTemplate(templateKey) {
+        // ── Shared builders used by the newer templates ──
+        const FONT = {
+            bold: 'assets/content/ui/fonts/robotocondensed-bold.ttf',
+            regular: 'assets/content/ui/fonts/robotocondensed-regular.ttf',
+            mono: 'assets/content/ui/fonts/droidsansmono.ttf'
+        };
+        const SPR = 'assets/content/ui/ui.background.rounded.png';
+        const BLUR = 'assets/content/ui/uibackgroundblur.mat';
+        const BLUR_INGAME = 'assets/content/ui/uibackgroundblur-ingamemenu.mat';
+        const DARK = '0.08 0.09 0.11';
+        const CARD = '0.13 0.15 0.19';
+        const ACCENT = '0.80 0.28 0.20';
+        const ACCENT_HI = '0.94 0.34 0.25';
+        const ACCENT_LO = '0.62 0.18 0.12';
+        const GREEN = '0.55 0.78 0.24';
+        const GREEN_HI = '0.64 0.87 0.32';
+        const GREEN_LO = '0.42 0.62 0.16';
+        const BLUE = '0.204 0.596 0.859';
+        const BLUE_HI = '0.30 0.68 0.95';
+        const BLUE_LO = '0.14 0.44 0.68';
+        const GOLD = '0.95 0.77 0.20';
+
+        const R = (anchorMin, anchorMax, offsetMin, offsetMax) => ({
+            anchorMin, anchorMax, offsetMin, offsetMax, rotation: 0, pivot: '0.5 0.5', setParent: '', setTransformIndex: 0
+        });
+        const IMG = (color, extra = {}) => ({
+            enabled: true, color, sprite: SPR, material: '', imageType: 'Sliced', slice: '6 6 6 6',
+            fillCenter: true, ppuMultiplier: 1, fadeIn: 0, ...extra
+        });
+        const TXT = (text, extra = {}) => ({
+            enabled: true, text, fontSize: 14, font: FONT.regular, align: 'MiddleCenter',
+            color: '1 1 1 1', verticalOverflow: 'Truncate', fadeIn: 0, ...extra
+        });
+        const BTN = (color, extra = {}) => ({
+            enabled: true, color, command: '', close: '', sprite: SPR, material: '', imageType: 'Sliced',
+            normalColor: color, highlightedColor: '', pressedColor: '', selectedColor: '',
+            disabledColor: '0.25 0.25 0.28 0.5', colorMultiplier: 1, fadeDuration: 0.1,
+            interactable: true, fadeIn: 0, ...extra
+        });
+        const mkClose = (closeName, name = 'CloseBtn') => createNode('button', {
+            name,
+            rect: R('1 1', '1 1', '-46 -46', '-14 -14'),
+            button: BTN(ACCENT + ' 0.90', { close: closeName, normalColor: ACCENT + ' 0.90', highlightedColor: ACCENT_HI + ' 1', pressedColor: ACCENT_LO + ' 1' }),
+            text: TXT('×', { fontSize: 18, font: FONT.bold })
+        });
+        const mkHeader = (root, title, subtitle = '') => {
+            const h = createNode('panel', {
+                name: 'Header',
+                rect: R('0 1', '1 1', '0 -60', '0 0'),
+                image: IMG(CARD + ' 0.96', { slice: '8 8 8 8' })
+            });
+            h.children.push(createNode('panel', {
+                name: 'HeaderDivider',
+                rect: R('0 0', '1 0', '0 0', '0 2'),
+                image: IMG(ACCENT + ' 0.90', { sprite: '', imageType: 'Simple' })
+            }));
+            h.children.push(createNode('label', {
+                name: 'Title',
+                rect: R('0 0', '1 1', '22 4', '-60 -4'),
+                text: TXT(title, { fontSize: 20, font: FONT.bold, align: 'MiddleLeft' })
+            }));
+            if (subtitle) {
+                h.children.push(createNode('label', {
+                    name: 'Subtitle',
+                    rect: R('0 0', '0.6 1', '22 0', '0 -28'),
+                    text: TXT(subtitle, { fontSize: 11, font: FONT.regular, align: 'MiddleLeft', color: '0.62 0.64 0.70 1' })
+                }));
+            }
+            h.children.push(mkClose(root.name));
+            root.children.push(h);
+            return h;
+        };
+        const mkBar = (name, fillColor, fraction, rect) => {
+            const bar = createNode('panel', {
+                name,
+                rect,
+                image: IMG('0 0 0 0.40', { sprite: '', imageType: 'Simple' })
+            });
+            bar.children.push(createNode('panel', {
+                name: `${name}_Fill`,
+                rect: R('0 0', `${clamp01(fraction)} 1`, '2 2', '-2 -2'),
+                image: IMG(fillColor, { sprite: '', imageType: 'Simple' })
+            }));
+            return bar;
+        };
+        const mkInput = (name, rect, value, command = '') => createNode('input', {
+            name,
+            rect,
+            image: IMG('0.07 0.08 0.10 0.9', { slice: '4 4 4 4' }),
+            input: {
+                enabled: true, text: value, fontSize: 13, font: FONT.regular, align: 'MiddleLeft',
+                color: '1 1 1 1', charsLimit: 64, command, lineType: 'SingleLine', readOnly: false,
+                isPassword: false, needsKeyboard: true, hudMenuInput: false, autofocus: false,
+                placeholderId: '', interactable: true, fadeIn: 0
+            }
+        });
+
         if (templateKey === 'shop') {
             const root = createNode('panel', {
                 name: 'ShopMain',
@@ -746,6 +864,383 @@ window.CuiModel = (() => {
                 text: { enabled: true, text: 'Активировать', fontSize: 14, font: 'assets/content/ui/fonts/robotocondensed-bold.ttf', align: 'MiddleCenter', color: '1 1 1 1', verticalOverflow: 'Truncate', fadeIn: 0 }
             });
             root.children.push(scroll, promoInput, applyBtn);
+            return [root];
+        }
+
+        if (templateKey === 'kit') {
+            const root = createNode('panel', {
+                name: 'KitMenu', layer: 'Overlay', cursorEnabled: true,
+                rect: R('0.5 0.5', '0.5 0.5', '-360 -320', '360 320'),
+                image: IMG(DARK + ' 0.95', { material: BLUR_INGAME, slice: '8 8 8 8' })
+            });
+            mkHeader(root, 'ВЫДАЧА КИТОВ', 'Выберите набор — он появится в вашем инвентаре');
+            const kits = [
+                { name: 'Стартовый', desc: 'Камень, дерево и факел', icon: 'wood', id: -151838493, cd: '24ч' },
+                { name: 'Оружие', desc: 'AK-47 и патроны', icon: 'rifle.ak', id: 1545779598, cd: '48ч' },
+                { name: 'Строитель', desc: 'Ресурсы для постройки базы', icon: 'stones', id: -2099697608, cd: '12ч' },
+                { name: 'Медик', desc: 'Аптечки и шприцы', icon: 'syringe.medical', id: 1079279582, cd: '6ч' },
+                { name: 'Фермер', desc: 'Топливо и удобрения', icon: 'lowgradefuel', id: -946369541, cd: '24ч' },
+                { name: 'Штурмовик', desc: 'Взрывчатка и броня', icon: 'explosive.timed', id: 1248356124, cd: '72ч' }
+            ];
+            const grid = createNode('gridlayout', {
+                name: 'KitGrid',
+                rect: R('0 0', '1 1', '18 18', '-18 -78'),
+                image: IMG('0 0 0 0', { enabled: false, sprite: '', imageType: 'Simple' }),
+                layoutGroup: { enabled: true, mode: 'Grid', spacing: 12, gridSpacing: '12 12', cellSize: '220 210', padding: '0 0 0 0', childAlignment: 'UpperLeft', childControlWidth: false, childControlHeight: false, childForceExpandWidth: false, childForceExpandHeight: false, startCorner: 'UpperLeft', startAxis: 'Horizontal', constraint: 'FixedColumnCount', constraintCount: 3 }
+            });
+            kits.forEach((k, i) => {
+                const card = createNode('panel', { name: `KitCard_${i + 1}`, image: IMG(CARD + ' 0.96') });
+                card.children.push(createNode('itemicon', { name: `KitIcon_${i + 1}`, rect: R('0.5 1', '0.5 1', '-40 -116', '40 -36'), itemIcon: { enabled: true, itemId: k.id, shortname: k.icon, skinId: 0, color: '1 1 1 1', ppuMultiplier: 1, fadeIn: 0 } }));
+                card.children.push(createNode('label', { name: `KitName_${i + 1}`, rect: R('0 1', '1 1', '12 -132', '-12 -106'), text: TXT(k.name, { fontSize: 15, font: FONT.bold }) }));
+                card.children.push(createNode('label', { name: `KitDesc_${i + 1}`, rect: R('0 0.5', '1 0.5', '12 -20', '-12 16'), text: TXT(k.desc, { fontSize: 11, color: '0.70 0.72 0.78 1' }) }));
+                card.children.push(createNode('label', { name: `KitCd_${i + 1}`, rect: R('0 0', '0.52 0', '12 12', '0 32'), text: TXT('Кулдаун ' + k.cd, { fontSize: 11, align: 'MiddleLeft', color: GOLD + ' 1' }) }));
+                card.children.push(createNode('button', { name: `KitClaim_${i + 1}`, rect: R('0.52 0', '1 0', '0 12', '-12 32'), button: BTN(GREEN + ' 1', { command: 'kit.claim ' + k.icon, normalColor: GREEN + ' 1', highlightedColor: GREEN_HI + ' 1', pressedColor: GREEN_LO + ' 1' }), text: TXT('Получить', { fontSize: 13, font: FONT.bold, color: '0.08 0.10 0.06 1' }) }));
+                grid.children.push(card);
+            });
+            root.children.push(grid);
+            return [root];
+        }
+
+        if (templateKey === 'bank') {
+            const root = createNode('panel', {
+                name: 'BankMain', layer: 'Overlay', cursorEnabled: true, keyboardEnabled: true,
+                rect: R('0.5 0.5', '0.5 0.5', '-380 -260', '380 260'),
+                image: IMG(DARK + ' 0.95', { material: BLUR_INGAME, slice: '8 8 8 8' })
+            });
+            mkHeader(root, 'БАНК СЕРВЕРА');
+            root.children.push(createNode('panel', { name: 'BalanceCard', rect: R('0 1', '1 1', '18 -122', '-18 -68'), image: IMG(CARD + ' 0.9') }));
+            root.children.push(createNode('label', { name: 'BalanceTitle', rect: R('0 1', '0.5 1', '34 -122', '0 -68'), text: TXT('ВАШ БАЛАНС', { fontSize: 12, align: 'MiddleLeft', color: '0.62 0.64 0.70 1' }) }));
+            root.children.push(createNode('label', { name: 'BalanceValue', rect: R('0.5 1', '1 1', '0 -122', '-34 -68'), text: TXT('<color=#f2c433>125 000 ₽</color>', { fontSize: 22, font: FONT.bold, align: 'MiddleRight' }) }));
+            root.children.push(mkInput('TransferTarget', R('0 0.5', '0.58 0.5', '18 -48', '0 -6'), '', ''));
+            root.children.push(mkInput('TransferAmount', R('0.58 0.5', '0.82 0.5', '10 -48', '0 -6'), '', ''));
+            root.children.push(createNode('button', { name: 'SendBtn', rect: R('0.82 0.5', '1 0.5', '10 -48', '-18 -6'), button: BTN(BLUE + ' 1', { command: 'bank.transfer', normalColor: BLUE + ' 1', highlightedColor: BLUE_HI + ' 1', pressedColor: BLUE_LO + ' 1' }), text: TXT('Перевести', { fontSize: 13, font: FONT.bold }) }));
+            const hist = createNode('scrollview', { name: 'History', rect: R('0 0', '1 0.5', '18 18', '-18 -66'), image: IMG('0.07 0.08 0.10 0.75'), scrollView: { enabled: true, contentHeight: 260, contentWidth: 0, horizontal: false, vertical: true, movementType: 'Elastic', elasticity: 0.1, inertia: true, decelerationRate: 0.135, scrollSensitivity: 30, scrollbarSize: 5, handleColor: '0.35 0.65 0.90 0.8', highlightColor: '0.5 0.8 1 1', pressedColor: '0.2 0.5 0.8 1', trackColor: '0 0 0 0.25', autoHide: false } });
+            const txs = [
+                { name: 'xX_Shad0w_Xx', amount: '+2 500 ₽', kind: 'in', date: '12:40' },
+                { name: 'Luma', amount: '-1 200 ₽', kind: 'out', date: '11:15' },
+                { name: 'Neo', amount: '+5 000 ₽', kind: 'in', date: '09:02' },
+                { name: 'Reaper', amount: '-750 ₽', kind: 'out', date: 'вчера' }
+            ];
+            txs.forEach((t, i) => {
+                const row = createNode('panel', { name: `TxRow_${i + 1}`, rect: R('0 1', '1 1', `8 ${-40 * (i + 1)}`, `-8 ${-40 * i - 6}`), image: IMG(CARD + ' 0.5') });
+                row.children.push(createNode('label', { name: `TxName_${i + 1}`, rect: R('0 0', '0.6 1', '14 0', '0 0'), text: TXT(t.name, { fontSize: 12, align: 'MiddleLeft', font: FONT.bold }) }));
+                row.children.push(createNode('label', { name: `TxAmt_${i + 1}`, rect: R('0.6 0', '0.84 1', '0 0', '0 0'), text: TXT(t.amount, { fontSize: 12, align: 'MiddleRight', color: t.kind === 'in' ? GREEN + ' 1' : ACCENT_HI + ' 1' }) }));
+                row.children.push(createNode('label', { name: `TxDate_${i + 1}`, rect: R('0.84 0', '1 1', '0 0', '-12 0'), text: TXT(t.date, { fontSize: 11, align: 'MiddleRight', color: '0.55 0.57 0.62 1' }) }));
+                hist.children.push(row);
+            });
+            root.children.push(hist);
+            return [root];
+        }
+
+        if (templateKey === 'vip') {
+            const root = createNode('panel', {
+                name: 'VipStore', layer: 'Overlay', cursorEnabled: true,
+                rect: R('0.5 0.5', '0.5 0.5', '-410 -270', '410 270'),
+                image: IMG(DARK + ' 0.95', { material: BLUR_INGAME, slice: '8 8 8 8' })
+            });
+            mkHeader(root, 'VIP-ПРИВИЛЕГИИ', 'Оформите подписку и получите бонусы');
+            const tiers = [
+                { name: 'BASIC', price: '199 ₽', color: BLUE, hi: BLUE_HI, lo: BLUE_LO, perks: ['2x добыча ресурсов', 'Кит каждые 24 часа', 'Цветной ник в чате'] },
+                { name: 'GOLD', price: '449 ₽', color: GOLD, hi: '1 0.86 0.40', lo: '0.72 0.55 0.08', perks: ['3x добыча ресурсов', 'Кит каждые 12 часов', 'Домашний телепорт', 'Эксклюзивный скин'] },
+                { name: 'ULTIMATE', price: '999 ₽', color: ACCENT, hi: ACCENT_HI, lo: ACCENT_LO, perks: ['5x добыча ресурсов', 'Кит каждые 6 часов', 'Телепорт без отката', 'Уникальный титул', 'Личный магазин'] }
+            ];
+            const centers = [0.176, 0.5, 0.824];
+            tiers.forEach((t, i) => {
+                const c = centers[i];
+                const card = createNode('panel', { name: `Tier_${i + 1}`, rect: R(`${c} 0`, `${c} 1`, '-126.5 18', '126.5 -18'), image: IMG(CARD + ' 0.96') });
+                const head = createNode('panel', { name: `TierHead_${i + 1}`, rect: R('0 1', '1 1', '0 -44', '0 0'), image: IMG(t.color + ' 0.9', { slice: '4 4 4 4' }) });
+                head.children.push(createNode('label', { name: `TierName_${i + 1}`, rect: R('0 0', '1 1', '0 0', '0 0'), text: TXT(t.name, { fontSize: 16, font: FONT.bold }) }));
+                card.children.push(head);
+                card.children.push(createNode('label', { name: `TierPrice_${i + 1}`, rect: R('0 1', '1 1', '0 -88', '0 -52'), text: TXT(t.price + ' / мес', { fontSize: 15, font: FONT.bold, color: GOLD + ' 1' }) }));
+                t.perks.forEach((p, pi) => {
+                    card.children.push(createNode('label', { name: `Perk_${i + 1}_${pi + 1}`, rect: R('0 1', '1 1', `14 ${-120 - pi * 26}`, `-14 ${-140 - pi * 26}`), text: TXT('✓ ' + p, { fontSize: 12, align: 'MiddleLeft', color: '0.82 0.84 0.88 1' }) }));
+                });
+                card.children.push(createNode('button', { name: `TierBuy_${i + 1}`, rect: R('0 0', '1 0', '14 14', '-14 50'), button: BTN(t.color + ' 1', { command: 'vip.buy ' + t.name.toLowerCase(), normalColor: t.color + ' 1', highlightedColor: t.hi + ' 1', pressedColor: t.lo + ' 1' }), text: TXT('Купить', { fontSize: 13, font: FONT.bold }) }));
+                root.children.push(card);
+            });
+            return [root];
+        }
+
+        if (templateKey === 'leaderboard') {
+            const root = createNode('panel', {
+                name: 'Leaderboard', layer: 'Overlay', cursorEnabled: true,
+                rect: R('0.5 0.5', '0.5 0.5', '-320 -310', '320 310'),
+                image: IMG(DARK + ' 0.95', { material: BLUR_INGAME, slice: '8 8 8 8' })
+            });
+            mkHeader(root, 'ТОП ИГРОКОВ', 'Лучшие по рейдам за неделю');
+            const rows = [
+                { name: 'Luma', value: '1 240', medal: GOLD },
+                { name: 'Neo', value: '1 115', medal: '0.80 0.82 0.86' },
+                { name: 'Reaper', value: '980', medal: '0.62 0.44 0.28' },
+                { name: 'xX_Shad0w_Xx', value: '845', medal: '' },
+                { name: 'Toxic', value: '720', medal: '' },
+                { name: 'Warden', value: '610', medal: '' },
+                { name: 'Vortex', value: '540', medal: '' },
+                { name: 'Ghost', value: '480', medal: '' },
+                { name: 'Apex', value: '430', medal: '' },
+                { name: 'Slayer', value: '390', medal: '' }
+            ];
+            rows.forEach((r, i) => {
+                const top = 76 + i * 50;
+                const row = createNode('panel', { name: `RankRow_${i + 1}`, rect: R('0 1', '1 1', `14 ${-top - 44}`, `-14 ${-top}`), image: IMG(i < 3 ? CARD + ' 0.9' : '0.10 0.11 0.14 0.7') });
+                row.children.push(createNode('label', { name: `Rank_${i + 1}`, rect: R('0 0', '0.12 1', '0 0', '0 0'), text: TXT('#' + (i + 1), { fontSize: 15, font: FONT.bold, color: r.medal ? r.medal + ' 1' : '0.55 0.57 0.62 1' }) }));
+                row.children.push(createNode('label', { name: `Player_${i + 1}`, rect: R('0.12 0', '0.72 1', '8 0', '0 0'), text: TXT(r.name, { fontSize: 13, align: 'MiddleLeft', font: i < 3 ? FONT.bold : FONT.regular }) }));
+                row.children.push(createNode('label', { name: `Score_${i + 1}`, rect: R('0.72 0', '1 1', '0 0', '-12 0'), text: TXT(r.value, { fontSize: 13, align: 'MiddleRight', font: FONT.bold, color: GOLD + ' 1' }) }));
+                root.children.push(row);
+            });
+            return [root];
+        }
+
+        if (templateKey === 'notify') {
+            const root = createNode('panel', {
+                name: 'NotificationStack', layer: 'Hud', cursorEnabled: false,
+                rect: R('1 1', '1 1', '-360 -324', '-24 -24'),
+                image: IMG('0 0 0 0', { enabled: false, sprite: '', imageType: 'Simple' })
+            });
+            const notes = [
+                { title: 'РЕЙД НАЧАЛСЯ', body: 'Вражеский отряд атакует вашу базу!', color: ACCENT },
+                { title: 'Сервер перезапускается', body: 'Через 5 минут. Сохраните лут.', color: BLUE },
+                { title: 'Ежедневная награда', body: 'Заберите 500 ₽ в банке.', color: GREEN }
+            ];
+            notes.forEach((n, i) => {
+                const top = i * 92;
+                const card = createNode('panel', { name: `Toast_${i + 1}`, rect: R('1 1', '1 1', `-336 ${-top - 84}`, `0 ${-top}`), image: IMG(DARK + ' 0.94', { slice: '6 6 6 6' }) });
+                card.children.push(createNode('panel', { name: `ToastAccent_${i + 1}`, rect: R('0 0', '0 1', '0 0', '5 0'), image: IMG(n.color + ' 1', { sprite: '', imageType: 'Simple' }) }));
+                card.children.push(createNode('label', { name: `ToastTitle_${i + 1}`, rect: R('0 1', '1 1', '18 -44', '-14 -14'), text: TXT(n.title, { fontSize: 14, font: FONT.bold, align: 'MiddleLeft' }) }));
+                card.children.push(createNode('label', { name: `ToastBody_${i + 1}`, rect: R('0 0', '1 0.6', '18 8', '-14 2'), text: TXT(n.body, { fontSize: 12, align: 'UpperLeft', verticalOverflow: 'Overflow', color: '0.75 0.77 0.82 1' }) }));
+                root.children.push(card);
+            });
+            return [root];
+        }
+
+        if (templateKey === 'teleport') {
+            const root = createNode('panel', {
+                name: 'TeleportMenu', layer: 'Overlay', cursorEnabled: true,
+                rect: R('0.5 0.5', '0.5 0.5', '-340 -280', '340 280'),
+                image: IMG(DARK + ' 0.95', { material: BLUR_INGAME, slice: '8 8 8 8' })
+            });
+            mkHeader(root, 'ТЕЛЕПОРТЫ', 'Мгновенное перемещение по карте');
+            const spots = [
+                { name: 'Дом', cost: '0 ₽', color: GREEN, icon: '🏠' },
+                { name: 'Зона шопа', cost: '250 ₽', color: BLUE, icon: '🛒' },
+                { name: 'Арена PvP', cost: '500 ₽', color: ACCENT, icon: '⚔' },
+                { name: 'Аэродром', cost: '300 ₽', color: GOLD, icon: '🛫' },
+                { name: 'Торговый форпост', cost: '150 ₽', color: BLUE, icon: '🏪' },
+                { name: 'Стартовая зона', cost: '0 ₽', color: GREEN, icon: '📍' }
+            ];
+            spots.forEach((s, i) => {
+                const top = 74 + i * 66;
+                const row = createNode('panel', { name: `Spot_${i + 1}`, rect: R('0 1', '1 1', `16 ${-top - 56}`, `-16 ${-top}`), image: IMG(CARD + ' 0.9') });
+                row.children.push(createNode('label', { name: `SpotIcon_${i + 1}`, rect: R('0 0', '0.14 1', '0 0', '0 0'), text: TXT(s.icon, { fontSize: 22 }) }));
+                row.children.push(createNode('label', { name: `SpotName_${i + 1}`, rect: R('0.14 0', '0.62 1', '10 0', '0 0'), text: TXT(s.name, { fontSize: 14, align: 'MiddleLeft', font: FONT.bold }) }));
+                row.children.push(createNode('label', { name: `SpotCost_${i + 1}`, rect: R('0.62 0', '0.8 1', '0 0', '0 0'), text: TXT(s.cost, { fontSize: 13, align: 'MiddleRight', color: GOLD + ' 1' }) }));
+                row.children.push(createNode('button', { name: `SpotGo_${i + 1}`, rect: R('0.8 0', '1 1', '6 12', '-12 -12'), button: BTN(s.color + ' 1', { command: 'tp.go ' + s.name, normalColor: s.color + ' 1', highlightedColor: s.color + ' 1', pressedColor: '0.4 0.4 0.4 1' }), text: TXT('Перейти', { fontSize: 12, font: FONT.bold }) }));
+                root.children.push(row);
+            });
+            return [root];
+        }
+
+        if (templateKey === 'quests') {
+            const root = createNode('panel', {
+                name: 'QuestsPanel', layer: 'Overlay', cursorEnabled: true,
+                rect: R('0.5 0.5', '0.5 0.5', '-390 -300', '390 300'),
+                image: IMG(DARK + ' 0.95', { material: BLUR_INGAME, slice: '8 8 8 8' })
+            });
+            mkHeader(root, 'ЕЖЕДНЕВНЫЕ ЗАДАНИЯ', 'Обновятся через 04:12:33');
+            const quests = [
+                { name: 'Добыть 500 камня', progress: 0.7, reward: '250 ₽', done: false },
+                { name: 'Убить 10 игроков', progress: 0.4, reward: '500 ₽', done: false },
+                { name: 'Собрать 50 древесины', progress: 1, reward: '150 ₽', done: true },
+                { name: 'Посетить Аэродром', progress: 0.15, reward: '300 ₽', done: false },
+                { name: 'Скрафтить 5 аптечек', progress: 0, reward: '200 ₽', done: false }
+            ];
+            quests.forEach((q, i) => {
+                const top = 74 + i * 88;
+                const card = createNode('panel', { name: `Quest_${i + 1}`, rect: R('0 1', '1 1', `16 ${-top - 76}`, `-16 ${-top}`), image: IMG(CARD + ' 0.9') });
+                card.children.push(createNode('label', { name: `QuestName_${i + 1}`, rect: R('0 1', '0.7 1', '16 -34', '0 -8'), text: TXT(q.name, { fontSize: 14, align: 'MiddleLeft', font: FONT.bold }) }));
+                card.children.push(createNode('label', { name: `QuestReward_${i + 1}`, rect: R('0.7 1', '1 1', '0 -34', '-16 -8'), text: TXT(q.reward, { fontSize: 13, align: 'MiddleRight', color: GOLD + ' 1' }) }));
+                card.children.push(mkBar(`QuestBar_${i + 1}`, q.done ? GREEN : BLUE, q.progress, R('0 0', '0.72 0', '16 16', '-10 34')));
+                card.children.push(createNode('label', { name: `QuestPct_${i + 1}`, rect: R('0.72 0', '0.82 0', '0 16', '0 34'), text: TXT(Math.round(q.progress * 100) + '%', { fontSize: 12, align: 'MiddleRight', color: '0.62 0.64 0.70 1' }) }));
+                card.children.push(createNode('button', { name: `QuestClaim_${i + 1}`, rect: R('0.82 0', '1 0', '4 12', '-16 38'), button: BTN(q.done ? GREEN + ' 1' : '0.24 0.26 0.30 1', { command: 'quest.claim ' + (i + 1), interactable: q.done, normalColor: q.done ? GREEN + ' 1' : '0.24 0.26 0.30 1', highlightedColor: q.done ? GREEN_HI + ' 1' : '0.30 0.33 0.38 1', pressedColor: q.done ? GREEN_LO + ' 1' : '0.18 0.20 0.24 1' }), text: TXT(q.done ? 'Забрать' : 'В процессе', { fontSize: 12, font: FONT.bold }) }));
+                root.children.push(card);
+            });
+            return [root];
+        }
+
+        if (templateKey === 'craft') {
+            const root = createNode('panel', {
+                name: 'CraftMenu', layer: 'Overlay', cursorEnabled: true,
+                rect: R('0.5 0.5', '0.5 0.5', '-430 -300', '430 300'),
+                image: IMG(DARK + ' 0.95', { material: BLUR_INGAME, slice: '8 8 8 8' })
+            });
+            mkHeader(root, 'КРАФТ', 'Создание предметов');
+            const recipes = [
+                { name: 'Медицинский шприц', cost: '3 ткани + 1 металл', icon: 'syringe.medical', id: 1079279582 },
+                { name: 'Аптечка', cost: '2 шприца + 1 ткань', icon: 'largemedkit', id: 254522515 },
+                { name: 'Бинт', cost: '2 ткани', icon: 'bandage', id: -2072273936 },
+                { name: 'Взрывчатка C4', cost: '100 серы + 20 МВК', icon: 'explosive.timed', id: 1248356124 },
+                { name: 'МВК', cost: '10 руды + 2 угля', icon: 'metal.refined', id: 317398316 },
+                { name: 'АК-47', cost: '30 МВК + 5 дерева', icon: 'rifle.ak', id: 1545779598 },
+                { name: 'Топливо', cost: '1 нефть + 1 дерево', icon: 'lowgradefuel', id: -946369541 },
+                { name: 'Металлическая руда', cost: '1 кирка + 1 камень', icon: 'metal.ore', id: -4031221 }
+            ];
+            const grid = createNode('gridlayout', {
+                name: 'RecipeGrid',
+                rect: R('0 0', '1 1', '18 18', '-18 -78'),
+                image: IMG('0 0 0 0', { enabled: false, sprite: '', imageType: 'Simple' }),
+                layoutGroup: { enabled: true, mode: 'Grid', spacing: 12, gridSpacing: '12 12', cellSize: '196 200', padding: '0 0 0 0', childAlignment: 'UpperLeft', childControlWidth: false, childControlHeight: false, childForceExpandWidth: false, childForceExpandHeight: false, startCorner: 'UpperLeft', startAxis: 'Horizontal', constraint: 'FixedColumnCount', constraintCount: 4 }
+            });
+            recipes.forEach((r, i) => {
+                const card = createNode('panel', { name: `Recipe_${i + 1}`, image: IMG(CARD + ' 0.96') });
+                card.children.push(createNode('itemicon', { name: `RecipeIcon_${i + 1}`, rect: R('0.5 1', '0.5 1', '-36 -104', '36 -32'), itemIcon: { enabled: true, itemId: r.id, shortname: r.icon, skinId: 0, color: '1 1 1 1', ppuMultiplier: 1, fadeIn: 0 } }));
+                card.children.push(createNode('label', { name: `RecipeName_${i + 1}`, rect: R('0 1', '1 1', '10 -128', '-10 -106'), text: TXT(r.name, { fontSize: 13, font: FONT.bold }) }));
+                card.children.push(createNode('label', { name: `RecipeCost_${i + 1}`, rect: R('0 0', '1 0', '10 44', '-10 78'), text: TXT(r.cost, { fontSize: 11, color: '0.72 0.74 0.80 1' }) }));
+                card.children.push(createNode('button', { name: `RecipeCraft_${i + 1}`, rect: R('0 0', '1 0', '10 10', '-10 44'), button: BTN(GREEN + ' 1', { command: 'craft.make ' + r.icon, normalColor: GREEN + ' 1', highlightedColor: GREEN_HI + ' 1', pressedColor: GREEN_LO + ' 1' }), text: TXT('Создать', { fontSize: 12, font: FONT.bold, color: '0.08 0.10 0.06 1' }) }));
+                grid.children.push(card);
+            });
+            root.children.push(grid);
+            return [root];
+        }
+
+        if (templateKey === 'vote') {
+            const root = createNode('panel', {
+                name: 'VotePanel', layer: 'Overlay', cursorEnabled: true,
+                rect: R('0.5 0.5', '0.5 0.5', '-350 -240', '350 240'),
+                image: IMG(DARK + ' 0.95', { material: BLUR_INGAME, slice: '8 8 8 8' })
+            });
+            mkHeader(root, 'ГОЛОСОВАНИЕ: КАРТА', 'Следующая карта после вайпа');
+            root.children.push(createNode('countdown', { name: 'VoteTimer', rect: R('1 1', '1 1', '-146 -46', '-62 -14'), text: TXT('00:30', { fontSize: 16, font: FONT.mono, color: GOLD + ' 1' }), countdown: { enabled: true, startTime: 30, endTime: 0, step: -1, interval: 1, timerFormat: 'MinutesSeconds', numberFormat: '', destroyIfDone: false, command: 'vote.end', fadeIn: 0 } }));
+            const maps = [
+                { name: 'Procedural Map 4500', votes: 14, color: BLUE },
+                { name: 'Barren 3000', votes: 9, color: GREEN },
+                { name: 'HapisIsland', votes: 6, color: GOLD }
+            ];
+            const total = 29;
+            maps.forEach((m, i) => {
+                const top = 74 + i * 86;
+                const card = createNode('panel', { name: `MapOption_${i + 1}`, rect: R('0 1', '1 1', `16 ${-top - 74}`, `-16 ${-top}`), image: IMG(CARD + ' 0.9') });
+                card.children.push(createNode('label', { name: `MapName_${i + 1}`, rect: R('0 0', '1 0', '16 40', '-16 64'), text: TXT(m.name, { fontSize: 14, align: 'MiddleLeft', font: FONT.bold }) }));
+                card.children.push(createNode('label', { name: `MapVotes_${i + 1}`, rect: R('0 0', '1 0', '16 14', '-16 38'), text: TXT(m.votes + ' голосов', { fontSize: 11, align: 'MiddleLeft', color: '0.62 0.64 0.70 1' }) }));
+                card.children.push(mkBar(`MapBar_${i + 1}`, m.color, m.votes / total, R('0 0', '0.82 0', '16 10', '-8 22')));
+                card.children.push(createNode('button', { name: `MapVote_${i + 1}`, rect: R('0.82 0', '1 0', '6 10', '-16 38'), button: BTN(m.color + ' 1', { command: 'vote.map ' + (i + 1), normalColor: m.color + ' 1', highlightedColor: m.color + ' 1', pressedColor: '0.4 0.4 0.4 1' }), text: TXT('Голос', { fontSize: 12, font: FONT.bold }) }));
+                root.children.push(card);
+            });
+            return [root];
+        }
+
+        if (templateKey === 'clan') {
+            const root = createNode('panel', {
+                name: 'ClanPanel', layer: 'Overlay', cursorEnabled: true, keyboardEnabled: true,
+                rect: R('0.5 0.5', '0.5 0.5', '-360 -280', '360 280'),
+                image: IMG(DARK + ' 0.95', { material: BLUR_INGAME, slice: '8 8 8 8' })
+            });
+            mkHeader(root, 'КЛАНЫ И КОМАНДЫ');
+            root.children.push(createNode('panel', { name: 'ClanInfo', rect: R('0 1', '1 1', '18 -132', '-18 -70'), image: IMG(CARD + ' 0.9') }));
+            root.children.push(createNode('label', { name: 'ClanName', rect: R('0 1', '0.6 1', '32 -132', '0 -80'), text: TXT('[RUST] Империя', { fontSize: 17, align: 'MiddleLeft', font: FONT.bold, color: GOLD + ' 1' }) }));
+            root.children.push(createNode('label', { name: 'ClanMeta', rect: R('0.6 1', '1 1', '0 -132', '-32 -80'), text: TXT('Уровень 4 · 12/15', { fontSize: 12, align: 'MiddleRight', color: '0.70 0.72 0.78 1' }) }));
+            const roster = createNode('scrollview', { name: 'Roster', rect: R('0 0', '1 1', '18 72', '-18 -140'), image: IMG('0.07 0.08 0.10 0.75'), scrollView: { enabled: true, contentHeight: 380, contentWidth: 0, horizontal: false, vertical: true, movementType: 'Elastic', elasticity: 0.1, inertia: true, decelerationRate: 0.135, scrollSensitivity: 30, scrollbarSize: 5, handleColor: '0.35 0.65 0.90 0.8', highlightColor: '0.5 0.8 1 1', pressedColor: '0.2 0.5 0.8 1', trackColor: '0 0 0 0.25', autoHide: false } });
+            const members = [
+                { name: 'Luma', role: 'Лидер', color: GOLD },
+                { name: 'Neo', role: 'Офицер', color: BLUE },
+                { name: 'Reaper', role: 'Участник', color: '' },
+                { name: 'Toxic', role: 'Участник', color: '' },
+                { name: 'Ghost', role: 'Участник', color: '' },
+                { name: 'Apex', role: 'Участник', color: '' },
+                { name: 'Vortex', role: 'Участник', color: '' },
+                { name: 'Warden', role: 'Участник', color: '' }
+            ];
+            members.forEach((m, i) => {
+                const row = createNode('panel', { name: `Member_${i + 1}`, rect: R('0 1', '1 1', `8 ${-40 * (i + 1)}`, `-8 ${-40 * i - 6}`), image: IMG(CARD + ' 0.5') });
+                row.children.push(createNode('label', { name: `MemberName_${i + 1}`, rect: R('0 0', '0.6 1', '14 0', '0 0'), text: TXT(m.name, { fontSize: 12, align: 'MiddleLeft', font: FONT.bold }) }));
+                row.children.push(createNode('label', { name: `MemberRole_${i + 1}`, rect: R('0.6 0', '1 1', '0 0', '-12 0'), text: TXT(m.role, { fontSize: 12, align: 'MiddleRight', color: m.color ? m.color + ' 1' : '0.62 0.64 0.70 1' }) }));
+                roster.children.push(row);
+            });
+            root.children.push(roster);
+            root.children.push(mkInput('InviteInput', R('0 0', '0.74 0', '18 18', '0 66'), '', ''));
+            root.children.push(createNode('button', { name: 'InviteBtn', rect: R('0.74 0', '1 0', '10 18', '-18 66'), button: BTN(BLUE + ' 1', { command: 'clan.invite', normalColor: BLUE + ' 1', highlightedColor: BLUE_HI + ' 1', pressedColor: BLUE_LO + ' 1' }), text: TXT('Пригласить', { fontSize: 13, font: FONT.bold }) }));
+            return [root];
+        }
+
+        if (templateKey === 'admin') {
+            const root = createNode('panel', {
+                name: 'AdminPanel', layer: 'Overlay', cursorEnabled: true, keyboardEnabled: true,
+                rect: R('0.5 0.5', '0.5 0.5', '-450 -320', '450 320'),
+                image: IMG(DARK + ' 0.95', { material: BLUR_INGAME, slice: '8 8 8 8' })
+            });
+            mkHeader(root, 'ПАНЕЛЬ АДМИНИСТРАТОРА');
+            const list = createNode('scrollview', { name: 'PlayerList', rect: R('0 0', '0.46 1', '18 74', '-2 -18'), image: IMG('0.07 0.08 0.10 0.75'), scrollView: { enabled: true, contentHeight: 620, contentWidth: 0, horizontal: false, vertical: true, movementType: 'Elastic', elasticity: 0.1, inertia: true, decelerationRate: 0.135, scrollSensitivity: 30, scrollbarSize: 5, handleColor: '0.35 0.65 0.90 0.8', highlightColor: '0.5 0.8 1 1', pressedColor: '0.2 0.5 0.8 1', trackColor: '0 0 0 0.25', autoHide: false } });
+            const players = [
+                { name: 'Luma', status: 'Онлайн', color: GREEN },
+                { name: 'xX_Shad0w_Xx', status: 'Онлайн', color: GREEN },
+                { name: 'Neo', status: 'Онлайн', color: GREEN },
+                { name: 'Reaper', status: 'AFK', color: GOLD },
+                { name: 'Toxic', status: 'Онлайн', color: GREEN },
+                { name: 'Ghost', status: 'Оффлайн', color: '0.5 0.5 0.52' },
+                { name: 'Apex', status: 'Онлайн', color: GREEN },
+                { name: 'Vortex', status: 'Оффлайн', color: '0.5 0.5 0.52' },
+                { name: 'Warden', status: 'Онлайн', color: GREEN },
+                { name: 'Slayer', status: 'AFK', color: GOLD },
+                { name: 'Nomad', status: 'Онлайн', color: GREEN },
+                { name: 'Blitz', status: 'Оффлайн', color: '0.5 0.5 0.52' }
+            ];
+            players.forEach((p, i) => {
+                const row = createNode('panel', { name: `PlayerRow_${i + 1}`, rect: R('0 1', '1 1', `6 ${-40 * (i + 1)}`, `-6 ${-40 * i - 6}`), image: IMG(CARD + ' 0.9') });
+                row.children.push(createNode('label', { name: `PlayerName_${i + 1}`, rect: R('0 0', '0.68 1', '14 0', '0 0'), text: TXT(p.name, { fontSize: 12, align: 'MiddleLeft', font: FONT.bold }) }));
+                row.children.push(createNode('label', { name: `PlayerStatus_${i + 1}`, rect: R('0.68 0', '1 1', '0 0', '-12 0'), text: TXT(p.status, { fontSize: 11, align: 'MiddleRight', color: p.color + ' 1' }) }));
+                list.children.push(row);
+            });
+            root.children.push(list);
+            const actions = createNode('panel', { name: 'ActionsPanel', rect: R('0.46 0', '1 1', '12 74', '-18 -18'), image: IMG('0.07 0.08 0.10 0.55') });
+            actions.children.push(createNode('label', { name: 'SelectedPlayer', rect: R('0 1', '1 1', '18 -44', '-18 -12'), text: TXT('Выбран: Luma', { fontSize: 14, font: FONT.bold, align: 'MiddleLeft', color: GOLD + ' 1' }) }));
+            const acts = [
+                { name: 'Кикнуть', color: ACCENT, cmd: 'admin.kick' },
+                { name: 'Забанить', color: ACCENT, cmd: 'admin.ban' },
+                { name: 'Замутить', color: GOLD, cmd: 'admin.mute' },
+                { name: 'Телепорт к себе', color: BLUE, cmd: 'admin.tphere' },
+                { name: 'Заморозить', color: BLUE, cmd: 'admin.freeze' },
+                { name: 'Выдать предмет', color: GREEN, cmd: 'admin.give' }
+            ];
+            acts.forEach((a, i) => {
+                const top = 54 + i * 50;
+                actions.children.push(createNode('button', { name: `Action_${i + 1}`, rect: R('0 1', '1 1', `16 ${-top - 40}`, `-16 ${-top}`), button: BTN(a.color + ' 1', { command: a.cmd, normalColor: a.color + ' 1', highlightedColor: a.color + ' 1', pressedColor: '0.4 0.4 0.4 1' }), text: TXT(a.name, { fontSize: 13, font: FONT.bold }) }));
+            });
+            root.children.push(actions);
+            root.children.push(mkInput('SearchInput', R('0 0', '0.46 0', '18 18', '-2 66'), '', ''));
+            root.children.push(createNode('button', { name: 'RefreshBtn', rect: R('0.46 0', '1 0', '12 18', '-18 66'), button: BTN(BLUE + ' 1', { command: 'admin.refresh', normalColor: BLUE + ' 1', highlightedColor: BLUE_HI + ' 1', pressedColor: BLUE_LO + ' 1' }), text: TXT('Обновить список', { fontSize: 13, font: FONT.bold }) }));
+            return [root];
+        }
+
+        if (templateKey === 'settings') {
+            const root = createNode('panel', {
+                name: 'SettingsPanel', layer: 'Overlay', cursorEnabled: true, keyboardEnabled: true,
+                rect: R('0.5 0.5', '0.5 0.5', '-350 -260', '350 260'),
+                image: IMG(DARK + ' 0.95', { material: BLUR_INGAME, slice: '8 8 8 8' })
+            });
+            mkHeader(root, 'НАСТРОЙКИ', 'Персональные настройки интерфейса');
+            const toggles = [
+                { name: 'Показывать HUD', on: true },
+                { name: 'Звук уведомлений', on: true },
+                { name: 'Автопринятие приглашений', on: false },
+                { name: 'Скрывать чат в бою', on: false },
+                { name: 'Компактный инвентарь', on: true }
+            ];
+            toggles.forEach((t, i) => {
+                const top = 74 + i * 52;
+                const row = createNode('panel', { name: `Setting_${i + 1}`, rect: R('0 1', '1 1', `16 ${-top - 44}`, `-16 ${-top}`), image: IMG(CARD + ' 0.7') });
+                row.children.push(createNode('label', { name: `SettingName_${i + 1}`, rect: R('0 0', '0.7 1', '16 0', '0 0'), text: TXT(t.name, { fontSize: 13, align: 'MiddleLeft', font: FONT.bold }) }));
+                row.children.push(createNode('button', { name: `SettingToggle_${i + 1}`, rect: R('0.7 0', '1 1', '0 10', '-16 -10'), button: BTN(t.on ? GREEN + ' 1' : '0.24 0.26 0.30 1', { command: 'settings.toggle ' + (i + 1), normalColor: t.on ? GREEN + ' 1' : '0.24 0.26 0.30 1', highlightedColor: t.on ? GREEN_HI + ' 1' : '0.30 0.33 0.38 1', pressedColor: t.on ? GREEN_LO + ' 1' : '0.18 0.20 0.24 1' }), text: TXT(t.on ? 'ВКЛ' : 'ВЫКЛ', { fontSize: 12, font: FONT.bold, color: t.on ? '0.08 0.10 0.06 1' : '0.75 0.77 0.82 1' }) }));
+                root.children.push(row);
+            });
+            const volRow = createNode('panel', { name: 'VolumeSetting', rect: R('0 1', '1 1', '16 -384', '-16 -336'), image: IMG(CARD + ' 0.7') });
+            volRow.children.push(createNode('label', { name: 'VolumeLabel', rect: R('0 0', '0.3 1', '16 0', '0 0'), text: TXT('Громкость', { fontSize: 13, align: 'MiddleLeft', font: FONT.bold }) }));
+            volRow.children.push(mkBar('VolumeBar', BLUE, 0.65, R('0.3 0.5', '0.72 0.5', '0 -4', '-12 4')));
+            volRow.children.push(createNode('label', { name: 'VolumeValue', rect: R('0.72 0', '1 1', '0 0', '-16 0'), text: TXT('65%', { fontSize: 13, align: 'MiddleRight', font: FONT.mono, color: BLUE_HI + ' 1' }) }));
+            root.children.push(volRow);
+            const nickRow = createNode('panel', { name: 'NickSetting', rect: R('0 1', '1 1', '16 -442', '-16 -394'), image: IMG(CARD + ' 0.7') });
+            nickRow.children.push(createNode('label', { name: 'NickLabel', rect: R('0 0', '0.3 1', '16 0', '0 0'), text: TXT('Никнейм', { fontSize: 13, align: 'MiddleLeft', font: FONT.bold }) }));
+            nickRow.children.push(mkInput('NickInput', R('0.3 0', '1 1', '0 8', '-16 -8'), 'Luma', 'settings.nick'));
+            root.children.push(nickRow);
+            root.children.push(createNode('button', { name: 'SaveSettings', rect: R('0 0', '1 0', '16 20', '-16 68'), button: BTN(GREEN + ' 1', { command: 'settings.save', normalColor: GREEN + ' 1', highlightedColor: GREEN_HI + ' 1', pressedColor: GREEN_LO + ' 1' }), text: TXT('Сохранить настройки', { fontSize: 14, font: FONT.bold, color: '0.08 0.10 0.06 1' }) }));
             return [root];
         }
 
@@ -1045,6 +1540,7 @@ window.CuiModel = (() => {
         removeNode,
         flattenNodes,
         createTemplate,
+        getTemplateCatalog: () => TEMPLATE_CATALOG.map(t => ({ ...t })),
         importFromRustJson
     };
 })();
