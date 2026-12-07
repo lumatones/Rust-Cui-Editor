@@ -475,12 +475,16 @@ public partial class App : Application
 
     private static string? ShowSaveDialog(SaveFileRequest? req)
     {
+        string initialDir = req?.InitialDirectory;
+        if (string.IsNullOrWhiteSpace(initialDir) || !Directory.Exists(initialDir))
+            initialDir = GetProjectsDir();
+
         var dlg = new SaveFileDialog
         {
             FileName = req?.DefaultFileName ?? "MyRustPluginUI",
             Filter = req?.Filter ?? "All Files (*.*)|*.*",
             Title = req?.Title ?? "Сохранить файл",
-            InitialDirectory = GetProjectsDir()
+            InitialDirectory = initialDir
         };
         if (dlg.ShowDialog() == true)
         {
@@ -827,7 +831,7 @@ public partial class App : Application
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
-    private sealed record SaveFileRequest(string? DefaultFileName, string? Filter, string? Title, string? Content);
+    private sealed record SaveFileRequest(string? DefaultFileName, string? Filter, string? Title, string? Content, string? InitialDirectory);
     private sealed record OpenFileRequest(string? Filter, string? Title);
     private sealed record ClipboardRequest(string? Text);
 }

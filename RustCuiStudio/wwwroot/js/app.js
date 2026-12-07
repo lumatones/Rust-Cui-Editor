@@ -843,7 +843,7 @@
     function addElement(kind, extraOverrides = {}) {
         pushHistory('Добавление элемента');
         const existingCount = M.flattenNodes(state.roots).length + 1;
-        const baseName = M.createNode(kind).name + '_' + existingCount;
+        const baseName = (getSettings().autoNamePrefix || '') + M.createNode(kind).name + '_' + existingCount;
         const newNode = M.createNode(kind, { name: baseName, ...extraOverrides });
 
         const selected = state.selectedId ? M.findNode(state.roots, state.selectedId) : null;
@@ -883,7 +883,7 @@
 
         pushHistory();
         const existingCount = M.flattenNodes(state.roots).length + 1;
-        const baseName = M.createNode(kind).name + '_' + existingCount;
+        const baseName = (getSettings().autoNamePrefix || '') + M.createNode(kind).name + '_' + existingCount;
         const newNode = M.createNode(kind, { name: baseName });
 
         const [oMinX, oMinY] = M.parseVec2(newNode.rect.offsetMin, 0, 0);
@@ -1135,6 +1135,9 @@
         const info = state.analysis?.byNodeId?.get(node.id);
 
         const rootNames = state.roots.map(r => r.name);
+        const panelNames = M.flattenNodes(state.roots)
+            .filter(n => ['panel', 'scrollview', 'hlayout', 'vlayout', 'gridlayout'].includes(n.kind))
+            .map(n => n.name);
 
         let html = '';
 
@@ -1271,8 +1274,8 @@
                     <div class="insp-field"><label>Command (при клике)</label><input class="insp-input" placeholder="shop.buy 1" data-bind="button.command" value="${escAttr(node.button.command || '')}" /></div>
                     <div class="insp-field">
                         <label>Close (закрыть панель)</label>
-                        <input class="insp-input" list="rootNamesList" placeholder="Имя панели" data-bind="button.close" value="${escAttr(node.button.close || '')}" />
-                        <datalist id="rootNamesList">${rootNames.map(n => `<option value="${escAttr(n)}"></option>`).join('')}</datalist>
+                        <input class="insp-input" list="closeNamesList_${node.id}" placeholder="Имя панели" data-bind="button.close" value="${escAttr(node.button.close || '')}" />
+                        <datalist id="closeNamesList_${node.id}">${panelNames.map(n => `<option value="${escAttr(n)}"></option>`).join('')}</datalist>
                     </div>
                 </div>
                 <div class="insp-row">
@@ -2320,6 +2323,52 @@
     }
 
     // ── Modals (Templates & Import JSON) ──
+    function getSettings() {
+        try { return JSON.parse(localStorage.getItem('rcs_settings') || '{}'); } catch { return {}; }
+    }
+    function saveSettings(s) { localStorage.setItem('rcs_settings', JSON.stringify(s)); }
+
+    function showSettings() {
+        const s = getSettings();
+        el.modalTitle.textContent = 'Настройки редактора';
+        el.modalBody.innerHTML = `
+            <p style="margin-top:0;color:var(--text-muted);">Настройки сохраняются локально в браузере.</p>
+            <label style="font-size:11px;color:var(--text-muted);">Префикс авто-имён новых элементов</label>
+            <input type="text" id="setPrefix" class="search-input" placeholder="Например: UI_" value="${escapeHtml(s.autoNamePrefix || '')}" />
+            <label style="font-size:11px;color:var(--text-muted);display:block;margin-top:10px;">Папка для сохранения плагина (.cs)</label>
+            <input type="text" id="setSaveFolder" class="search-input" placeholder="Пустая = папка Projects" value="${escapeHtml(s.saveFolder || '')}" />
+            <div style="margin-top:14px;display:flex;justify-content:flex-end;gap:8px;">
+                <button class="tb-btn" id="btnSettingsCancel">Отмена</button>
+                <button class="tb-primary-btn" id="btnSettingsSave">Сохранить</button>
+            </div>`;
+        el.modalBackdrop.classList.remove('hidden');
+        document.getElementById('btnSettingsCancel').addEventListener('click', closeModal);
+        document.getElementById('btnSettingsSave').addEventListener('click', () => {
+            saveSettings({
+                autoNamePrefix: document.getElementById('setPrefix').value.trim(),
+                saveFolder: document.getElementById('setSaveFolder').value.trim()
+            });
+            closeModal();
+            toast('Настройки сохранены');
+        });
+    }
+
+    function showTutorial() {
+        el.modalTitle.textContent = 'Краткий гайд по Rust CUI';
+        el.modalDialog.classList.add('modal-wide');
+        el.modalBody.innerHTML = `
+            <div style="display:flex;flex-direction:column;gap:10px;max-height:62vh;overflow:auto;padding-right:4px;">
+                <div class="ad-card"><strong>Что такое CUI</strong><div style="color:var(--text-muted);margin-top:3px;">CUI (Client UI) — интерфейс, который сервер рисует прямо в клиенте Rust. Каждый элемент — <code>CuiElement</code> с именем, родителем и набором компонентов (Image, Text, Button, RectTransform…).</div></div>
+                <div class="ad-card"><strong>Слои и иерархия</strong><div style="color:var(--text-muted);margin-top:3px;">В дереве слева порядок сверху-вниз = порядок отрисовки. Перетаскивайте слой на верхнюю/нижнюю треть другого, чтобы поменять порядок, или в середину — чтобы сделать его дочерним (вложить внутрь).</div></div>
+                <div class="ad-card"><strong>RectTransform: Anchor и Offset</strong><div style="color:var(--text-muted);margin-top:3px;"><b>Anchor</b> (якорь) — к какой точке родителя привязан элемент (0..1 по X и Y). <b>Offset</b> — смещение в пикселях от якоря. Кнопки «Figma Привязка» в инспекторе двигают/растягивают элемент по родителю.</div></div>
+                <div class="ad-card"><strong>Спрайты и ImageType</strong><div style="color:var(--text-muted);margin-top:3px;"><b>Sprite</b> — картинка фона (из стандартных UI-текстур Rust). <b>ImageType</b>: <code>Simple</code> (обычная), <code>Sliced</code> (9-slice, растягивается без искажения углов), <code>Tiled</code> (повтор), <code>Filled</code> (заливка).</div></div>
+                <div class="ad-card"><strong>Кнопка: Command / Close / Tab</strong><div style="color:var(--text-muted);margin-top:3px;"><b>Command</b> — что выполнится при клике (например <code>shop.buy 1</code>). <b>Close</b> — имя панели, которую закрыть по клику. <b>Tab Target</b> — имя панели, которую открыть (переключение вкладок).</div></div>
+                <div class="ad-card"><strong>Горячие клавиши</strong><div style="color:var(--text-muted);margin-top:3px;font-family:Consolas,monospace;line-height:1.7;">Ctrl+K — командная палитра<br/>Ctrl+Z / Ctrl+Y — отмена / повтор<br/>Ctrl+D — дублировать · Ctrl+G — сгруппировать<br/>Ctrl+[ / Ctrl+] — порядок слоёв<br/>Стрелки — сдвиг (Shift = ×10)<br/>Shift+клик / рамка — мультивыбор</div></div>
+            </div>`;
+        el.modalBackdrop.classList.remove('hidden');
+        document.getElementById('btnCloseModal').addEventListener('click', closeModal, { once: true });
+    }
+
     function openTemplatesModal() {
         el.modalTitle.textContent = 'Выберите шаблон интерфейса Rust CUI';
         const catalog = (typeof M.getTemplateCatalog === 'function') ? M.getTemplateCatalog() : [];
@@ -2678,7 +2727,7 @@
             const resp = await apiFetch('/api/dialog/save', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ defaultFileName, filter, title, content })
+                body: JSON.stringify({ defaultFileName, filter, title, content, initialDirectory: getSettings().saveFolder || '' })
             });
             if (resp.ok) {
                 const data = await resp.json();
@@ -2993,6 +3042,8 @@
     document.getElementById('btnZoomFit').addEventListener('click', fitToScreen);
     document.getElementById('btnUndo').addEventListener('click', undo);
     document.getElementById('btnRedo').addEventListener('click', redo);
+    document.getElementById('btnHelp').addEventListener('click', showTutorial);
+    document.getElementById('btnSettings').addEventListener('click', showSettings);
 
     el.chkSnap.addEventListener('change', () => { state.snapEnabled = el.chkSnap.checked; });
     el.chkAnchors.addEventListener('change', () => { state.showAnchors = el.chkAnchors.checked; updateSelectionGizmo(); });
