@@ -4,10 +4,28 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { loadWindow } = require('../helpers/load-window');
 
-const { CuiModel } = loadWindow();
+const { CuiModel, CuiAnalyzer } = loadWindow();
 
 // Objects built inside the VM have foreign prototypes; compare plain copies.
 const plain = value => JSON.parse(JSON.stringify(value));
+
+test('analyzer flags tiny fonts and text overflow', () => {
+    const root = CuiModel.createNode('panel', { name: 'Root' });
+    const label = CuiModel.createNode('label', {
+        name: 'TinyLabel',
+        text: { ...CuiModel.createNode('label').text, enabled: true, text: 'A very long text that overflows', fontSize: 8 }
+    });
+    label.rect.anchorMin = '0 0';
+    label.rect.anchorMax = '0 0';
+    label.rect.offsetMin = '0 0';
+    label.rect.offsetMax = '30 20';
+    root.children.push(label);
+
+    const analysis = CuiAnalyzer.analyzeTree([root], 1920, 1080);
+    const texts = analysis.warnings.map(w => w.text).join(' | ');
+    assert.match(texts, /Мелкий шрифт/);
+    assert.match(texts, /может не поместиться/);
+});
 
 test('rectToPixels maps a stretched header to a top-down box', () => {
     const box = CuiModel.rectToPixels({

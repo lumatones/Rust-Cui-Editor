@@ -207,6 +207,22 @@ window.CuiAnalyzer = (() => {
             if (node.modifiers?.layoutElement?.enabled) activeMods.push('LayoutElem');
             if (node.modifiers?.contentSizeFitter?.enabled) activeMods.push('SizeFitter');
 
+            // Readability checks (tiny font / likely text overflow)
+            if (node.text?.enabled) {
+                const fontSize = Number(node.text.fontSize) || 14;
+                if (fontSize < 11) {
+                    warnings.push({ nodeId: node.id, nodeName: node.name, level: 'warn', text: `Мелкий шрифт (${fontSize}px) у "${node.name}" — в Rust UI читается плохо.` });
+                }
+                const textLen = (node.text.text || '').length;
+                if (textLen > 0 && box.w > 20) {
+                    const estWidth = textLen * fontSize * 0.58;
+                    if (estWidth > box.w * 1.05) {
+                        const preview = (node.text.text || '').slice(0, 24) + ((node.text.text || '').length > 24 ? '…' : '');
+                        warnings.push({ nodeId: node.id, nodeName: node.name, level: 'warn', text: `Текст "${preview}" может не поместиться в "${node.name}" (нужно ~${Math.round(estWidth)}px при ширине ${Math.round(box.w)}px).` });
+                    }
+                }
+            }
+
             // Root checks
             if (depth === 0) {
                 const needsCur = hasInteractiveDescendant(node);
