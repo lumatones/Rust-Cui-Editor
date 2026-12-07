@@ -564,14 +564,32 @@ html, body {
 
 .backdrop-rust-night {
     background:
-        radial-gradient(circle at 75% 22%, rgba(88, 128, 178, 0.25), transparent 45%),
-        radial-gradient(circle at 22% 72%, rgba(205, 92, 48, 0.22), transparent 50%),
-        linear-gradient(180deg, #0c121b 0%, #141c24 55%, #161412 100%);
+        /* stars */
+        radial-gradient(1.5px 1.5px at 12% 18%, rgba(255,255,255,0.5), transparent),
+        radial-gradient(1px 1px at 38% 8%, rgba(255,255,255,0.4), transparent),
+        radial-gradient(1.5px 1.5px at 58% 14%, rgba(255,255,255,0.35), transparent),
+        radial-gradient(1px 1px at 82% 24%, rgba(255,255,255,0.45), transparent),
+        radial-gradient(1.5px 1.5px at 90% 10%, rgba(255,255,255,0.3), transparent),
+        /* moon + glow */
+        radial-gradient(circle at 72% 18%, rgba(210,225,245,0.35), transparent 16%),
+        radial-gradient(circle at 72% 18%, #e8eef7 0%, #cfd9ea 4%, transparent 5%),
+        /* terrain silhouettes */
+        radial-gradient(ellipse 120% 34% at 50% 108%, #1b2416 0%, transparent 60%),
+        radial-gradient(ellipse 90% 22% at 30% 112%, #131a10 0%, transparent 55%),
+        linear-gradient(180deg, #04070d 0%, #0a1420 45%, #101a22 100%);
 }
 .backdrop-rust-day {
     background:
-        radial-gradient(circle at 70% 18%, rgba(255, 224, 155, 0.35), transparent 40%),
-        linear-gradient(180deg, #4b7396 0%, #7d9fb6 48%, #5b5746 49%, #3d392b 100%);
+        /* sun */
+        radial-gradient(circle at 78% 16%, rgba(255,235,175,0.5), transparent 22%),
+        radial-gradient(circle at 78% 16%, #fff3cf 0%, #ffe6a3 4%, transparent 5%),
+        /* clouds */
+        radial-gradient(ellipse 18% 6% at 20% 20%, rgba(255,255,255,0.5), transparent),
+        radial-gradient(ellipse 14% 5% at 46% 10%, rgba(255,255,255,0.35), transparent),
+        /* terrain */
+        radial-gradient(ellipse 130% 40% at 50% 112%, #6b7a4a 0%, #4a5838 45%, transparent 65%),
+        radial-gradient(ellipse 100% 26% at 24% 114%, #3e4a30 0%, transparent 55%),
+        linear-gradient(180deg, #3f6c9c 0%, #6f95b8 46%, #9aa78b 62%, #5c5a40 100%);
 }
 .backdrop-rust-inv {
     background:
