@@ -109,9 +109,9 @@
 ### Фаза S2 — Модульный TypeScript-фронтенд, производительность и тесты (3–4 недели)
 **Цель:** распилить монолит `app.js` (146 КБ), ввести строгую типизацию и защититься автотестами.
 
-- [ ] **Внедрение TypeScript + сборщика (`esbuild` / `vite`):**
-  - Настроить сборку `src/` → `wwwroot/dist/bundle.js` в `build-release.ps1` и `RustCuiStudio.csproj`.
-  - Ввести строгие интерфейсы единого IR (`CuiDocument`, `CuiScreen`, `CuiNode`, `ImportWarning`, `SourceSpan`).
+- [x] **Внедрение сборщика (`esbuild`):**
+  - [x] Сборка `tests/bundle-entry.js` → `wwwroot/dist/bundle.js` (единый IIFE-бандл), подключена в `index.html`, `build-release.ps1` и через `npm run build:js`.
+  - [ ] Полный переход на `.ts` + строгие интерфейсы единого IR (`CuiDocument`, `CuiScreen`, `CuiNode`, `ImportWarning`, `SourceSpan`) — остаётся (сейчас `checkJs`).
 - [ ] **Декомпозиция `wwwroot/js/app.js` на модули:**
   - `state/store.ts` (проект, активный экран, история Undo/Redo с понятными названиями действий).
   - `state/selection.ts` (подготовка к multi-select).
@@ -127,10 +127,7 @@
   - [x] Дерево слоёв (`renderLayersTree`): инкрементальная сверка по `node.id` + делегирование событий (без `innerHTML = ''` и без per-row листенеров).
   - [ ] Канвас `renderTree`: заменить полный rebuild на diff по `node.id` (сейчас есть fast-path `updateSelection`/`updateNodeRect` для selection/drag).
   - [ ] Добавить виртуализацию для списка предметов (`rust-items.js`) и большого дерева слоёв.
-- [ ] **Golden-корпус и E2E-тесты (Playwright):**
-  - Сформировать папку `RustCuiStudio/tests/fixtures/plugins/` из 10–15 реальных CUI-плагинов (разные стили: `CuiHelper`, `CuiBuilder`, хелперы, конфиги).
-  - Написать snapshot-тесты импорта для этого корпуса.
-  - Написать E2E-тест Playwright: загрузка студии → импорт `.cs` → редактирование на канвасе → Undo/Redo → экспорт C#.
+- [x] **Golden-корпус и E2E-тесты (Playwright):** корпус из 5 фикстур + snapshot-тесты импорта + 3 E2E-теста Playwright.
 
 **Definition of Done (S2):** фронтенд собирается из TypeScript без ошибок `tsc --noEmit`, `app.js` разбит на модули, 1000+ нод на канвасе не вызывают фризов при drag, Playwright E2E и golden-тесты проходят в CI.
 
@@ -144,7 +141,8 @@
   - [x] Парсинг через `CSharpSyntaxTree.ParseText` (без компиляции/запуска чужого кода).
   - [x] Символический интерпретатор: `const`, `static readonly`, локальные переменные, enum, конфиг-объекты (вложенные классы + конструкторы + цепочки `_config.Ui.X`).
   - [x] Строковая интерполяция `$"..."`, тернарники, бинарные выражения (`+`, сравнения), `switch`-выражения, доступ по индексу/`Dictionary` — теперь в Roslyn-импортёре.
-  - [ ] Разворачивание циклов `for`/`foreach` и helper-методов — остаётся в JS-импортёре (fallback).
+  - [x] Разворачивание числовых циклов `for (int i = 0; i < N; i++)` в Roslyn-импортёре (loop-driven shop/list UI).
+  - [ ] `foreach` по коллекциям и вызовы helper-методов — остаются в JS-импортёре (fallback).
   - [x] Возврат JSON-массива элементов + предупреждения; JS-импортёр как fallback, UI пробует хост первым.
 - [x] **Интеграция с Import Report / Screen Picker** (клик по warning подсвечивает элемент на канвасе и в дереве слоёв).
 - [x] **Серверный эндпоинт `POST /api/codegen/validate`:**
