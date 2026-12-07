@@ -156,6 +156,51 @@ public class CSharpCuiImporterTests
     }
 
     [Fact]
+    public void Import_evaluates_interpolation_ternary_concat_and_switch()
+    {
+        const string src = """
+            class Demo {
+                void Draw() {
+                    string prefix = "Shop";
+                    int idx = 3;
+                    bool useAlt = true;
+                    string mode = "A";
+                    var c = new CuiElementContainer();
+                    c.Add(new CuiPanel {
+                        Image = { Color = "0 0 0 0" },
+                        RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" }
+                    }, "Overlay", $"{prefix}_Panel_{idx}");
+                    c.Add(new CuiLabel {
+                        Text = { Text = useAlt ? "Alt" : "Main", FontSize = 14 },
+                        RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" }
+                    }, "Overlay", "Lbl_" + idx);
+                    c.Add(new CuiLabel {
+                        Text = { Text = mode switch { "A" => "First", _ => "Other" }, FontSize = 14 },
+                        RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" }
+                    }, "Overlay", "Switched");
+                }
+            }
+            """;
+
+        var json = CSharpCuiImporter.Import(src);
+        using var doc = JsonDocument.Parse(json);
+        var elements = doc.RootElement.GetProperty("elements");
+        Assert.Equal(3, elements.GetArrayLength());
+
+        Assert.Equal("Shop_Panel_3", elements[0].GetProperty("name").GetString());
+        Assert.Equal("Lbl_3", elements[1].GetProperty("name").GetString());
+        Assert.Equal("Switched", elements[2].GetProperty("name").GetString());
+
+        var altText = elements[1].GetProperty("components").EnumerateArray()
+            .First(c => c.GetProperty("type").GetString() == "UnityEngine.UI.Text");
+        Assert.Equal("Alt", altText.GetProperty("text").GetString());
+
+        var switchText = elements[2].GetProperty("components").EnumerateArray()
+            .First(c => c.GetProperty("type").GetString() == "UnityEngine.UI.Text");
+        Assert.Equal("First", switchText.GetProperty("text").GetString());
+    }
+
+    [Fact]
     public void Import_extracts_plugin_name_and_command()
     {
         const string src = """

@@ -369,6 +369,22 @@ public static class CSharpCuiImporter
         {
             case LiteralExpressionSyntax lit:
                 return lit.Token.Value;
+            case InterpolatedStringExpressionSyntax interp:
+                return EvalInterpolatedString(interp, scope);
+            case ConditionalExpressionSyntax cond:
+                return IsTruthy(EvalLiteral(cond.Condition, scope))
+                    ? EvalLiteral(cond.WhenTrue, scope)
+                    : EvalLiteral(cond.WhenFalse, scope);
+            case BinaryExpressionSyntax bin:
+                return EvalBinary(bin, scope);
+            case PrefixUnaryExpressionSyntax un:
+                return EvalPrefixUnary(un, scope);
+            case ElementAccessExpressionSyntax elem:
+                return EvalElementAccess(elem, scope);
+            case SwitchExpressionSyntax sw:
+                return EvalSwitchExpression(sw, scope);
+            case ParenthesizedExpressionSyntax paren:
+                return EvalLiteral(paren.Expression, scope);
             case IdentifierNameSyntax idn:
                 return scope.TryGetValue(idn.Identifier.ValueText, out var v) ? v : null;
             case MemberAccessExpressionSyntax:
@@ -411,6 +427,127 @@ public static class CSharpCuiImporter
                 return null;
         }
         return current;
+    }
+
+    private static bool IsTruthy(object? v) => v switch
+    {
+        bool b => b,
+        string s => s.Length > 0,
+        IConvertible c => Convert.ToDouble(c, CultureInfo.InvariantCulture) != 0,
+        null => false,
+        _ => true
+    };
+
+    private static double ToDouble(object? v) =>
+        v is IConvertible c ? Convert.ToDouble(c, CultureInfo.InvariantCulture) : 0;
+
+    private static string ToStr(object? v) =>
+        v == null ? "" : Convert.ToString(v, CultureInfo.InvariantCulture) ?? "";
+
+    private static string? EvalInterpolatedString(InterpolatedStringExpressionSyntax interp, Dictionary<string, object?> scope)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var part in interp.Contents)
+        {
+            switch (part)
+            {
+                case InterpolatedStringTextSyntax text:
+                    sb.Append(text.TextToken.ValueText);
+                    break;
+                case InterpolationSyntax ins:
+                    var val = EvalLiteral(ins.Expression, scope);
+                    if (ins.FormatClause != null)
+                        sb.Append(FormatInterpolated(val, ins.FormatClause.FormatStringToken.ValueText));
+                    else
+                        sb.Append(ToStr(val));
+                    break;
+            }
+        }
+        return sb.ToString();
+    }
+
+    private static string FormatInterpolated(object? val, string fmt)
+    {
+        if (val == null) return "";
+        if (string.IsNullOrEmpty(fmt)) return ToStr(val);
+        var m = Regex.Match(fmt, "^([FNfn])(\\d+)$");
+        if (m.Success)
+        {
+            int digits = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture);
+            double d = ToDouble(val);
+            return (m.Groups[1].Value == "N" || m.Groups[1].Value == "n")
+                ? d.ToString("N" + digits, CultureInfo.InvariantCulture)
+                : d.ToString("F" + digits, CultureInfo.InvariantCulture);
+        }
+        return ToStr(val);
+    }
+
+    private static object? EvalBinary(BinaryExpressionSyntax bin, Dictionary<string, object?> scope)
+    {
+        var left = EvalLiteral(bin.Left, scope);
+        var right = EvalLiteral(bin.Right, scope);
+        switch (bin.OperatorToken.Text)
+        {
+            case "+":
+                if (left is string || right is string) return ToStr(left) + ToStr(right);
+                return ToDouble(left) + ToDouble(right);
+            case "-": return ToDouble(left) - ToDouble(right);
+            case "*": return ToDouble(left) * ToDouble(right);
+            case "/": return ToDouble(left) / ToDouble(right);
+            case "%": return ToDouble(left) % ToDouble(right);
+            case "==": return object.Equals(left, right);
+            case "!=": return !object.Equals(left, right);
+            case "&&": return IsTruthy(left) && IsTruthy(right);
+            case "||": return IsTruthy(left) || IsTruthy(right);
+            case "<": return ToDouble(left) < ToDouble(right);
+            case ">": return ToDouble(left) > ToDouble(right);
+            case "<=": return ToDouble(left) <= ToDouble(right);
+            case ">=": return ToDouble(left) >= ToDouble(right);
+            default: return null;
+        }
+    }
+
+    private static object? EvalPrefixUnary(PrefixUnaryExpressionSyntax un, Dictionary<string, object?> scope)
+    {
+        var operand = EvalLiteral(un.Operand, scope);
+        switch (un.OperatorToken.Text)
+        {
+            case "!": return !IsTruthy(operand);
+            case "-": return -ToDouble(operand);
+            case "+": return ToDouble(operand);
+            default: return null;
+        }
+    }
+
+    private static object? EvalElementAccess(ElementAccessExpressionSyntax elem, Dictionary<string, object?> scope)
+    {
+        var baseVal = EvalLiteral(elem.Expression, scope);
+        if (elem.ArgumentList.Arguments.Count == 0) return null;
+        var keyVal = EvalLiteral(elem.ArgumentList.Arguments[0].Expression, scope);
+        var key = ToStr(keyVal);
+
+        if (baseVal is IReadOnlyDictionary<string, object?> dict && dict.TryGetValue(key, out var dv))
+            return dv;
+        if (baseVal is Array arr && int.TryParse(key, NumberStyles.Integer, CultureInfo.InvariantCulture, out var idx)
+            && idx >= 0 && idx < arr.Length)
+            return arr.GetValue(idx);
+        return null;
+    }
+
+    private static object? EvalSwitchExpression(SwitchExpressionSyntax sw, Dictionary<string, object?> scope)
+    {
+        var gov = EvalLiteral(sw.GoverningExpression, scope);
+        foreach (var arm in sw.Arms)
+        {
+            switch (arm.Pattern)
+            {
+                case ConstantPatternSyntax cp when object.Equals(gov, EvalLiteral(cp.Expression, scope)):
+                    return EvalLiteral(arm.Expression, scope);
+                case DiscardPatternSyntax:
+                    return EvalLiteral(arm.Expression, scope);
+            }
+        }
+        return null;
     }
 
     private static string ExtractAttributeValue(SyntaxNode root, string attrName)
