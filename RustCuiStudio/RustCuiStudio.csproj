@@ -22,7 +22,12 @@
 
   <ItemGroup>
     <Compile Remove="wwwroot\**\*" />
+    <Compile Remove="tests\**\*" />
     <None Remove="pack-assets.ps1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.8.0" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(Configuration)' != 'Release'">

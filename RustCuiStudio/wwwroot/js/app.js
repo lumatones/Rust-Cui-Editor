@@ -2675,7 +2675,7 @@
         inp.addEventListener('change', async () => {
             try {
                 const f = inp.files?.[0];
-                if (f) loadLoadedText(await f.text(), f.name);
+                if (f) await loadLoadedText(await f.text(), f.name);
             } finally {
                 inp.remove();
             }
@@ -2683,12 +2683,36 @@
         inp.click();
     }
 
-    function loadLoadedText(text, fileName) {
+    // Try the Roslyn-based host importer first; returns null to fall back to the JS importer.
+    async function importCSharpFromHost(text) {
+        try {
+            const resp = await apiFetch('/api/import/csharp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+                body: text
+            });
+            if (!resp.ok) return null;
+            const data = await resp.json();
+            if (!data || !Array.isArray(data.elements) || !data.elements.length) return null;
+            const roots = M.importFromRustJson(JSON.stringify(data.elements));
+            if (!roots.length) return null;
+            return {
+                roots,
+                warnings: Array.isArray(data.warnings) ? data.warnings : [],
+                format: 'roslyn',
+                pluginName: data.pluginName || '',
+                chatCommand: data.chatCommand || '',
+                screens: CI.summarizeScreens(roots)
+            };
+        } catch { return null; }
+    }
+
+    async function loadLoadedText(text, fileName) {
         const lower = String(fileName || '').toLowerCase();
         const isCs = lower.endsWith('.cs') || /class\s+\w+\s*:\s*RustPlugin/.test(text);
         if (isCs) {
             try {
-                const result = CI.importFromCSharp(text);
+                const result = (await importCSharpFromHost(text)) || CI.importFromCSharp(text);
                 if (!result.roots || !result.roots.length) {
                     alert('Не удалось извлечь дизайн из .cs:\n' + (result.warnings || []).join('\n'));
                     return;
@@ -3232,7 +3256,7 @@
             if (!resp.ok) return;
             const data = await resp.json();
             if (data && data.hasProject && data.content) {
-                loadLoadedText(data.content, data.fileName || 'project.rcui.json');
+                await loadLoadedText(data.content, data.fileName || 'project.rcui.json');
             }
         } catch {}
     })();

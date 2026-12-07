@@ -1,0 +1,102 @@
+using System.Text.Json;
+using RustCuiStudio;
+using Xunit;
+
+namespace RustCuiStudio.Tests;
+
+public class CSharpCuiImporterTests
+{
+    private static string ReadFixture(string name)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..",
+            "RustCuiStudio", "tests", "fixtures", "plugins", name);
+        return File.ReadAllText(path);
+    }
+
+    [Fact]
+    public void Import_extracts_raw_panels_and_labels()
+    {
+        const string src = """
+            using UnityEngine;
+            class Demo {
+                void Draw() {
+                    var c = new CuiElementContainer();
+                    c.Add(new CuiPanel {
+                        Image = { Color = "0.1 0.1 0.1 1" },
+                        RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-100 -50", OffsetMax = "100 50" }
+                    }, "Overlay", "Main");
+                    c.Add(new CuiLabel {
+                        Text = { Text = "Hi", FontSize = 18, Align = TextAnchor.MiddleCenter },
+                        RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" }
+                    }, "Main", "Title");
+                }
+            }
+            """;
+
+        var json = CSharpCuiImporter.Import(src);
+        using var doc = JsonDocument.Parse(json);
+        var elements = doc.RootElement.GetProperty("elements");
+        Assert.Equal(2, elements.GetArrayLength());
+
+        var first = elements[0];
+        Assert.Equal("Main", first.GetProperty("name").GetString());
+        Assert.Equal("Overlay", first.GetProperty("parent").GetString());
+        var comps = first.GetProperty("components");
+        var rect = comps.EnumerateArray().First(c => c.GetProperty("type").GetString() == "RectTransform");
+        Assert.Equal("-100 -50", rect.GetProperty("offsetmin").GetString());
+
+        var second = elements[1];
+        Assert.Equal("Title", second.GetProperty("name").GetString());
+        Assert.Equal("Main", second.GetProperty("parent").GetString());
+    }
+
+    [Fact]
+    public void Import_handles_Components_block_style()
+    {
+        const string src = """
+            class Demo {
+                void Draw() {
+                    container.Add(new CuiElement {
+                        Name = "RawPanel",
+                        Parent = "Overlay",
+                        Components = {
+                            new CuiImageComponent { Color = "0.2 0.2 0.2 1" },
+                            new CuiRectTransformComponent { AnchorMin = "0 0", AnchorMax = "1 1", OffsetMin = "0 0", OffsetMax = "0 0" }
+                        }
+                    });
+                }
+            }
+            """;
+
+        var json = CSharpCuiImporter.Import(src);
+        using var doc = JsonDocument.Parse(json);
+        var elements = doc.RootElement.GetProperty("elements");
+        Assert.Equal(1, elements.GetArrayLength());
+        Assert.Equal("RawPanel", elements[0].GetProperty("name").GetString());
+        var comps = elements[0].GetProperty("components");
+        var types = comps.EnumerateArray().Select(c => c.GetProperty("type").GetString()).ToArray();
+        Assert.Contains("UnityEngine.UI.Image", types);
+        Assert.Contains("RectTransform", types);
+    }
+
+    [Fact]
+    public void Import_extracts_plugin_name_and_command()
+    {
+        const string src = """
+            using Oxide.Plugins;
+            [Info("VendorShop", "Fixture", "1.0.0")]
+            [ChatCommand("shop")]
+            class VendorShop : RustPlugin {
+                void Open() {
+                    var c = new CuiElementContainer();
+                    c.Add(new CuiPanel { Image = { Color = "0 0 0 0" }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" } }, "Overlay", "ShopMain");
+                }
+            }
+            """;
+
+        var json = CSharpCuiImporter.Import(src);
+        using var doc = JsonDocument.Parse(json);
+        Assert.Equal("VendorShop", doc.RootElement.GetProperty("pluginName").GetString());
+        Assert.Equal("shop", doc.RootElement.GetProperty("chatCommand").GetString());
+    }
+}

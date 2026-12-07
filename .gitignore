@@ -16,6 +16,8 @@
 # Application sources
 !RustCuiStudio/
 !RustCuiStudio/**
+!RustCuiStudio.Tests/
+!RustCuiStudio.Tests/**
 !RustCuiLauncher/
 !RustCuiLauncher/**
 !RustCuiLauncher.Tests/
@@ -34,6 +36,8 @@ RustCuiStudio/bin/
 RustCuiStudio/obj/
 RustCuiStudio/dist/
 RustCuiStudio/.vs/
+RustCuiStudio.Tests/bin/
+RustCuiStudio.Tests/obj/
 RustCuiLauncher/bin/
 RustCuiLauncher/obj/
 RustCuiLauncher/dist/

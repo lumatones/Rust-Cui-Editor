@@ -60,6 +60,12 @@ jobs:
           dotnet test RustCuiLauncher.Tests/RustCuiLauncher.Tests.csproj -c Release
           if ($LASTEXITCODE -ne 0) { throw "Launcher tests failed" }
 
+      - name: Run studio importer tests
+        shell: pwsh
+        run: |
+          dotnet test RustCuiStudio.Tests/RustCuiStudio.Tests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw "Studio importer tests failed" }
+
       - name: Detect release bump
         id: changes
         shell: pwsh
