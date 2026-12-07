@@ -8,9 +8,10 @@ namespace RustCuiStudio;
 /// <summary>
 /// Roslyn-based C# importer (Import 2.0). Replaces the regex heuristics of the JS
 /// importer with a real syntax tree for the common "raw CuiElement/CuiPanel/CuiButton"
-/// authoring style. Output is the standard CUI JSON element array that the editor's
-/// <c>importFromRustJson</c> already understands. The JS importer remains the fallback
-/// for config/helper/loop-driven plugins.
+/// authoring style. Supports literal values plus symbolic resolution of const/static
+/// readonly fields, local variables and simple member access. Output is the standard
+/// CUI JSON element array that the editor's <c>importFromRustJson</c> understands.
+/// The JS importer remains the fallback for config/helper/loop-driven plugins.
 /// </summary>
 public static class CSharpCuiImporter
 {
@@ -20,7 +21,6 @@ public static class CSharpCuiImporter
         "CuiInputField", "CuiScrollView", "CuiCountdown"
     };
 
-    // CuiComponent C# type -> CUI JSON component "type".
     private static readonly Dictionary<string, string> ComponentTypes = new(StringComparer.Ordinal)
     {
         ["CuiImageComponent"] = "UnityEngine.UI.Image",
@@ -39,7 +39,6 @@ public static class CSharpCuiImporter
         ["CuiGridLayoutGroupComponent"] = "UnityEngine.UI.GridLayoutGroup"
     };
 
-    // Shorthand member (e.g. CuiPanel.Image = { ... }) -> component type.
     private static readonly Dictionary<string, string> ShorthandTypes = new(StringComparer.Ordinal)
     {
         ["Image"] = "UnityEngine.UI.Image",
@@ -51,7 +50,6 @@ public static class CSharpCuiImporter
         ["RectTransform"] = "RectTransform"
     };
 
-    // C# property name -> CUI JSON field name (mixed-case JSON keys).
     private static readonly Dictionary<string, string> FieldNames = new(StringComparer.Ordinal)
     {
         ["AnchorMin"] = "anchormin", ["AnchorMax"] = "anchormax",
@@ -80,6 +78,8 @@ public static class CSharpCuiImporter
         var tree = CSharpSyntaxTree.ParseText(source ?? "");
         var root = tree.GetRoot();
 
+        var fieldConstants = BuildFieldConstants(root);
+
         var elements = new List<Dictionary<string, object?>>();
         var warnings = new List<string>();
 
@@ -87,7 +87,10 @@ public static class CSharpCuiImporter
         {
             if (creation.Type is not IdentifierNameSyntax idn || !CuiTypes.Contains(idn.Identifier.ValueText))
                 continue;
-            var el = ExtractElement(creation, idn.Identifier.ValueText);
+
+            var method = creation.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault();
+            var scope = BuildLocalScope(method, fieldConstants);
+            var el = ExtractElement(creation, scope);
             if (el != null) elements.Add(el);
         }
 
@@ -108,7 +111,49 @@ public static class CSharpCuiImporter
         return JsonSerializer.Serialize(result);
     }
 
-    private static Dictionary<string, object?>? ExtractElement(ObjectCreationExpressionSyntax creation, string kind)
+    /// <summary>Collects const / static readonly string+number fields into a flat scope.</summary>
+    private static Dictionary<string, object?> BuildFieldConstants(SyntaxNode root)
+    {
+        var map = new Dictionary<string, object?>();
+        foreach (var field in root.DescendantNodes().OfType<FieldDeclarationSyntax>())
+        {
+            bool isConst = field.Modifiers.Any(SyntaxKind.ConstKeyword);
+            bool isStaticReadonly = field.Modifiers.Any(SyntaxKind.StaticKeyword) && field.Modifiers.Any(SyntaxKind.ReadOnlyKeyword);
+            if (!isConst && !isStaticReadonly) continue;
+
+            foreach (var variable in field.Declaration.Variables)
+            {
+                if (variable.Initializer is { } init)
+                {
+                    var v = EvalLiteral(init.Value, map);
+                    if (v != null) map[variable.Identifier.ValueText] = v;
+                }
+            }
+        }
+        return map;
+    }
+
+    /// <summary>Collects simple local variable declarations (type name = literal;) in a method.</summary>
+    private static Dictionary<string, object?> BuildLocalScope(MethodDeclarationSyntax? method, Dictionary<string, object?> fieldConstants)
+    {
+        var scope = new Dictionary<string, object?>(fieldConstants);
+        if (method == null) return scope;
+
+        foreach (var local in method.DescendantNodes().OfType<LocalDeclarationStatementSyntax>())
+        {
+            foreach (var variable in local.Declaration.Variables)
+            {
+                if (variable.Initializer is { } init)
+                {
+                    var v = EvalLiteral(init.Value, scope);
+                    if (v != null) scope[variable.Identifier.ValueText] = v;
+                }
+            }
+        }
+        return scope;
+    }
+
+    private static Dictionary<string, object?>? ExtractElement(ObjectCreationExpressionSyntax creation, Dictionary<string, object?> scope)
     {
         string? name = null;
         string? parent = null;
@@ -123,7 +168,7 @@ public static class CSharpCuiImporter
                     string prop = assign.Left.ToString().Trim();
                     if (prop is "Name" or "Parent")
                     {
-                        var val = EvalLiteral(assign.Right);
+                        var val = EvalLiteral(assign.Right, scope);
                         if (val is string s)
                         {
                             if (prop == "Name") name = s;
@@ -132,12 +177,11 @@ public static class CSharpCuiImporter
                     }
                     else if (prop == "Components")
                     {
-                        ExtractComponentsBlock(assign.Right, components);
+                        ExtractComponentsBlock(assign.Right, components, scope);
                     }
                     else if (ShorthandTypes.TryGetValue(prop, out var compType))
                     {
-                        // shorthand: Image = { Color = ..., Sprite = ... }
-                        var fields = ExtractInitializerFields(assign.Right);
+                        var fields = ExtractInitializerFields(assign.Right, scope);
                         if (fields.Count > 0)
                         {
                             var comp = new Dictionary<string, object?> { ["type"] = compType };
@@ -150,8 +194,7 @@ public static class CSharpCuiImporter
         }
 
         // Trailing args: container.Add(new CuiPanel {...}, "Parent", "Name");
-        var parent2 = creation.Parent;
-        if (parent2 is ArgumentSyntax arg
+        if (creation.Parent is ArgumentSyntax arg
             && arg.Parent is ArgumentListSyntax argList
             && argList.Parent is InvocationExpressionSyntax)
         {
@@ -161,13 +204,11 @@ public static class CSharpCuiImporter
             {
                 if (idx + 1 < args.Count && parent == null)
                 {
-                    var v = EvalLiteral(args[idx + 1].Expression);
-                    if (v is string ps) parent = ps;
+                    if (EvalLiteral(args[idx + 1].Expression, scope) is string ps) parent = ps;
                 }
                 if (idx + 2 < args.Count && name == null)
                 {
-                    var v = EvalLiteral(args[idx + 2].Expression);
-                    if (v is string ns) name = ns;
+                    if (EvalLiteral(args[idx + 2].Expression, scope) is string ns) name = ns;
                 }
             }
         }
@@ -177,8 +218,7 @@ public static class CSharpCuiImporter
             && memberAccess.Name.Identifier.ValueText == "Parent"
             && memberAccess.Parent is AssignmentExpressionSyntax parentAssign)
         {
-            var v = EvalLiteral(parentAssign.Right);
-            if (v is string ps) parent = ps;
+            if (EvalLiteral(parentAssign.Right, scope) is string ps) parent = ps;
         }
 
         if (name == null && parent == null && components.Count == 0) return null;
@@ -192,27 +232,25 @@ public static class CSharpCuiImporter
         return element;
     }
 
-    private static void ExtractComponentsBlock(ExpressionSyntax expr, List<Dictionary<string, object?>> components)
+    private static void ExtractComponentsBlock(ExpressionSyntax expr, List<Dictionary<string, object?>> components, Dictionary<string, object?> scope)
     {
-        var creations = expr.DescendantNodesAndSelf().OfType<ObjectCreationExpressionSyntax>();
-        foreach (var c in creations)
+        foreach (var c in expr.DescendantNodesAndSelf().OfType<ObjectCreationExpressionSyntax>())
         {
             if (c.Type is not IdentifierNameSyntax idn) continue;
             if (!ComponentTypes.TryGetValue(idn.Identifier.ValueText, out var compType)) continue;
-            var fields = ExtractInitializerFields(c);
+            var fields = ExtractInitializerFields(c, scope);
             var comp = new Dictionary<string, object?> { ["type"] = compType };
             foreach (var (k, v) in fields) comp[k] = v;
             components.Add(comp);
         }
     }
 
-    private static Dictionary<string, object?> ExtractInitializerFields(ExpressionSyntax expr)
+    private static Dictionary<string, object?> ExtractInitializerFields(ExpressionSyntax expr, Dictionary<string, object?> scope)
     {
         var fields = new Dictionary<string, object?>();
         InitializerExpressionSyntax? initializer = null;
         if (expr is ObjectCreationExpressionSyntax oc) initializer = oc.Initializer;
         else if (expr is InitializerExpressionSyntax ie) initializer = ie;
-
         if (initializer == null) return fields;
 
         foreach (var e in initializer.Expressions)
@@ -220,23 +258,29 @@ public static class CSharpCuiImporter
             if (e is not AssignmentExpressionSyntax assign) continue;
             string prop = assign.Left.ToString().Trim();
             if (!FieldNames.TryGetValue(prop, out var field)) continue;
-            var val = EvalLiteral(assign.Right);
+            var val = EvalLiteral(assign.Right, scope);
             if (val != null) fields[field] = val;
         }
         return fields;
     }
 
-    private static object? EvalLiteral(ExpressionSyntax expr)
+    private static object? EvalLiteral(ExpressionSyntax expr, Dictionary<string, object?> scope)
     {
         switch (expr)
         {
             case LiteralExpressionSyntax lit:
                 return lit.Token.Value;
+            case IdentifierNameSyntax idn:
+                return scope.TryGetValue(idn.Identifier.ValueText, out var v) ? v : null;
             case MemberAccessExpressionSyntax member when member.Name is IdentifierNameSyntax:
-                // Enum-like: TextAnchor.MiddleCenter -> "MiddleCenter"
+                // Enum-like (TextAnchor.MiddleCenter) or object member (config.color).
+                if (member.Expression is IdentifierNameSyntax baseIdn
+                    && scope.TryGetValue(baseIdn.Identifier.ValueText, out var baseObj)
+                    && baseObj is IReadOnlyDictionary<string, object?> obj)
+                    return obj.TryGetValue(member.Name.Identifier.ValueText, out var mv) ? mv : null;
                 return member.Name.Identifier.ValueText;
             case InvocationExpressionSyntax inv when inv.Expression is IdentifierNameSyntax invId
-                && invId.Identifier.ValueText == "ToString":
+                && invId.Identifier.ValueText is "ToString" or "nameof":
                 return null;
             default:
                 return null;

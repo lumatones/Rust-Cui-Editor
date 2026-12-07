@@ -80,6 +80,39 @@ public class CSharpCuiImporterTests
     }
 
     [Fact]
+    public void Import_resolves_const_and_local_variables()
+    {
+        const string src = """
+            class Demo {
+                private const string PanelColor = "0.3 0.3 0.3 1";
+                private const string PanelName = "ConfigPanel";
+
+                void Draw() {
+                    string anchor = "0.5 0.5";
+                    var c = new CuiElementContainer();
+                    c.Add(new CuiPanel {
+                        Image = { Color = PanelColor },
+                        RectTransform = { AnchorMin = anchor, AnchorMax = "0.5 0.5", OffsetMin = "-50 -50", OffsetMax = "50 50" }
+                    }, "Overlay", PanelName);
+                }
+            }
+            """;
+
+        var json = CSharpCuiImporter.Import(src);
+        using var doc = JsonDocument.Parse(json);
+        var elements = doc.RootElement.GetProperty("elements");
+        Assert.Equal(1, elements.GetArrayLength());
+
+        var el = elements[0];
+        Assert.Equal("ConfigPanel", el.GetProperty("name").GetString());
+        var comps = el.GetProperty("components");
+        var img = comps.EnumerateArray().First(c => c.GetProperty("type").GetString() == "UnityEngine.UI.Image");
+        Assert.Equal("0.3 0.3 0.3 1", img.GetProperty("color").GetString());
+        var rect = comps.EnumerateArray().First(c => c.GetProperty("type").GetString() == "RectTransform");
+        Assert.Equal("0.5 0.5", rect.GetProperty("anchormin").GetString());
+    }
+
+    [Fact]
     public void Import_extracts_plugin_name_and_command()
     {
         const string src = """
