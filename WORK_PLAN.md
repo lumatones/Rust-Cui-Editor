@@ -120,9 +120,10 @@
   - `panels/inspector.ts` (инспектор свойств).
   - `panels/import-modal.ts` & `panels/export-modal.ts`.
   - `services/host-api.ts` (общение с `App.xaml.cs`).
-- [ ] **Устранение глобального состояния в `cui-importer.js`:**
-  - Убрать глобальные `CURRENT_SCOPE` и `allowUnknownApprox`, передавать `ImportContext` явно.
-  - Вынести тяжёлый импорт/анализ в Web Worker (при сохранении совместимости с Node-тестами).
+- [x] **Устранение глобального состояния в `cui-importer.js`:**
+  - [x] Убран глобальный `CURRENT_SCOPE` — scope теперь передаётся явно (`buildNodeFromRaw` через локальные `S`/`N`, `makeArgAccessor`, `parseCuiBuilder`).
+  - [ ] Убрать `allowUnknownApprox` (передать флаг `approx` через `evaluateTokens` → `lookupIdentifier`).
+  - [ ] Вынести тяжёлый импорт/анализ в Web Worker (при сохранении совместимости с Node-тестами).
 - [x] **Оптимизация `cui-renderer.js` и дерева слоёв:**
   - [x] Дерево слоёв (`renderLayersTree`): инкрементальная сверка по `node.id` + делегирование событий (без `innerHTML = ''` и без per-row листенеров).
   - [ ] Канвас `renderTree`: заменить полный rebuild на diff по `node.id` (сейчас есть fast-path `updateSelection`/`updateNodeRect` для selection/drag).
