@@ -399,6 +399,18 @@
         <!-- CONTEXT MENU -->
         <div id="contextMenu" class="context-menu hidden"></div>
 
+        <!-- COMMAND PALETTE -->
+        <div id="commandPalette" class="command-palette hidden">
+            <div class="cp-box">
+                <div class="cp-input-row">
+                    <span class="cp-icon" data-icon="search"></span>
+                    <input type="text" id="cpInput" class="cp-input" placeholder="Найти команду, слой или шаблон…" autocomplete="off" />
+                    <span class="cp-kbd">Esc</span>
+                </div>
+                <div id="cpResults" class="cp-results"></div>
+            </div>
+        </div>
+
         <!-- TOAST -->
         <div id="toastContainer" class="toast-container"></div>
     </div>

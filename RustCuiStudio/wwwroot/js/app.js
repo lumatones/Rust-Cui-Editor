@@ -100,6 +100,9 @@
         btnImportReport: document.getElementById('btnImportReport'),
         contextMenu: document.getElementById('contextMenu'),
         toastContainer: document.getElementById('toastContainer'),
+        commandPalette: document.getElementById('commandPalette'),
+        cpInput: document.getElementById('cpInput'),
+        cpResults: document.getElementById('cpResults'),
         chkSnap: document.getElementById('chkSnap'),
         chkAnchors: document.getElementById('chkAnchors'),
         inpPluginName: document.getElementById('inpPluginName'),
@@ -2257,6 +2260,13 @@
             <div class="ctx-item" data-ctx="copy"><span>Копировать</span><span>Ctrl+C</span></div>
             <div class="ctx-item" data-ctx="wrap"><span>Обернуть в Panel</span></div>
             <div class="ctx-sep"></div>
+            <div class="ctx-item" data-ctx="align-left"><span>По левому краю</span></div>
+            <div class="ctx-item" data-ctx="align-hcenter"><span>По центру ↕</span></div>
+            <div class="ctx-item" data-ctx="align-right"><span>По правому краю</span></div>
+            <div class="ctx-item" data-ctx="align-top"><span>По верху</span></div>
+            <div class="ctx-item" data-ctx="align-vcenter"><span>По центру ↔</span></div>
+            <div class="ctx-item" data-ctx="align-bottom"><span>По низу</span></div>
+            <div class="ctx-sep"></div>
             <div class="ctx-item" data-ctx="front"><span>На передний план</span></div>
             <div class="ctx-item" data-ctx="back"><span>На задний план</span></div>
             <div class="ctx-sep"></div>
@@ -2275,6 +2285,7 @@
                 if (act === 'del') deleteSelected();
                 if (act === 'front' || act === 'back') moveZOrder(nodeId, act === 'front' ? 1 : -1);
                 if (act === 'wrap') wrapInPanel(nodeId);
+                if (act.startsWith('align-')) alignSelected(act.slice(6));
             });
         });
     }
@@ -2301,6 +2312,25 @@
         state.selectedId = state.roots[0]?.id || null;
         renderAll();
         toast('Слой удалён');
+    }
+
+    // Align the selected element to its parent's edges/centre (top-down pixel space).
+    function alignSelected(align) {
+        const node = state.selectedId ? M.findNode(state.roots, state.selectedId) : null;
+        if (!node || node.locked) return;
+        const pBox = getParentCanvasBox(node.id);
+        const curBox = M.rectToPixels(node.rect, pBox.w, pBox.h);
+        pushHistory();
+        if (align === 'left') curBox.x = 0;
+        else if (align === 'hcenter') curBox.x = (pBox.w - curBox.w) / 2;
+        else if (align === 'right') curBox.x = pBox.w - curBox.w;
+        else if (align === 'top') curBox.y = 0;
+        else if (align === 'vcenter') curBox.y = (pBox.h - curBox.h) / 2;
+        else if (align === 'bottom') curBox.y = pBox.h - curBox.h;
+        const offs = M.pixelsToOffsets(curBox, node.rect.anchorMin, node.rect.anchorMax, pBox.w, pBox.h);
+        node.rect.offsetMin = offs.offsetMin;
+        node.rect.offsetMax = offs.offsetMax;
+        renderAll();
     }
 
     function moveZOrder(id, dir) {
@@ -2486,6 +2516,7 @@
     });
 
     window.addEventListener('keydown', (ev) => {
+        if (ev.ctrlKey && ev.code === 'KeyK') { ev.preventDefault(); openCommandPalette(); return; }
         if (ev.code === 'Space' && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
             spacePressed = true;
             el.canvasViewport.style.cursor = 'grab';
@@ -2831,6 +2862,115 @@
             source: 'Публикация'
         });
     }
+
+    // ── Command palette (Ctrl+K) ──────────────────────────────────────
+    function buildCommandPalette() {
+        const commands = [];
+
+        const addAction = (group, label, hint, run) => commands.push({ group, label, hint, kind: 'cmd', run });
+        addAction('Действия', 'Отменить', 'Ctrl+Z', undo);
+        addAction('Действия', 'Повторить', 'Ctrl+Y', redo);
+        addAction('Действия', 'Дублировать слой', 'Ctrl+D', () => { if (state.selectedId) duplicateSelected(); });
+        addAction('Действия', 'Удалить слой', 'Del', () => { if (state.selectedId) deleteSelected(); });
+        addAction('Выравнивание', 'Выровнять по левому краю', '', () => alignSelected('left'));
+        addAction('Выравнивание', 'Выровнять по центру (гориз.)', '', () => alignSelected('hcenter'));
+        addAction('Выравнивание', 'Выровнять по правому краю', '', () => alignSelected('right'));
+        addAction('Выравнивание', 'Выровнять по верху', '', () => alignSelected('top'));
+        addAction('Выравнивание', 'Выровнять по центру (верт.)', '', () => alignSelected('vcenter'));
+        addAction('Выравнивание', 'Выровнять по низу', '', () => alignSelected('bottom'));
+        addAction('Действия', 'Сохранить проект (.rcui.json)', '', () => document.getElementById('btnSaveFile')?.click());
+        addAction('Действия', 'Открыть проект / .cs', '', nativeOpenFile);
+        addAction('Действия', 'Импорт CUI JSON…', '', openImportJsonModal);
+        addAction('Действия', 'Импорт Oxide .cs…', '', openImportCsModal);
+        addAction('Действия', 'Шаблоны…', '', openTemplatesModal);
+        addAction('Действия', 'Вписать в экран', '', fitToScreen);
+        addAction('Действия', 'Режим: Редактор', '', () => setMode('editor'));
+        addAction('Действия', 'Режим: Предпросмотр', '', () => setMode('preview'));
+        addAction('Действия', 'Режим: Код C# / JSON', '', () => setMode('code'));
+        addAction('Действия', 'Режим: Публикации', '', () => setMode('publications'));
+
+        for (const { node } of M.flattenNodes(state.roots)) {
+            commands.push({
+                group: 'Слои', label: node.name, hint: '', kind: node.kind,
+                run: () => { state.selectedId = node.id; setMode('editor'); renderAll(); }
+            });
+        }
+
+        if (typeof M.getTemplateCatalog === 'function') {
+            for (const t of M.getTemplateCatalog()) {
+                commands.push({
+                    group: 'Шаблоны', label: t.title, hint: '', kind: 'template',
+                    run: () => { pushHistory(); state.roots = M.createTemplate(t.key); state.selectedId = state.roots[0]?.id || null; renderAll(); toast('Шаблон загружен'); }
+                });
+            }
+        }
+
+        return commands;
+    }
+
+    let cpCommands = [];
+    let cpActiveIndex = 0;
+
+    function closeCommandPalette() {
+        el.commandPalette.classList.add('hidden');
+    }
+
+    function openCommandPalette() {
+        cpCommands = buildCommandPalette();
+        cpActiveIndex = 0;
+        el.cpInput.value = '';
+        renderCommandResults('');
+        el.commandPalette.classList.remove('hidden');
+        el.cpInput.focus();
+    }
+
+    function renderCommandResults(query) {
+        const q = (query || '').trim().toLowerCase();
+        const filtered = cpCommands.filter(c => !q || c.label.toLowerCase().includes(q));
+        cpActiveIndex = Math.min(cpActiveIndex, Math.max(0, filtered.length - 1));
+
+        let html = '';
+        let lastGroup = null;
+        filtered.forEach((c, i) => {
+            if (c.group !== lastGroup) {
+                html += `<div class="cp-group-label">${c.group}</div>`;
+                lastGroup = c.group;
+            }
+            html += `<button class="cp-item ${i === cpActiveIndex ? 'active' : ''}" data-cp-idx="${i}">
+                <span class="cp-item-kind">${c.kind}</span>${escapeHtml(c.label)}
+                ${c.hint ? `<span class="cp-item-hint">${c.hint}</span>` : ''}
+            </button>`;
+        });
+        if (!filtered.length) html = `<div class="cp-group-label">Ничего не найдено</div>`;
+        el.cpResults.innerHTML = html;
+
+        el.cpResults.querySelectorAll('[data-cp-idx]').forEach(btn => {
+            btn.addEventListener('click', () => runCommand(Number(btn.dataset.cpIdx)));
+            btn.addEventListener('mousemove', () => {
+                cpActiveIndex = Number(btn.dataset.cpIdx);
+                el.cpResults.querySelectorAll('.cp-item').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+            });
+        });
+    }
+
+    function runCommand(idx) {
+        const q = el.cpInput.value.trim().toLowerCase();
+        const filtered = cpCommands.filter(c => !q || c.label.toLowerCase().includes(q));
+        const cmd = filtered[idx];
+        if (!cmd) return;
+        closeCommandPalette();
+        try { cmd.run(); } catch (e) { console.error(e); toast('Команда не выполнена'); }
+    }
+
+    el.cpInput.addEventListener('input', () => { cpActiveIndex = 0; renderCommandResults(el.cpInput.value); });
+    el.cpInput.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape') { ev.preventDefault(); closeCommandPalette(); return; }
+        if (ev.key === 'Enter') { ev.preventDefault(); runCommand(cpActiveIndex); return; }
+        if (ev.key === 'ArrowDown') { ev.preventDefault(); const q = el.cpInput.value.trim().toLowerCase(); const f = cpCommands.filter(c => !q || c.label.toLowerCase().includes(q)); if (f.length) { cpActiveIndex = (cpActiveIndex + 1) % f.length; renderCommandResults(q); } return; }
+        if (ev.key === 'ArrowUp') { ev.preventDefault(); const q = el.cpInput.value.trim().toLowerCase(); const f = cpCommands.filter(c => !q || c.label.toLowerCase().includes(q)); if (f.length) { cpActiveIndex = (cpActiveIndex - 1 + f.length) % f.length; renderCommandResults(q); } return; }
+    });
+    el.commandPalette.addEventListener('mousedown', (ev) => { if (ev.target === el.commandPalette) closeCommandPalette(); });
 
     // ── Boot ──
     state.selectedId = state.roots[0]?.id || null;
