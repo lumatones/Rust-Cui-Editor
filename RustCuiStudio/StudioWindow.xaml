@@ -9,6 +9,7 @@
         WindowState="Maximized"
         WindowStyle="None"
         ResizeMode="CanResizeWithGrip"
+        AllowDrop="True"
         Icon="Icon.ico"
         Background="#0B0C0F"
         Foreground="#F3F5F8"

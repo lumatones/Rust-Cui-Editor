@@ -565,6 +565,12 @@ public partial class App : Application
             window.Close();
             LaunchExternalBrowser(url);
         };
+        window.FileDropped += (fileName, content) =>
+        {
+            _openProjectPath = fileName;
+            _openProjectContent = content;
+            window.ReloadProject();
+        };
         window.Closed += (_, _) =>
         {
             if (_fallbackTriggered) return;

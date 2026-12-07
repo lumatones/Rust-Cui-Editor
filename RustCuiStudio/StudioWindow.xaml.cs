@@ -15,11 +15,49 @@ public partial class StudioWindow : Window
     /// <summary>Raised when WebView2 cannot start (runtime missing); the host falls back.</summary>
     public event Action? WebView2Unavailable;
 
+    /// <summary>Raised when a project (.rcui.json) or plugin (.cs) file is dropped onto the window.</summary>
+    public event Action<string, string>? FileDropped;
+
     public StudioWindow(string url)
     {
         InitializeComponent();
         _url = url;
+        DragOver += OnDragOver;
+        Drop += OnDrop;
         Loaded += async (_, _) => await InitializeAsync();
+    }
+
+    private void OnDragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void OnDrop(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] files || files.Length == 0) return;
+
+        string path = files[0];
+        string ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
+        if (ext is not (".rcui.json" or ".json" or ".cs")) return;
+
+        try
+        {
+            string content = System.IO.File.ReadAllText(path);
+            FileDropped?.Invoke(System.IO.Path.GetFileName(path), content);
+        }
+        catch (Exception ex)
+        {
+            StudioLog.Write("Drop read failed: " + ex.Message);
+        }
+    }
+
+    /// <summary>Reloads the embedded page so it re-reads /api/initial-project.</summary>
+    public void ReloadProject()
+    {
+        try { WebView.CoreWebView2?.Reload(); }
+        catch (Exception ex) { StudioLog.Write("Reload failed: " + ex.Message); }
     }
 
     private async Task InitializeAsync()
@@ -38,6 +76,9 @@ public partial class StudioWindow : Window
             settings.IsStatusBarEnabled = false;
             settings.IsZoomControlEnabled = true;
             settings.AreDefaultContextMenusEnabled = false;
+
+            // Let the WPF window receive dropped files instead of the web content.
+            WebView.AllowExternalDrop = false;
 
             // Restrict navigation to our loopback host.
             WebView.CoreWebView2.NewWindowRequested += (_, e) => e.Handled = true;
