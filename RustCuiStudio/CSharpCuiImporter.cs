@@ -125,6 +125,32 @@ public static class CSharpCuiImporter
             }
         }
 
+        // Unroll foreach loops over inline array literals (new[] { ... }).
+        foreach (var loop in root.DescendantNodes().OfType<ForEachStatementSyntax>())
+        {
+            var method = loop.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault();
+            var scope = BuildLocalScope(method, fieldConstants);
+            var values = ResolveForEachCollection(loop.Expression, scope);
+            if (values is null) continue;
+
+            var varName = loop.Identifier.ValueText;
+            var creations = loop.DescendantNodes().OfType<ObjectCreationExpressionSyntax>()
+                .Where(c => c.Ancestors().OfType<ForEachStatementSyntax>().FirstOrDefault() == loop)
+                .ToList();
+
+            foreach (var value in values)
+            {
+                var iterScope = new Dictionary<string, object?>(scope) { [varName] = value };
+                foreach (var creation in creations)
+                {
+                    if (creation.Type is not IdentifierNameSyntax cidn || !CuiTypes.Contains(cidn.Identifier.ValueText))
+                        continue;
+                    var el = ExtractElement(creation, iterScope);
+                    if (el != null) elements.Add(el);
+                }
+            }
+        }
+
         string pluginName = ExtractAttributeValue(root, "Info");
         string chatCommand = ExtractAttributeValue(root, "ChatCommand");
 
@@ -614,6 +640,26 @@ public static class CSharpCuiImporter
         if (step <= 0) return null;
 
         return (name, start, end, step, inclusive);
+    }
+
+    /// <summary>Resolves a foreach collection for inline array literals (new[] { ... }).</summary>
+    private static List<object?>? ResolveForEachCollection(ExpressionSyntax expr, Dictionary<string, object?> scope)
+    {
+        ExpressionSyntax target = expr;
+        if (target is ParenthesizedExpressionSyntax paren) target = paren.Expression;
+
+        InitializerExpressionSyntax? init = target switch
+        {
+            ImplicitArrayCreationExpressionSyntax ia => ia.Initializer,
+            ArrayCreationExpressionSyntax ac => ac.Initializer,
+            _ => null
+        };
+        if (init is null) return null;
+
+        var result = new List<object?>();
+        foreach (var e in init.Expressions)
+            result.Add(EvalLiteral(e, scope));
+        return result;
     }
 
     private static string ExtractAttributeValue(SyntaxNode root, string attrName)

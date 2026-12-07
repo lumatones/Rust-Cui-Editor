@@ -232,6 +232,31 @@ public class CSharpCuiImporterTests
     }
 
     [Fact]
+    public void Import_unrolls_foreach_over_array_literals()
+    {
+        const string src = """
+            class Demo {
+                void Draw() {
+                    var c = new CuiElementContainer();
+                    foreach (var name in new[] { "A", "B" }) {
+                        c.Add(new CuiLabel {
+                            Text = { Text = name, FontSize = 14 },
+                            RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" }
+                        }, "Overlay", name);
+                    }
+                }
+            }
+            """;
+
+        var json = CSharpCuiImporter.Import(src);
+        using var doc = JsonDocument.Parse(json);
+        var elements = doc.RootElement.GetProperty("elements");
+        Assert.Equal(2, elements.GetArrayLength());
+        var names = elements.EnumerateArray().Select(e => e.GetProperty("name").GetString()).ToArray();
+        Assert.Equal(new[] { "A", "B" }, names);
+    }
+
+    [Fact]
     public void Import_extracts_plugin_name_and_command()
     {
         const string src = """
