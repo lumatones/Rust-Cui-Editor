@@ -9,7 +9,7 @@
     <AssemblyName>RustCuiStudio</AssemblyName>
     <RootNamespace>RustCuiStudio</RootNamespace>
     <ApplicationIcon>Icon.ico</ApplicationIcon>
-    <Version>1.3.0</Version>
+    <Version>1.3.1</Version>
     <Authors>RustCuiStudio</Authors>
     <Description>Figma-style Visual CUI Designer &amp; Oxide C# / JSON Code Generator for Rust</Description>
   </PropertyGroup>
@@ -24,6 +24,7 @@
     <Compile Remove="wwwroot\**\*" />
     <Compile Remove="tests\**\*" />
     <None Remove="pack-assets.ps1" />
+    <Resource Include="Icon.ico" />
   </ItemGroup>
 
   <ItemGroup>
