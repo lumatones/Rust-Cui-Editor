@@ -379,6 +379,14 @@
         }
     }
 
+    function selectionAffectsTabs() {
+        for (const id of state.selectedIds) {
+            const node = M.findNode(state.roots, id);
+            if (node?.button?.enabled && node.button.switchTarget) return true;
+        }
+        return false;
+    }
+
     function selectNode(id, additive = false) {
         if (additive) {
             if (state.selectedIds.has(id)) state.selectedIds.delete(id);
@@ -389,7 +397,12 @@
         }
         state.selectedId = id;
         renderLayersTree();
-        renderCanvasStage();
+        if (selectionAffectsTabs()) {
+            renderCanvasStage();
+        } else {
+            R.updateSelection(el.cuiStage, [...state.selectedIds]);
+            updateSelectionGizmo();
+        }
         renderInspector();
         renderQuickCode();
     }
@@ -620,7 +633,14 @@
             node.rect.rotation = Math.round(-angle);
         }
 
-        renderCanvasStage();
+        // Fast path: update only the moved nodes' calc() instead of rebuilding the tree.
+        if (dragSession.type === 'move') {
+            R.updateNodeRect(el.cuiStage, node.id, node.rect);
+            for (const g of dragSession.group || []) R.updateNodeRect(el.cuiStage, g.node.id, g.node.rect);
+            updateSelectionGizmo();
+        } else {
+            renderCanvasStage();
+        }
         renderInspector();
     });
 

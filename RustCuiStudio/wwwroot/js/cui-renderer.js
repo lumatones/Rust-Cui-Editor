@@ -710,8 +710,39 @@ window.CuiRenderer = (() => {
         _prevVisible = curVisible;
     }
 
+    // Toggle .is-selected on existing DOM without a full re-render (cheap selection
+    // updates when the tree structure and tab visibility are unchanged).
+    function updateSelection(container, selectedIds) {
+        const set = new Set(selectedIds || []);
+        container.querySelectorAll('[data-node-id]').forEach(el => {
+            el.classList.toggle('is-selected', set.has(el.dataset.nodeId));
+        });
+    }
+
+    // Update a single node's absolute-position calc() in place (drag/resize fast path).
+    // Only valid for non-layout-group nodes — the caller already skips those.
+    function updateNodeRect(container, nodeId, rect) {
+        const el = container.querySelector(`[data-node-id="${nodeId}"]`);
+        if (!el) return;
+        const [axMin, ayMin] = parseVec2(rect.anchorMin, 0, 0);
+        const [axMax, ayMax] = parseVec2(rect.anchorMax, 1, 1);
+        const [oxMin, oyMin] = parseVec2(rect.offsetMin, 0, 0);
+        const [oxMax, oyMax] = parseVec2(rect.offsetMax, 0, 0);
+        el.style.left = `calc(${axMin * 100}% + ${oxMin}px)`;
+        el.style.right = `calc(${(1 - axMax) * 100}% - ${oxMax}px)`;
+        el.style.top = `calc(${(1 - ayMax) * 100}% - ${oyMax}px)`;
+        el.style.bottom = `calc(${ayMin * 100}% + ${oyMin}px)`;
+        if (Number(rect.rotation)) {
+            const [px, py] = parseVec2(rect.pivot, 0.5, 0.5);
+            el.style.transformOrigin = `${px * 100}% ${(1 - py) * 100}%`;
+            el.style.transform = `rotate(${-Number(rect.rotation)}deg)`;
+        }
+    }
+
     return {
         renderTree,
+        updateSelection,
+        updateNodeRect,
         renderRichText,
         formatCountdown
     };
