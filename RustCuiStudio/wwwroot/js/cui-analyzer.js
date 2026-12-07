@@ -1,3 +1,4 @@
+// @ts-check
 // Smart Semantic Layer Classifier & Design-to-CUI Analyzer
 window.CuiAnalyzer = (() => {
     const { rectToPixels, parseVec2 } = window.CuiModel;

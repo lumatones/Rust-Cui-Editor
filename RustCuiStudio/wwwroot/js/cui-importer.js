@@ -1,3 +1,4 @@
+// @ts-check
 // Best-effort importer: pulls a CUI design out of an arbitrary Oxide .cs plugin
 // (or our own generated code) and converts it into the editor's root node list.
 window.CuiImporter = (() => {
@@ -146,19 +147,20 @@ window.CuiImporter = (() => {
         const cy = Number(parentH) * 0.5 - (Number(y) + halfH);
         return { offsetMin: (cx - halfW) + ' ' + (cy - halfH), offsetMax: (cx + halfW) + ' ' + (cy + halfH) };
     }
-    function smartStr(raw, def) {
+    function smartStr(raw, def, scope) {
+        const ctx = scope || CURRENT_SCOPE;
         const fallback = def === undefined ? '' : def;
         const rawStr = String(raw === undefined || raw === null ? '' : raw).trim();
         if (!rawStr) return fallback;
 
         // Evaluate the whole expression first: this handles variables, string
         // concatenation and interpolation in one path.
-        const value = evalExpr(rawStr, CURRENT_SCOPE);
+        const value = evalExpr(rawStr, ctx);
         if (value !== undefined && value !== null) {
             const text = String(value);
             if (text.trim() !== '') return text;
             if (text !== '' && rawStr.includes('{')) {
-                const approx = evalExprApprox(rawStr, CURRENT_SCOPE);
+                const approx = evalExprApprox(rawStr, ctx);
                 if (approx !== undefined && String(approx).trim() !== '') return String(approx);
             }
             if (/^(?:@?""|\$@?""|@\$"")$/.test(rawStr)) return '';
@@ -174,9 +176,10 @@ window.CuiImporter = (() => {
 
         return fallback;
     }
-    function smartNum(raw, def) {
+    function smartNum(raw, def, scope) {
+        const ctx = scope || CURRENT_SCOPE;
         if (raw === undefined || raw === null) return def === undefined ? 0 : def;
-        const v = evalExpr(raw, CURRENT_SCOPE);
+        const v = evalExpr(raw, ctx);
         if (v !== undefined && v !== null && String(v).trim() !== '') return parseNum(v, def === undefined ? 0 : def);
         return parseNum(raw, def === undefined ? 0 : def);
     }

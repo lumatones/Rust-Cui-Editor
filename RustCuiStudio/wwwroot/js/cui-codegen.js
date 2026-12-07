@@ -1,3 +1,4 @@
+// @ts-check
 // Multi-Format Rust CUI Code Generator (Oxide Plugin .cs, CuiBuilder, Raw CuiElement, CUI JSON)
 window.CuiCodegen = (() => {
 
@@ -959,7 +960,7 @@ window.CuiCodegen = (() => {
         if (useCuiBuilder) {
             bodyCode = generateCuiBuilder(roots, 3, { useImageLibrary: enableIL });
         } else {
-            const rawParts = generateRawCSharp(roots, 3, { useImageLibrary: enableIL, smartLoops: options.smartLoops !== false, returnParts: true });
+            const rawParts = /** @type {{ body: string, helpers: string }} */ (generateRawCSharp(roots, 3, { useImageLibrary: enableIL, smartLoops: options.smartLoops !== false, returnParts: true }));
             bodyCode = rawParts.body;
             helperMethodsCode = rawParts.helpers;
         }

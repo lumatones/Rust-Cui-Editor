@@ -49,6 +49,8 @@ jobs:
           try {
             npm test
             if ($LASTEXITCODE -ne 0) { throw "Editor tests failed" }
+            npm run check
+            if ($LASTEXITCODE -ne 0) { throw "Type check failed" }
           }
           finally {
             Pop-Location

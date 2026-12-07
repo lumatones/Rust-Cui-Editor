@@ -1,3 +1,4 @@
+// @ts-check
 // Core CUI Document Model, Unity RectTransform <-> Figma Canvas Math, Templates, and JSON Importer
 window.CuiModel = (() => {
     let _idCounter = 1;
