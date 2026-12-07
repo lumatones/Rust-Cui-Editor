@@ -9,7 +9,7 @@
     <AssemblyName>RustCuiStudio</AssemblyName>
     <RootNamespace>RustCuiStudio</RootNamespace>
     <ApplicationIcon>Icon.ico</ApplicationIcon>
-    <Version>1.2.0</Version>
+    <Version>1.3.0</Version>
     <Authors>RustCuiStudio</Authors>
     <Description>Figma-style Visual CUI Designer &amp; Oxide C# / JSON Code Generator for Rust</Description>
   </PropertyGroup>

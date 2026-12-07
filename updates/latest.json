@@ -1,12 +1,12 @@
 {
-  "launcherDownloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
-  "size": 19981653,
-  "assetName": "RustCuiStudio-Portable-v1.2.0.zip",
-  "updatedAt": "2026-12-07T13:10:20.8047121Z",
-  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.2.0.zip",
-  "launcherSha256": "e25a8a8e0f83649eb7c2cfda162b58104b76ab074712ed39df0518071df1d206",
-  "version": "1.2.0",
-  "zipSha256": "0a95987fe58a0be6f98f8928ad80ef7f6d648165ff05711b794bd51e169eb175",
-  "notes": "Rust CUI Studio v1.2.0 — Публикации, уведомления и надёжность.\n\n- Вкладка «Публикации»: галерея сообщества, аккаунты, публикация и импорт работ (бесплатно или со ссылкой на оплату), свой хаб RustCuiHub.\n- Windows toast-уведомления о доступных обновлениях в редакторе и лаунчере.\n- Импорт .cs: config-управляемая геометрия и многоэлементные helper-методы.\n- Лаунчер: отмена загрузки со скоростью/ETA, «Проверить и починить», ZIP-отчёт для баг-репорта.\n- Студия: --open <файл>, защита от потери данных, надёжный выбор порта.\n- Исправления: первая установка, undo стрелок, JSON-экспорт кнопок и другое.",
-  "appSha256": "85329b96423a75aa19a12fe96e93f8a0c57abe55ae9dea53cfa2a4b1bf194356"
+    "appSha256":  "be96992c7e1ec4c3e0b2686bd4f607ecd02011db2a9b0052c03ccb238d3388d3",
+    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.3.0.zip",
+    "launcherDownloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
+    "size":  21558536,
+    "version":  "1.3.0",
+    "notes":  "Rust CUI Studio v1.3.0 — Roslyn-импорт, проверка кода, WebView2 и удобство редактора.\n\n- Импорт .cs на Roslyn (сырые блоки, конфиг-объекты, const/local) через /api/import/csharp, с fallback на JS.\n- Проверка компиляции экспорта (/api/codegen/validate) + кнопка «Проверить компиляцию».\n- Собственное окно WebView2 (titlebar, блокировка навигации) с fallback на браузер.\n- Редактор: multi-select, box-select, align/distribute, группировка, командная палитра Ctrl+K, undo-имена.\n- Починены: кнопки видимости/блокировки слоёв, порядок отрисовки, Figma-привязки, Close-список, сохранение плагина.\n- Реальные фото Rust на фоне канваса, сворачиваемый инспектор, настройки и мини-туториал.\n- TypeScript checkJs, golden-корпус, Playwright E2E.",
+    "assetName":  "RustCuiStudio-Portable-v1.3.0.zip",
+    "updatedAt":  "2026-12-07T14:36:52.1798418Z",
+    "zipSha256":  "791d2ebdd126c11b685b71299a94f001256745d2a2f0f415bbc855dc6a8abed5",
+    "launcherSha256":  "2f06c028fd4ff44fd3bd30632afc5497eae2a35c7a4f88439c44ac1f6f0fcf5d"
 }
