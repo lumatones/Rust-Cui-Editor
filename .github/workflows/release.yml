@@ -47,6 +47,8 @@ jobs:
         run: |
           Push-Location RustCuiStudio/tests
           try {
+            npm ci
+            if ($LASTEXITCODE -ne 0) { throw "npm ci failed" }
             npm test
             if ($LASTEXITCODE -ne 0) { throw "Editor tests failed" }
             npm run check
