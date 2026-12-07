@@ -730,3 +730,16 @@ test('golden corpus: embedded CUI JSON string (CuiHelper.AddUi) imports', () => 
     assert.ok(names.includes('NoticeRoot'), names.join(','));
     assert.ok(names.includes('NoticeText'));
 });
+
+test('golden corpus: switch branches import as separate screens (best-effort)', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const { ROOT } = require('../helpers/load-window');
+    const src = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'plugins', 'PanelSwitcher.cs'), 'utf8');
+
+    const result = CuiImporter.importFromCSharp(src);
+    assert.ok(Array.isArray(result.roots));
+    const names = CuiModel.flattenNodes(result.roots).map(e => e.node.name);
+    // At least one branch is recovered (best-effort — switch is not branch-selected yet).
+    assert.ok(names.includes('HomePanel') || names.includes('SettingsPanel'), names.join(','));
+});
