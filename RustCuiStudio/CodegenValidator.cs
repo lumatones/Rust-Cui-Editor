@@ -296,6 +296,62 @@ public static class CodegenValidator
             public struct Vector2 { public float x; public float y; public Vector2(float x, float y) { this.x = x; this.y = y; } }
         }
 
+        namespace Carbon.Plugins
+        {
+            using Carbon.Components;
+
+            public class CarbonPlugin
+            {
+                public CUI.Handler CuiHandler => null;
+                protected void Puts(string msg) { }
+                protected void PrintWarning(string msg) { }
+            }
+        }
+
+        namespace Carbon.Components
+        {
+            using UnityEngine;
+            using UnityEngine.UI;
+
+            public class LuiPosition { public LuiPosition(float xMin, float yMin, float xMax, float yMax) { } }
+            public class LuiOffset { public LuiOffset(float left, float bottom, float right, float top) { } }
+            public class LuiScrollbar { }
+
+            public class CUI : IDisposable
+            {
+                public class Handler
+                {
+                    public enum FontTypes { RobotoCondensedRegular, RobotoCondensedBold }
+                }
+
+                public enum ClientPanels { Overall, Overlay, OverlayNonScaled, Hud, HudMenu, Under, UnderNonScaled, Inventory, Crafting, Contacts, Clans, TechTree, Map }
+
+                public V2 v2;
+
+                public CUI(Handler handler) { }
+                public void Dispose() { }
+
+                public class V2
+                {
+                    public void CreateParent(ClientPanels parent, LuiPosition position, string name = "") { }
+                    public void CreatePanel(string parent, LuiPosition position, LuiOffset offset, string color, string name = "") { }
+                    public void CreateSprite(string parent, LuiPosition position, LuiOffset offset, string sprite, string color = "1 1 1 1", string name = "") { }
+                    public void CreateImageFromDb(string parent, LuiPosition position, LuiOffset offset, string dbName, string color = "1 1 1 1", string name = "") { }
+                    public void CreateImage(string parent, LuiPosition position, LuiOffset offset, string png, string color = "1 1 1 1", string name = "") { }
+                    public void CreateUrlImage(string parent, LuiPosition position, LuiOffset offset, string url, string color = "1 1 1 1", string name = "") { }
+                    public void CreateItemIcon(string parent, LuiPosition position, LuiOffset offset, string shortname, ulong skinId = 0, string name = "") { }
+                    public void CreateItemIcon(string parent, LuiPosition position, LuiOffset offset, int itemId, ulong skinId = 0, string name = "") { }
+                    public void CreateText(string parent, LuiPosition position, LuiOffset offset, int fontSize, string color, string text, TextAnchor alignment = TextAnchor.MiddleCenter, string name = "") { }
+                    public void CreateButton(string parent, LuiPosition position, LuiOffset offset, string command, string color, bool isProtected = true, string name = "") { }
+                    public void CreateInput(string parent, LuiPosition position, LuiOffset offset, string color, string text, int fontSize, string command, int charLimit = 0, bool isProtected = true, Handler.FontTypes font = Handler.FontTypes.RobotoCondensedBold, TextAnchor alignment = TextAnchor.MiddleCenter, string name = "") { }
+                    public void CreateCountdown(string parent, LuiPosition position, LuiOffset offset, int fontSize, string color, string text, TextAnchor alignment, float startTime, float endTime, float step = 1, float interval = 1, string command = null, bool isProtected = true, string name = "") { }
+                    public void CreateScrollView(string parent, LuiPosition position, LuiOffset offset, bool vertical, bool horizontal, ScrollRect.MovementType movementType = ScrollRect.MovementType.Clamped, float elasticity = 0, bool inertia = false, float decelerationRate = 0, float scrollSensitivity = 0, LuiScrollbar verticalScrollOptions = default, LuiScrollbar horizontalScrollOptions = default, string name = "") { }
+                    public void SendUi(BasePlayer player) { }
+                    public void SendUiJson(BasePlayer player) { }
+                }
+            }
+        }
+
         namespace UnityEngine.UI
         {
             public class Image { public enum Type { Simple, Sliced, Tiled, Filled } }

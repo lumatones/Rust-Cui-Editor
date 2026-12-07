@@ -1163,7 +1163,7 @@ ${helperMethodsCode ? '\n' + helperMethodsCode + '\n' : ''}
     function generateCarbon(roots, options = {}) {
         const pluginName = sanitizeIdentifier(options.pluginName || 'CustomMenuUI', 'CustomMenuUI');
         const chatCmd = (options.chatCommand || 'menu').replace(/^\//, '').trim() || 'menu';
-        const num = (n) => { const v = Number(n); return (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString(); };
+        const num = (n) => { const v = Number(n); const r = Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0; return r + 'f'; };
         const v2 = (s, dx = 0, dy = 0) => {
             if (!s || typeof s !== 'string') return [dx, dy];
             const p = s.trim().split(/\s+/).map(Number);
