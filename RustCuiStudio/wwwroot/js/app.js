@@ -30,8 +30,11 @@
         imageLibrarySource: null,
         itemCategory: 'all',
         itemLimit: 120,
-        viewportW: 1920,
-        viewportH: 1080,
+        viewportW: 1280,          // design space — Rust CUI is always authored at 1280×720
+        viewportH: 720,
+        targetW: 1280,            // target screen resolution (drives the preview scale)
+        targetH: 720,
+        previewScale: 1,
         backdrop: 'rust-night',
         zoom: 0.65,
         panX: 60,
@@ -186,6 +189,9 @@
         opt.textContent = `${res.w} × ${res.h}`;
         el.selResolution.appendChild(opt);
     });
+    // Default target = the 1280×720 design space (1:1 preview).
+    const defResIdx = ASSETS.resolutions.findIndex(r => r.w === 1280 && r.h === 720);
+    if (defResIdx >= 0) el.selResolution.value = String(defResIdx);
 
     // ── Clear Preview Timers ──
     function clearTimers() {
@@ -214,23 +220,27 @@
         if (el.ccZoomLabel) el.ccZoomLabel.textContent = `${Math.round(state.zoom * 100)}%`;
     }
 
+    // Total canvas scale = user zoom × target-resolution preview scale.
+    function canvasScale() { return state.zoom * state.previewScale; }
+
     function fitToScreen() {
         const rect = el.canvasViewport.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
         const pad = 70;
-        const z = Math.min((rect.width - pad) / state.viewportW, (rect.height - pad) / state.viewportH, 1.2);
+        const s = state.previewScale;
+        const z = Math.min((rect.width - pad) / (state.viewportW * s), (rect.height - pad) / (state.viewportH * s), 1.2);
         state.zoom = Math.max(0.15, Math.round(z * 100) / 100);
-        state.panX = Math.round((rect.width - state.viewportW * state.zoom) / 2);
-        state.panY = Math.round((rect.height - state.viewportH * state.zoom) / 2);
+        state.panX = Math.round((rect.width - state.viewportW * canvasScale()) / 2);
+        state.panY = Math.round((rect.height - state.viewportH * canvasScale()) / 2);
         applyCanvasTransform();
     }
 
     function applyCanvasTransform() {
         el.rustFrame.style.width = `${state.viewportW}px`;
         el.rustFrame.style.height = `${state.viewportH}px`;
-        el.canvasWorld.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`;
+        el.canvasWorld.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${canvasScale()})`;
         el.lblZoom.textContent = `${Math.round(state.zoom * 100)}%`;
-        el.previewResInfo.textContent = `${state.viewportW} × ${state.viewportH}`;
+        el.previewResInfo.textContent = `${state.targetW} × ${state.targetH} (${state.previewScale.toFixed(2)}×)`;
         updateCanvasChrome();
     }
 
@@ -308,10 +318,10 @@
         const frameRect = el.rustFrame.getBoundingClientRect();
         const domRect = dom.getBoundingClientRect();
         return {
-            x: (domRect.left - frameRect.left) / state.zoom,
-            y: (domRect.top - frameRect.top) / state.zoom,
-            w: domRect.width / state.zoom,
-            h: domRect.height / state.zoom
+            x: (domRect.left - frameRect.left) / canvasScale(),
+            y: (domRect.top - frameRect.top) / canvasScale(),
+            w: domRect.width / canvasScale(),
+            h: domRect.height / canvasScale()
         };
     }
 
@@ -324,10 +334,10 @@
                 const frameRect = el.rustFrame.getBoundingClientRect();
                 const domRect = parentDom.getBoundingClientRect();
                 return {
-                    x: (domRect.left - frameRect.left) / state.zoom,
-                    y: (domRect.top - frameRect.top) / state.zoom,
-                    w: domRect.width / state.zoom,
-                    h: domRect.height / state.zoom,
+                    x: (domRect.left - frameRect.left) / canvasScale(),
+                    y: (domRect.top - frameRect.top) / canvasScale(),
+                    w: domRect.width / canvasScale(),
+                    h: domRect.height / canvasScale(),
                     node: parent
                 };
             }
@@ -496,8 +506,8 @@
         }
         if (ev.button === 0 && (ev.target === el.canvasViewport || ev.target === el.rustFrame || ev.target === el.cuiStage)) {
             const frameRect = el.rustFrame.getBoundingClientRect();
-            const sx = (ev.clientX - frameRect.left) / state.zoom;
-            const sy = (ev.clientY - frameRect.top) / state.zoom;
+            const sx = (ev.clientX - frameRect.left) / canvasScale();
+            const sy = (ev.clientY - frameRect.top) / canvasScale();
             boxSelectSession = { startX: sx, startY: sy, curX: sx, curY: sy, moved: false };
         }
     });
@@ -573,8 +583,8 @@
         // Box-select marquee
         if (boxSelectSession) {
             const frameRect = el.rustFrame.getBoundingClientRect();
-            boxSelectSession.curX = (ev.clientX - frameRect.left) / state.zoom;
-            boxSelectSession.curY = (ev.clientY - frameRect.top) / state.zoom;
+            boxSelectSession.curX = (ev.clientX - frameRect.left) / canvasScale();
+            boxSelectSession.curY = (ev.clientY - frameRect.top) / canvasScale();
             const bdx = boxSelectSession.curX - boxSelectSession.startX;
             const bdy = boxSelectSession.curY - boxSelectSession.startY;
             if (!boxSelectSession.moved && (Math.abs(bdx) > 3 || Math.abs(bdy) > 3)) boxSelectSession.moved = true;
@@ -591,8 +601,8 @@
         }
 
         if (!dragSession) return;
-        const dx = (ev.clientX - dragSession.startMouseX) / state.zoom;
-        const dy = (ev.clientY - dragSession.startMouseY) / state.zoom;
+        const dx = (ev.clientX - dragSession.startMouseX) / canvasScale();
+        const dy = (ev.clientY - dragSession.startMouseY) / canvasScale();
         if (!dragSession.moved && (Math.abs(dx) > 1.5 || Math.abs(dy) > 1.5)) {
             pushHistory();
             dragSession.moved = true;
@@ -640,8 +650,8 @@
             node.rect.offsetMax = offs.offsetMax;
         } else if (dragSession.type === 'rotate') {
             const frameRect = el.rustFrame.getBoundingClientRect();
-            const cx = frameRect.left + (dragSession.canvasBox.x + dragSession.canvasBox.w / 2) * state.zoom;
-            const cy = frameRect.top + (dragSession.canvasBox.y + dragSession.canvasBox.h / 2) * state.zoom;
+            const cx = frameRect.left + (dragSession.canvasBox.x + dragSession.canvasBox.w / 2) * canvasScale();
+            const cy = frameRect.top + (dragSession.canvasBox.y + dragSession.canvasBox.h / 2) * canvasScale();
             const angle = Math.atan2(ev.clientY - cy, ev.clientX - cx) * (180 / Math.PI) + 90;
             node.rect.rotation = Math.round(-angle);
         }
@@ -935,8 +945,8 @@
             : { x: 0, y: 0, w: state.viewportW, h: state.viewportH };
 
         const frameRect = el.rustFrame.getBoundingClientRect();
-        const localX = (clientX - frameRect.left) / state.zoom - parentBox.x;
-        const localY = (clientY - frameRect.top) / state.zoom - parentBox.y;
+        const localX = (clientX - frameRect.left) / canvasScale() - parentBox.x;
+        const localY = (clientY - frameRect.top) / canvasScale() - parentBox.y;
 
         pushHistory();
         const existingCount = M.flattenNodes(state.roots).length + 1;
@@ -3093,8 +3103,9 @@
     el.selResolution.addEventListener('change', () => {
         const res = ASSETS.resolutions[Number(el.selResolution.value)];
         if (res) {
-            state.viewportW = res.w;
-            state.viewportH = res.h;
+            state.targetW = res.w;
+            state.targetH = res.h;
+            state.previewScale = res.w / state.viewportW; // uniform scale from the 1280×720 design space
             fitToScreen();
             renderAll();
         }
