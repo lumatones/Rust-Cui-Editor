@@ -56,6 +56,7 @@ namespace RustCuiInstaller
         private readonly TextBox _inpPath;
         private readonly CheckBox _chkShortcut;
         private readonly CheckBox _chkLaunch;
+        private readonly CheckBox _chkAssoc;
         private readonly ProgressBar _progress;
         private readonly TextBlock _lblStatus;
         private readonly Button _btnInstall;
@@ -153,6 +154,8 @@ namespace RustCuiInstaller
             cardPanel.Children.Add(_chkShortcut);
             _chkLaunch = new CheckBox { Content = "Запустить лаунчер сразу после установки", IsChecked = true, Foreground = new SolidColorBrush(CText), Margin = new Thickness(0, 10, 0, 0) };
             cardPanel.Children.Add(_chkLaunch);
+            _chkAssoc = new CheckBox { Content = "Ассоциировать файлы проектов (.rcui.json) со студией", IsChecked = true, Foreground = new SolidColorBrush(CText), Margin = new Thickness(0, 10, 0, 0) };
+            cardPanel.Children.Add(_chkAssoc);
 
             _progress = new ProgressBar
             {
@@ -244,6 +247,7 @@ namespace RustCuiInstaller
 
             bool makeShortcut = _chkShortcut.IsChecked == true;
             bool launchAfter = _chkLaunch.IsChecked == true;
+            bool makeAssoc = _chkAssoc.IsChecked == true;
 
             try
             {
@@ -252,6 +256,11 @@ namespace RustCuiInstaller
                 if (makeShortcut)
                 {
                     CreateDesktopShortcut(Path.Combine(targetDir, "RustCuiLauncher.exe"), targetDir);
+                }
+
+                if (makeAssoc)
+                {
+                    RegisterFileAssociation(targetDir);
                 }
 
                 _progress.Value = 100;
@@ -336,6 +345,33 @@ namespace RustCuiInstaller
             scType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { workDir });
             scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Rust CUI Studio Launcher (Portable)" });
             scType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
+        }
+
+        // Best-effort HKCU file association so double-clicking a .rcui.json opens the studio.
+        private static void RegisterFileAssociation(string targetDir)
+        {
+            string studioExe = Path.Combine(targetDir, "app", "RustCuiStudio.exe");
+            if (!File.Exists(studioExe)) return;
+
+            try
+            {
+                const string progId = "RustCuiStudio.rcuiproject";
+                using (var extKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\.rcui.json"))
+                    extKey.SetValue("", progId);
+
+                using (var progKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + progId))
+                    progKey.SetValue("", "Rust CUI Studio Project");
+
+                using (var iconKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + progId + @"\DefaultIcon"))
+                    iconKey.SetValue("", "\"" + studioExe + "\",0");
+
+                using (var cmdKey = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\" + progId + @"\shell\open\command"))
+                    cmdKey.SetValue("", "\"" + studioExe + "\" --open \"%1\"");
+            }
+            catch
+            {
+                // Association is best-effort for a portable app; never fail the install.
+            }
         }
     }
 }
