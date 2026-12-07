@@ -140,12 +140,20 @@ $setupExeName = "RustCuiStudio-Portable-Setup-v$Version.exe"
 $setupExePath = Join-Path $releaseDir $setupExeName
 if (Test-Path $setupExePath) { Remove-Item $setupExePath -Force }
 
+# WPF assemblies live in a subfolder of the .NET Framework 4.8 reference dir.
+$wpfDir = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\WPF"
+
 & $csc /nologo /target:winexe /optimize+ `
     /r:System.dll `
     /r:System.Drawing.dll `
     /r:System.Windows.Forms.dll `
     /r:System.IO.Compression.dll `
     /r:System.IO.Compression.FileSystem.dll `
+    /r:WindowsBase.dll `
+    /r:PresentationCore.dll `
+    /r:PresentationFramework.dll `
+    /r:System.Xaml.dll `
+    /lib:"$wpfDir" `
     /win32icon:"RustCuiStudio\Icon.ico" `
     /resource:"$payloadZip,payload.zip" `
     /out:"$setupExePath" `

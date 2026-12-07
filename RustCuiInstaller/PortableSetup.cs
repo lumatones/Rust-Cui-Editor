@@ -1,12 +1,13 @@
 using System;
 using System.Diagnostics;
-using System.Drawing;
 using System.IO;
 using System.IO.Compression;
 using System.Reflection;
-using System.Text;
 using System.Threading.Tasks;
-using System.Windows.Forms;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
 
 namespace RustCuiInstaller
 {
@@ -32,214 +33,221 @@ namespace RustCuiInstaller
                 }
             }
 
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new SetupForm());
+            var app = new Application();
+            app.Run(new SetupWindow());
             return 0;
         }
     }
 
-    internal sealed class SetupForm : Form
+    internal sealed class SetupWindow : Window
     {
+        // Design tokens matching the launcher (flat dark, rust-red accent).
+        private static readonly Color CBg = Color.FromRgb(11, 12, 15);
+        private static readonly Color CPanel = Color.FromRgb(19, 21, 24);
+        private static readonly Color CElevated = Color.FromRgb(26, 29, 34);
+        private static readonly Color CInput = Color.FromRgb(15, 17, 20);
+        private static readonly Color CBorder = Color.FromRgb(36, 40, 48);
+        private static readonly Color CBorderStrong = Color.FromRgb(49, 54, 63);
+        private static readonly Color CText = Color.FromRgb(231, 234, 238);
+        private static readonly Color CTextMuted = Color.FromRgb(154, 161, 172);
+        private static readonly Color CAccent = Color.FromRgb(212, 85, 63);
+        private static readonly Color CAccentHover = Color.FromRgb(224, 102, 80);
+
         private readonly TextBox _inpPath;
         private readonly CheckBox _chkShortcut;
         private readonly CheckBox _chkLaunch;
         private readonly ProgressBar _progress;
-        private readonly Label _lblStatus;
-        private readonly Button _btnBrowse;
+        private readonly TextBlock _lblStatus;
         private readonly Button _btnInstall;
-        private readonly Button _btnClose;
 
-        public SetupForm()
+        public SetupWindow()
         {
-            Text = "Установка Rust CUI Studio (Portable)";
-            ClientSize = new Size(560, 410);
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Color.FromArgb(20, 21, 25);
-            ForeColor = Color.FromArgb(238, 241, 246);
-            Font = new Font("Segoe UI", 9.5f);
+            Title = "Установка Rust CUI Studio (Portable)";
+            Width = 620;
+            Height = 460;
+            ResizeMode = ResizeMode.NoResize;
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            Background = new SolidColorBrush(CBg);
+            Foreground = new SolidColorBrush(CText);
+            FontFamily = new FontFamily("Segoe UI");
+            FontSize = 13;
 
-            Panel header = new Panel
+            var root = new Grid { Margin = new Thickness(0) };
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            // Header
+            var header = new Border
             {
-                Location = new Point(16, 16),
-                Size = new Size(528, 66),
-                BackColor = Color.FromArgb(27, 29, 34)
+                Background = new SolidColorBrush(CPanel),
+                BorderBrush = new SolidColorBrush(CBorder),
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                Padding = new Thickness(22, 18, 22, 18)
             };
-            Controls.Add(header);
+            var headerGrid = new Grid();
+            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            Label badge = new Label
+            var badge = new Border
             {
-                Text = "R",
-                Location = new Point(12, 12),
-                Size = new Size(42, 42),
-                BackColor = Color.FromArgb(205, 70, 50),
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 18f, FontStyle.Bold),
-                TextAlign = ContentAlignment.MiddleCenter
+                Width = 42, Height = 42, CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 0, 14, 0),
+                Background = new SolidColorBrush(CAccent), VerticalAlignment = VerticalAlignment.Center
             };
-            header.Controls.Add(badge);
+            badge.Child = new TextBlock { Text = "R", Foreground = Brushes.White, FontSize = 20, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(badge, 0);
+            headerGrid.Children.Add(badge);
 
-            Label title = new Label
+            var headerText = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            headerText.Children.Add(new TextBlock { Text = "Rust CUI Studio — Portable Установщик", FontSize = 15, FontWeight = FontWeights.Bold });
+            headerText.Children.Add(new TextBlock { Text = "Распаковка редактора и лаунчера с автообновлением GitHub в любую папку", FontSize = 11.5, Foreground = new SolidColorBrush(CTextMuted), Margin = new Thickness(0, 4, 0, 0) });
+            Grid.SetColumn(headerText, 1);
+            headerGrid.Children.Add(headerText);
+            header.Child = headerGrid;
+            Grid.SetRow(header, 0);
+            root.Children.Add(header);
+
+            // Card
+            var card = new Border
             {
-                Text = "Rust CUI Studio — Portable Установщик",
-                Location = new Point(66, 11),
-                AutoSize = true,
-                Font = new Font("Segoe UI", 12.5f, FontStyle.Bold)
+                Background = new SolidColorBrush(CPanel),
+                BorderBrush = new SolidColorBrush(CBorder),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(3),
+                Margin = new Thickness(22, 20, 22, 20),
+                Padding = new Thickness(20, 18, 20, 18)
             };
-            header.Controls.Add(title);
+            var cardPanel = new StackPanel();
 
-            Label sub = new Label
-            {
-                Text = "Распаковка редактора и лаунчера с автообновлением GitHub в любую папку",
-                Location = new Point(66, 36),
-                AutoSize = true,
-                ForeColor = Color.FromArgb(147, 154, 168),
-                Font = new Font("Segoe UI", 8.5f)
-            };
-            header.Controls.Add(sub);
+            cardPanel.Children.Add(new TextBlock { Text = "ПАПКА ДЛЯ РАСПАКОВКИ PORTABLE-ВЕРСИИ", FontSize = 9.5, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(CTextMuted) });
 
-            Panel card = new Panel
-            {
-                Location = new Point(16, 94),
-                Size = new Size(528, 252),
-                BackColor = Color.FromArgb(27, 29, 34)
-            };
-            Controls.Add(card);
-
-            Label lblDir = new Label
-            {
-                Text = "Папка для распаковки Portable-версии:",
-                Location = new Point(14, 14),
-                AutoSize = true,
-                ForeColor = Color.FromArgb(203, 213, 225)
-            };
-            card.Controls.Add(lblDir);
-
-            string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
+            var dirRow = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
             _inpPath = new TextBox
             {
-                Text = Path.Combine(desktop, "RustCuiStudio-Portable"),
-                Location = new Point(14, 36),
-                Size = new Size(410, 26),
-                BackColor = Color.FromArgb(18, 20, 24),
-                ForeColor = Color.FromArgb(238, 241, 246),
-                BorderStyle = BorderStyle.FixedSingle
+                Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "RustCuiStudio-Portable"),
+                Background = new SolidColorBrush(CInput),
+                Foreground = new SolidColorBrush(CText),
+                BorderBrush = new SolidColorBrush(CBorder),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(11, 8, 11, 8),
+                VerticalContentAlignment = VerticalAlignment.Center
             };
-            card.Controls.Add(_inpPath);
-
-            _btnBrowse = new Button
+            var browse = new Button
             {
-                Text = "Обзор...",
-                Location = new Point(432, 35),
-                Size = new Size(82, 27),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(35, 38, 45),
-                ForeColor = Color.White
+                Content = "Обзор…",
+                Background = new SolidColorBrush(CElevated),
+                Foreground = Brushes.White,
+                BorderBrush = new SolidColorBrush(CBorderStrong),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(14, 6, 14, 6),
+                Cursor = Cursors.Hand,
+                Margin = new Thickness(10, 0, 0, 0)
             };
-            _btnBrowse.FlatAppearance.BorderColor = Color.FromArgb(52, 57, 69);
-            _btnBrowse.Click += OnBrowseClick;
-            card.Controls.Add(_btnBrowse);
+            browse.Click += OnBrowseClick;
+            DockPanel.SetDock(browse, Dock.Right);
+            dirRow.Children.Add(browse);
+            dirRow.Children.Add(_inpPath);
+            cardPanel.Children.Add(dirRow);
 
-            _chkShortcut = new CheckBox
-            {
-                Text = "Создать ярлык лаунчера на Рабочем столе",
-                Location = new Point(14, 82),
-                AutoSize = true,
-                Checked = true
-            };
-            card.Controls.Add(_chkShortcut);
-
-            _chkLaunch = new CheckBox
-            {
-                Text = "Запустить лаунчер сразу после установки",
-                Location = new Point(14, 110),
-                AutoSize = true,
-                Checked = true
-            };
-            card.Controls.Add(_chkLaunch);
+            _chkShortcut = new CheckBox { Content = "Создать ярлык лаунчера на Рабочем столе", IsChecked = true, Foreground = new SolidColorBrush(CText), Margin = new Thickness(0, 18, 0, 0) };
+            cardPanel.Children.Add(_chkShortcut);
+            _chkLaunch = new CheckBox { Content = "Запустить лаунчер сразу после установки", IsChecked = true, Foreground = new SolidColorBrush(CText), Margin = new Thickness(0, 10, 0, 0) };
+            cardPanel.Children.Add(_chkLaunch);
 
             _progress = new ProgressBar
             {
-                Location = new Point(14, 152),
-                Size = new Size(500, 14),
-                Minimum = 0,
-                Maximum = 100
+                Height = 4,
+                Minimum = 0, Maximum = 100, Value = 0,
+                Background = new SolidColorBrush(Color.FromRgb(36, 43, 54)),
+                Foreground = new SolidColorBrush(CAccent),
+                Margin = new Thickness(0, 20, 0, 0)
             };
-            card.Controls.Add(_progress);
+            cardPanel.Children.Add(_progress);
 
-            _lblStatus = new Label
+            _lblStatus = new TextBlock
             {
                 Text = "Нажмите «Установить Portable», чтобы распаковать приложение и лаунчер.",
-                Location = new Point(14, 178),
-                Size = new Size(500, 40),
-                ForeColor = Color.FromArgb(147, 154, 168),
-                Font = new Font("Segoe UI", 8.5f)
+                FontSize = 11.5,
+                Foreground = new SolidColorBrush(CTextMuted),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 12, 0, 0)
             };
-            card.Controls.Add(_lblStatus);
+            cardPanel.Children.Add(_lblStatus);
 
-            _btnClose = new Button
+            card.Child = cardPanel;
+            Grid.SetRow(card, 1);
+            root.Children.Add(card);
+
+            // Footer buttons
+            var footer = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(22, 0, 22, 22) };
+            var close = new Button
             {
-                Text = "Закрыть",
-                Location = new Point(282, 360),
-                Size = new Size(100, 34),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(35, 38, 45),
-                ForeColor = Color.White
+                Content = "Закрыть",
+                Background = new SolidColorBrush(CElevated),
+                Foreground = Brushes.White,
+                BorderBrush = new SolidColorBrush(CBorderStrong),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(18, 9, 18, 9),
+                Cursor = Cursors.Hand,
+                Margin = new Thickness(0, 0, 10, 0)
             };
-            _btnClose.FlatAppearance.BorderColor = Color.FromArgb(52, 57, 69);
-            _btnClose.Click += delegate { Close(); };
-            Controls.Add(_btnClose);
+            close.Click += delegate { Close(); };
+            footer.Children.Add(close);
 
             _btnInstall = new Button
             {
-                Text = "Установить Portable",
-                Location = new Point(390, 360),
-                Size = new Size(154, 34),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(206, 66, 43),
-                ForeColor = Color.White,
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
+                Content = "Установить Portable",
+                Background = new SolidColorBrush(CAccent),
+                Foreground = Brushes.White,
+                BorderBrush = new SolidColorBrush(CAccent),
+                BorderThickness = new Thickness(1),
+                FontWeight = FontWeights.SemiBold,
+                Padding = new Thickness(22, 9, 22, 9),
+                Cursor = Cursors.Hand
             };
-            _btnInstall.FlatAppearance.BorderColor = Color.FromArgb(226, 95, 73);
             _btnInstall.Click += OnInstallClick;
-            Controls.Add(_btnInstall);
+            _btnInstall.MouseEnter += (s, e) => _btnInstall.Background = new SolidColorBrush(CAccentHover);
+            _btnInstall.MouseLeave += (s, e) => _btnInstall.Background = new SolidColorBrush(CAccent);
+            footer.Children.Add(_btnInstall);
+
+            Grid.SetRow(footer, 2);
+            root.Children.Add(footer);
+
+            Content = root;
         }
 
-        private void OnBrowseClick(object sender, EventArgs e)
+        private void OnBrowseClick(object sender, RoutedEventArgs e)
         {
-            using (FolderBrowserDialog dlg = new FolderBrowserDialog())
+            using (var dlg = new System.Windows.Forms.FolderBrowserDialog())
             {
                 dlg.Description = "Выберите папку для Portable-версии Rust CUI Studio";
                 if (Directory.Exists(_inpPath.Text))
                     dlg.SelectedPath = _inpPath.Text;
-                if (dlg.ShowDialog() == DialogResult.OK)
+                if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK)
                 {
                     _inpPath.Text = Path.Combine(dlg.SelectedPath, "RustCuiStudio-Portable");
                 }
             }
         }
 
-        private async void OnInstallClick(object sender, EventArgs e)
+        private async void OnInstallClick(object sender, RoutedEventArgs e)
         {
             string targetDir = _inpPath.Text.Trim();
             if (string.IsNullOrEmpty(targetDir))
             {
-                MessageBox.Show("Укажите папку для установки.", "Rust CUI Studio", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show("Укажите папку для установки.", "Rust CUI Studio", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 
-            _btnInstall.Enabled = false;
-            _btnBrowse.Enabled = false;
-            _lblStatus.Text = "Распаковка файлов...";
+            _btnInstall.IsEnabled = false;
+            _lblStatus.Text = "Распаковка файлов…";
 
-            bool makeShortcut = _chkShortcut.Checked;
-            bool launchAfter = _chkLaunch.Checked;
+            bool makeShortcut = _chkShortcut.IsChecked == true;
+            bool launchAfter = _chkLaunch.IsChecked == true;
 
             try
             {
-                await Task.Run(() => ExtractPayload(targetDir));
+                await Task.Run(() => ExtractPayload(targetDir, _progress, _lblStatus));
 
                 if (makeShortcut)
                 {
@@ -259,17 +267,16 @@ namespace RustCuiInstaller
                         return;
                     }
                 }
-                _btnInstall.Text = "Готово";
+                _btnInstall.Content = "Готово";
             }
             catch (Exception ex)
             {
                 _lblStatus.Text = "Ошибка: " + ex.Message;
-                _btnInstall.Enabled = true;
-                _btnBrowse.Enabled = true;
+                _btnInstall.IsEnabled = true;
             }
         }
 
-        private void ExtractPayload(string targetDir)
+        private void ExtractPayload(string targetDir, ProgressBar progress, TextBlock status)
         {
             Assembly asm = Assembly.GetExecutingAssembly();
             using (Stream stream = asm.GetManifestResourceStream("payload.zip"))
@@ -304,10 +311,10 @@ namespace RustCuiInstaller
                         done++;
                         int pct = Math.Min(100, (int)((double)done / total * 100.0));
                         string entryName = entry.FullName;
-                        Invoke((Action)delegate
+                        Dispatcher.Invoke(() =>
                         {
-                            _progress.Value = pct;
-                            _lblStatus.Text = "Распаковка: " + entryName;
+                            progress.Value = pct;
+                            status.Text = "Распаковка: " + entryName;
                         });
                     }
                 }
