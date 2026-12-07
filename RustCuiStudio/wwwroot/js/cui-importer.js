@@ -190,7 +190,6 @@ window.CuiImporter = (() => {
     const DANGEROUS_KEYS = new Set(['__proto__', 'prototype', 'constructor', '__defineGetter__', '__defineSetter__', '__lookupGetter__', '__lookupSetter__']);
     const SAFE_FUNCTIONS = new Set();
     const APPROX_UNKNOWN = Object.freeze({ valueOf: () => 0, toString: () => '0' });
-    let allowUnknownApprox = false;
     const TYPE_NAMES = new Set(['int', 'uint', 'long', 'ulong', 'short', 'ushort', 'byte', 'sbyte', 'float', 'double', 'decimal', 'bool', 'string', 'char', 'object', 'var']);
 
     function formatInterpValue(value, spec) {
@@ -536,7 +535,7 @@ window.CuiImporter = (() => {
         };
     }
 
-    function evalInterp(raw, verbatim, scope) {
+    function evalInterp(raw, verbatim, scope, approx = false) {
         let out = '';
         let i = 0;
         while (i < raw.length) {
@@ -546,7 +545,7 @@ window.CuiImporter = (() => {
                 const end = findInterpEnd(raw, i);
                 if (end < 0) throw new Error('Unterminated interpolation');
                 const spec = splitInterpSpec(raw.slice(i + 1, end));
-                out += formatInterpValue(evalExpr(spec.expr, scope), spec.format);
+                out += formatInterpValue(evalExpr(spec.expr, scope, approx), spec.format);
                 i = end + 1;
                 continue;
             }
@@ -573,7 +572,7 @@ window.CuiImporter = (() => {
         return out;
     }
 
-    function lookupIdentifier(name, scope) {
+    function lookupIdentifier(name, scope, approx = false) {
         if (DANGEROUS_KEYS.has(name)) return undefined;
         if (scope && Object.prototype.hasOwnProperty.call(scope, name)) {
             const value = scope[name];
@@ -581,7 +580,7 @@ window.CuiImporter = (() => {
             return value;
         }
         if (Object.prototype.hasOwnProperty.call(SAFE_GLOBALS, name)) return SAFE_GLOBALS[name];
-        return allowUnknownApprox ? APPROX_UNKNOWN : undefined;
+        return approx ? APPROX_UNKNOWN : undefined;
     }
 
     function getMember(base, name) {
@@ -682,7 +681,7 @@ window.CuiImporter = (() => {
         return value;
     }
 
-    function evaluateTokens(tokens, scope) {
+    function evaluateTokens(tokens, scope, approx = false) {
         let pos = 0;
         const peek = (offset = 0) => tokens[pos + offset] || { type: 'eof', value: '' };
         const match = (value) => {
@@ -764,13 +763,13 @@ window.CuiImporter = (() => {
         function parsePrimary() {
             const token = peek();
             if (token.type === 'num' || token.type === 'str') { pos++; return token.value; }
-            if (token.type === 'interp') { pos++; return evalInterp(token.raw, token.verbatim, scope); }
+            if (token.type === 'interp') { pos++; return evalInterp(token.raw, token.verbatim, scope, approx); }
             if (token.type === 'ident') {
                 pos++;
                 if (token.value === 'true') return true;
                 if (token.value === 'false') return false;
                 if (token.value === 'null') return null;
-                return lookupIdentifier(token.value, scope);
+                return lookupIdentifier(token.value, scope, approx);
             }
             if (match('(')) {
                 const value = parseExpression();
@@ -785,28 +784,18 @@ window.CuiImporter = (() => {
         return result;
     }
 
-    function evalExpr(expr, scope) {
+    function evalExpr(expr, scope, approx = false) {
         const source = String(expr === undefined || expr === null ? '' : expr).trim();
         if (!source) return '';
         try {
-            return evaluateTokens(tokenizeExpression(source), scope || {});
+            return evaluateTokens(tokenizeExpression(source), scope || {}, approx);
         } catch (e) {
             return undefined;
         }
     }
 
     function evalExprApprox(expr, scope) {
-        const source = String(expr === undefined || expr === null ? '' : expr).trim();
-        if (!source) return '';
-        const previous = allowUnknownApprox;
-        allowUnknownApprox = true;
-        try {
-            return evaluateTokens(tokenizeExpression(source), scope || {});
-        } catch (e) {
-            return undefined;
-        } finally {
-            allowUnknownApprox = previous;
-        }
+        return evalExpr(expr, scope, true);
     }
     function parseObjectInitializer(raw, scope) {
         const text = String(raw || '');

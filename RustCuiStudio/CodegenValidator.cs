@@ -308,6 +308,26 @@ public static class CodegenValidator
             }
         }
 
+        namespace Carbon.Base
+        {
+            public class BaseModule
+            {
+                public static T GetModule<T>() where T : class => null;
+            }
+        }
+
+        namespace Carbon.Modules
+        {
+            using System.Collections.Generic;
+
+            public class ImageDatabaseModule
+            {
+                public void Queue(bool replace, Dictionary<string, string> urls) { }
+                public void AddImage(string key, byte[] data) { }
+                public string GetImageString(string key) => "";
+            }
+        }
+
         namespace Carbon.Components
         {
             using UnityEngine;

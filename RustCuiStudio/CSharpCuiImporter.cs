@@ -84,6 +84,27 @@ public static class CSharpCuiImporter
         var configScope = BuildConfigScope(root);
         foreach (var (k, v) in configScope) fieldConstants[k] = v;
 
+        var methodsByName = new Dictionary<string, MethodDeclarationSyntax>(StringComparer.Ordinal);
+        foreach (var m in root.DescendantNodes().OfType<MethodDeclarationSyntax>())
+        {
+            if (m.Body == null && m.ExpressionBody == null) continue;
+            methodsByName.TryAdd(m.Identifier.ValueText, m);
+        }
+
+        // Identify parameterized helper methods that are invoked by other methods so we
+        // expand them with actual call-site arguments instead of emitting unexpanded templates.
+        var calledHelpers = new HashSet<MethodDeclarationSyntax>();
+        foreach (var inv in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
+        {
+            if (inv.Expression is IdentifierNameSyntax idn
+                && methodsByName.TryGetValue(idn.Identifier.ValueText, out var target)
+                && target.ParameterList.Parameters.Count > 0
+                && inv.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault() != target)
+            {
+                calledHelpers.Add(target);
+            }
+        }
+
         var elements = new List<Dictionary<string, object?>>();
         var warnings = new List<string>();
 
@@ -94,15 +115,34 @@ public static class CSharpCuiImporter
                 continue;
 
             var method = creation.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault();
+            if (method != null && calledHelpers.Contains(method)) continue;
+
             var scope = BuildLocalScope(method, fieldConstants);
             var el = ExtractElement(creation, scope);
             if (el != null) elements.Add(el);
+        }
+
+        // Expand top-level helper method invocations (outside loops).
+        foreach (var inv in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
+        {
+            if (IsInsideLoop(inv)) continue;
+            if (inv.Expression is not IdentifierNameSyntax idn
+                || !methodsByName.TryGetValue(idn.Identifier.ValueText, out var helper)
+                || !calledHelpers.Contains(helper))
+                continue;
+
+            var caller = inv.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault();
+            if (caller != null && calledHelpers.Contains(caller)) continue;
+
+            var callerScope = BuildLocalScope(caller, fieldConstants);
+            ExpandHelperInvocation(inv, helper, callerScope, fieldConstants, methodsByName, elements, 0);
         }
 
         // Unroll simple numeric `for` loops that build CUI elements (e.g. shop item lists).
         foreach (var loop in root.DescendantNodes().OfType<ForStatementSyntax>())
         {
             var method = loop.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault();
+            if (method != null && calledHelpers.Contains(method)) continue;
             var scope = BuildLocalScope(method, fieldConstants);
             var bounds = ResolveForBounds(loop, scope);
             if (bounds is null) continue;
@@ -110,6 +150,9 @@ public static class CSharpCuiImporter
             var (varName, start, end, step, inclusive) = bounds.Value;
             var creations = loop.DescendantNodes().OfType<ObjectCreationExpressionSyntax>()
                 .Where(c => c.Ancestors().OfType<ForStatementSyntax>().FirstOrDefault() == loop)
+                .ToList();
+            var loopInvs = loop.DescendantNodes().OfType<InvocationExpressionSyntax>()
+                .Where(i => i.Ancestors().OfType<ForStatementSyntax>().FirstOrDefault() == loop)
                 .ToList();
 
             for (double v = start; inclusive ? v <= end : v < end; v += step)
@@ -122,13 +165,19 @@ public static class CSharpCuiImporter
                     var el = ExtractElement(creation, iterScope);
                     if (el != null) elements.Add(el);
                 }
+                foreach (var inv in loopInvs)
+                {
+                    if (inv.Expression is IdentifierNameSyntax hId && methodsByName.TryGetValue(hId.Identifier.ValueText, out var helper))
+                        ExpandHelperInvocation(inv, helper, iterScope, fieldConstants, methodsByName, elements, 0);
+                }
             }
         }
 
-        // Unroll foreach loops over inline array literals (new[] { ... }).
+        // Unroll foreach loops over inline arrays, local variables, or config collections.
         foreach (var loop in root.DescendantNodes().OfType<ForEachStatementSyntax>())
         {
             var method = loop.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault();
+            if (method != null && calledHelpers.Contains(method)) continue;
             var scope = BuildLocalScope(method, fieldConstants);
             var values = ResolveForEachCollection(loop.Expression, scope);
             if (values is null) continue;
@@ -136,6 +185,9 @@ public static class CSharpCuiImporter
             var varName = loop.Identifier.ValueText;
             var creations = loop.DescendantNodes().OfType<ObjectCreationExpressionSyntax>()
                 .Where(c => c.Ancestors().OfType<ForEachStatementSyntax>().FirstOrDefault() == loop)
+                .ToList();
+            var loopInvs = loop.DescendantNodes().OfType<InvocationExpressionSyntax>()
+                .Where(i => i.Ancestors().OfType<ForEachStatementSyntax>().FirstOrDefault() == loop)
                 .ToList();
 
             foreach (var value in values)
@@ -147,6 +199,11 @@ public static class CSharpCuiImporter
                         continue;
                     var el = ExtractElement(creation, iterScope);
                     if (el != null) elements.Add(el);
+                }
+                foreach (var inv in loopInvs)
+                {
+                    if (inv.Expression is IdentifierNameSyntax hId && methodsByName.TryGetValue(hId.Identifier.ValueText, out var helper))
+                        ExpandHelperInvocation(inv, helper, iterScope, fieldConstants, methodsByName, elements, 0);
                 }
             }
         }
@@ -445,6 +502,18 @@ public static class CSharpCuiImporter
             case InvocationExpressionSyntax inv when inv.Expression is IdentifierNameSyntax invId
                 && invId.Identifier.ValueText is "ToString" or "nameof":
                 return null;
+            case InvocationExpressionSyntax inv when inv.Expression is MemberAccessExpressionSyntax ma:
+                return EvalCollectionMethod(ma, inv.ArgumentList, scope);
+            case ImplicitArrayCreationExpressionSyntax ia when ia.Initializer != null:
+                return ia.Initializer.Expressions.Select(e => EvalLiteral(e, scope)).ToArray();
+            case ArrayCreationExpressionSyntax ac when ac.Initializer != null:
+                return ac.Initializer.Expressions.Select(e => EvalLiteral(e, scope)).ToArray();
+            case CollectionExpressionSyntax col:
+                return col.Elements.OfType<ExpressionElementSyntax>().Select(e => EvalLiteral(e.Expression, scope)).ToArray();
+            case ObjectCreationExpressionSyntax oc when oc.Initializer != null:
+                return EvalObjectOrDictionaryInitializer(oc.Initializer, scope);
+            case ImplicitObjectCreationExpressionSyntax ioc when ioc.Initializer != null:
+                return EvalObjectOrDictionaryInitializer(ioc.Initializer, scope);
             default:
                 return null;
         }
@@ -480,6 +549,55 @@ public static class CSharpCuiImporter
                 return null;
         }
         return current;
+    }
+
+    private static object EvalObjectOrDictionaryInitializer(InitializerExpressionSyntax init, Dictionary<string, object?> scope)
+    {
+        bool looksLikeDict = init.Expressions.Any(e =>
+            (e is AssignmentExpressionSyntax a && a.Left is ImplicitElementAccessSyntax)
+            || e.IsKind(SyntaxKind.ComplexElementInitializerExpression));
+
+        if (!looksLikeDict)
+            return init.Expressions.Select(e => EvalLiteral(e, scope)).ToArray();
+
+        var dict = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var e in init.Expressions)
+        {
+            if (e is AssignmentExpressionSyntax a && a.Left is ImplicitElementAccessSyntax iea && iea.ArgumentList.Arguments.Count > 0)
+            {
+                string key = ToStr(EvalLiteral(iea.ArgumentList.Arguments[0].Expression, scope));
+                dict[key] = EvalLiteral(a.Right, scope);
+            }
+            else if (e is InitializerExpressionSyntax pair && pair.Expressions.Count >= 2)
+            {
+                string key = ToStr(EvalLiteral(pair.Expressions[0], scope));
+                dict[key] = EvalLiteral(pair.Expressions[1], scope);
+            }
+        }
+        return dict;
+    }
+
+    private static object? EvalCollectionMethod(MemberAccessExpressionSyntax ma, ArgumentListSyntax argList, Dictionary<string, object?> scope)
+    {
+        string method = ma.Name.Identifier.ValueText;
+        if (method is not ("Skip" or "Take" or "ToArray" or "ToList"))
+            return null;
+
+        var target = EvalLiteral(ma.Expression, scope);
+        if (target is not IEnumerable<object?> seq || target is string)
+            return null;
+
+        if (method is "ToArray" or "ToList")
+            return seq.ToArray();
+
+        int count = 0;
+        if (argList.Arguments.Count > 0)
+        {
+            var argVal = EvalLiteral(argList.Arguments[0].Expression, scope);
+            count = Math.Max(0, (int)ToDouble(argVal));
+        }
+
+        return method == "Skip" ? seq.Skip(count).ToArray() : seq.Take(count).ToArray();
     }
 
     private static bool IsTruthy(object? v) => v switch
@@ -642,11 +760,78 @@ public static class CSharpCuiImporter
         return (name, start, end, step, inclusive);
     }
 
-    /// <summary>Resolves a foreach collection for inline array literals (new[] { ... }).</summary>
+    /// <summary>
+    /// Expands a helper method invocation by binding its parameters to evaluated call-site arguments
+    /// and extracting all CUI elements (plus nested helper calls up to depth 4).
+    /// </summary>
+    private static void ExpandHelperInvocation(
+        InvocationExpressionSyntax inv,
+        MethodDeclarationSyntax helper,
+        Dictionary<string, object?> callerScope,
+        Dictionary<string, object?> fieldConstants,
+        Dictionary<string, MethodDeclarationSyntax> methodsByName,
+        List<Dictionary<string, object?>> elements,
+        int depth)
+    {
+        if (depth >= 4) return;
+
+        var helperScope = new Dictionary<string, object?>(fieldConstants);
+        var args = inv.ArgumentList.Arguments;
+        var parameters = helper.ParameterList.Parameters;
+        for (int i = 0; i < parameters.Count; i++)
+        {
+            string pName = parameters[i].Identifier.ValueText;
+            if (i < args.Count)
+                helperScope[pName] = EvalLiteral(args[i].Expression, callerScope);
+            else if (parameters[i].Default is { } def)
+                helperScope[pName] = EvalLiteral(def.Value, helperScope);
+        }
+
+        // Merge local declarations evaluated under the bound parameter scope.
+        foreach (var local in helper.DescendantNodes().OfType<LocalDeclarationStatementSyntax>())
+        {
+            foreach (var variable in local.Declaration.Variables)
+            {
+                if (variable.Initializer is { } init)
+                {
+                    var v = EvalLiteral(init.Value, helperScope);
+                    if (v != null) helperScope[variable.Identifier.ValueText] = v;
+                }
+            }
+        }
+
+        foreach (var creation in helper.DescendantNodes().OfType<ObjectCreationExpressionSyntax>())
+        {
+            if (IsInsideLoop(creation)) continue;
+            if (creation.Type is not IdentifierNameSyntax idn || !CuiTypes.Contains(idn.Identifier.ValueText))
+                continue;
+            var el = ExtractElement(creation, helperScope);
+            if (el != null) elements.Add(el);
+        }
+
+        foreach (var nestedInv in helper.DescendantNodes().OfType<InvocationExpressionSyntax>())
+        {
+            if (IsInsideLoop(nestedInv)) continue;
+            if (nestedInv.Expression is IdentifierNameSyntax nid
+                && methodsByName.TryGetValue(nid.Identifier.ValueText, out var nestedHelper)
+                && nestedHelper != helper)
+            {
+                ExpandHelperInvocation(nestedInv, nestedHelper, helperScope, fieldConstants, methodsByName, elements, depth + 1);
+            }
+        }
+    }
+
+    /// <summary>Resolves a foreach collection for inline arrays, local variables, or config collections.</summary>
     private static List<object?>? ResolveForEachCollection(ExpressionSyntax expr, Dictionary<string, object?> scope)
     {
         ExpressionSyntax target = expr;
         if (target is ParenthesizedExpressionSyntax paren) target = paren.Expression;
+
+        var evaluated = EvalLiteral(target, scope);
+        if (evaluated is IEnumerable<object?> seq && evaluated is not string)
+            return seq.ToList();
+        if (evaluated is Array arr)
+            return arr.Cast<object?>().ToList();
 
         InitializerExpressionSyntax? init = target switch
         {

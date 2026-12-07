@@ -169,6 +169,9 @@ public partial class App : Application
         return currentPort;
     }
 
+    private static readonly HttpClient IconHttp = new() { Timeout = TimeSpan.FromSeconds(5) };
+    private static readonly System.Text.RegularExpressions.Regex SafeIconNameRe = new(@"^[a-zA-Z0-9._-]+$", System.Text.RegularExpressions.RegexOptions.Compiled);
+
     private async Task HandleRequestAsync(HttpListenerContext ctx)
     {
         string path = ctx.Request.Url?.AbsolutePath ?? "/";
@@ -190,6 +193,13 @@ public partial class App : Application
 
         try
         {
+            if (path.StartsWith("/item-icon/", StringComparison.Ordinal) && path.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+            {
+                string shortname = path.Substring("/item-icon/".Length, path.Length - "/item-icon/".Length - ".png".Length);
+                await HandleItemIconAsync(ctx, shortname);
+                return;
+            }
+
             if (path == "/api/heartbeat")
             {
                 _hasClientConnected = true;
@@ -348,6 +358,70 @@ public partial class App : Application
         }
     }
 
+    private static async Task HandleItemIconAsync(HttpListenerContext ctx, string shortname)
+    {
+        if (string.IsNullOrWhiteSpace(shortname) || !SafeIconNameRe.IsMatch(shortname))
+        {
+            ctx.Response.StatusCode = 400;
+            ctx.Response.Close();
+            return;
+        }
+
+        string cacheDir = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "RustCuiStudio", "icon-cache");
+        string cacheFile = Path.Combine(cacheDir, shortname + ".png");
+
+        byte[]? bytes = null;
+        if (File.Exists(cacheFile))
+        {
+            try
+            {
+                bytes = await File.ReadAllBytesAsync(cacheFile);
+                if (bytes.Length == 0) bytes = null;
+            }
+            catch { bytes = null; }
+        }
+
+        if (bytes == null)
+        {
+            try
+            {
+                using var resp = await IconHttp.GetAsync($"https://czechrust.eu/img/textures2D/{Uri.EscapeDataString(shortname)}.png");
+                if (resp.IsSuccessStatusCode)
+                {
+                    bytes = await resp.Content.ReadAsByteArrayAsync();
+                    if (bytes.Length > 0)
+                    {
+                        Directory.CreateDirectory(cacheDir);
+                        string tmp = cacheFile + ".tmp";
+                        await File.WriteAllBytesAsync(tmp, bytes);
+                        File.Move(tmp, cacheFile, overwrite: true);
+                    }
+                    else
+                    {
+                        bytes = null;
+                    }
+                }
+            }
+            catch { bytes = null; }
+        }
+
+        if (bytes == null)
+        {
+            ctx.Response.StatusCode = 404;
+            ctx.Response.Close();
+            return;
+        }
+
+        ctx.Response.StatusCode = 200;
+        ctx.Response.ContentType = "image/png";
+        ctx.Response.Headers["Cache-Control"] = "public, max-age=604800";
+        ctx.Response.ContentLength64 = bytes.Length;
+        await ctx.Response.OutputStream.WriteAsync(bytes);
+        ctx.Response.Close();
+    }
+
     private static void AddSecurityHeaders(HttpListenerResponse resp, string path)
     {
         resp.AddHeader("X-Content-Type-Options", "nosniff");
@@ -475,8 +549,20 @@ public partial class App : Application
         return dir;
     }
 
-    private static string? ShowSaveDialog(SaveFileRequest? req)
+    private readonly Dictionary<string, string> _lastSavedPaths = new(StringComparer.OrdinalIgnoreCase);
+
+    private string? ShowSaveDialog(SaveFileRequest? req)
     {
+        string kind = (req?.DefaultFileName ?? "").EndsWith(".cs", StringComparison.OrdinalIgnoreCase) ? "cs" : "project";
+        if (req?.SilentIfKnown == true
+            && _lastSavedPaths.TryGetValue(kind, out string? knownPath)
+            && !string.IsNullOrWhiteSpace(knownPath)
+            && Directory.Exists(Path.GetDirectoryName(knownPath)))
+        {
+            File.WriteAllText(knownPath, req.Content ?? string.Empty, new UTF8Encoding(false));
+            return knownPath;
+        }
+
         string? initialDir = req?.InitialDirectory;
         if (string.IsNullOrWhiteSpace(initialDir) || !Directory.Exists(initialDir))
             initialDir = GetProjectsDir();
@@ -491,6 +577,7 @@ public partial class App : Application
         if (dlg.ShowDialog() == true)
         {
             File.WriteAllText(dlg.FileName, req?.Content ?? string.Empty, new UTF8Encoding(false));
+            _lastSavedPaths[kind] = dlg.FileName;
             return dlg.FileName;
         }
         return null;
@@ -839,7 +926,7 @@ public partial class App : Application
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
-    private sealed record SaveFileRequest(string? DefaultFileName, string? Filter, string? Title, string? Content, string? InitialDirectory);
+    private sealed record SaveFileRequest(string? DefaultFileName, string? Filter, string? Title, string? Content, string? InitialDirectory, bool SilentIfKnown = false);
     private sealed record OpenFileRequest(string? Filter, string? Title);
     private sealed record ClipboardRequest(string? Text);
 }

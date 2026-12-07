@@ -4,7 +4,7 @@
   "description": "Node tests, TypeScript checkJs and Playwright E2E for the Rust CUI Studio editor",
   "scripts": {
     "test": "node --test tests/model.test.js tests/codegen.test.js tests/importer.test.js",
-    "check": "tsc -p ../tsconfig.json",
+    "check": "tsc -p ../tsconfig.json && tsc -p ../tsconfig.ts.json",
     "build:js": "esbuild bundle-entry.js --bundle --outfile=../wwwroot/dist/bundle.js --format=iife",
     "e2e": "playwright test"
   },

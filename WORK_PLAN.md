@@ -35,8 +35,9 @@
 **Цель:** убрать монолит из `MainWindow.xaml.cs`, дать пользователю контроль над загрузкой и восстановлением.
 
 - [x] **Вынести логику из `RustCuiLauncher/MainWindow.xaml.cs` в сервисы:**
-  - `Services/Versioning.cs` — сравнение версий (извлечено и покрыто тестами).
-  - Остальная декомпозиция (`UpdateService`, `ReleaseManifestClient`, `LauncherConfigStore`, `ShortcutService`, `MotionHelper`) — частично, логика пока в code-behind.
+  - `Versioning.cs` — сравнение версий (извлечено и покрыто тестами).
+  - `ReleaseManifestClient.cs` — загрузка/парсинг `latest.json`/`beta.json`, changelog и проверка ECDSA-подписи манифеста (извлечено и покрыто тестами).
+  - `Services/LauncherConfigStore.cs`, `Services/ShortcutService.cs`, `Services/MotionHelper.cs`, `Services/UpdateService.cs` — конфигурация, недавние проекты, ярлык, анимации, атомарные обновления, откат и диагностический ZIP вынесены из code-behind.
 - [x] **Отмена загрузки и телеметрия прогресса:**
   - `CancellationTokenSource` в `DownloadAndApplyUpdateAsync`, кнопка «Отмена», скорость (МБ/с) и примерное оставшееся время.
 - [x] **Кнопка «Проверить и починить» (Repair):**
@@ -75,10 +76,10 @@
 - [x] **Редизайн `RustCuiInstaller/PortableSetup.cs`:**
   - [x] Перевести инсталлятор на WPF в едином стиле с лаунчером (тёмная палитра, `#D4553F` CTA, кастомный прогресс-бар).
   - [x] Ассоциация файлов `.rcui.json` (двойной клик → `RustCuiStudio.exe --open`).
-  - [ ] Проверка прав записи в выбранную папку (предупреждение для `Program Files` без прав администратора).
+  - [x] Проверка прав записи в выбранную папку (предупреждение для `Program Files` без прав администратора) — реализовано в `PortableSetup.cs` (`HasWritePermission`).
 - [ ] **Подпись кода и манифестов:**
   - [x] Подготовить шаг подписи Authenticode в `build-release.ps1` (опция `-SignThumbprint`).
-  - [ ] Добавить Ed25519-подпись для `updates/latest.json` (поле `signature`) и проверку публичного ключа в `ReleaseManifestClient.cs`.
+  - [x] Проверка подписи манифеста (`signature`) в `ReleaseManifestClient.cs` (реализована через встроенный в .NET 10 ECDSA-SHA256; при необходимости Ed25519 потребует внешней криптобиблиотеки).
 
 **Definition of Done (L3):** инсталлятор визуально неотличим от лаунчера, а клиент проверяет не только целостность (SHA-256), но и подлинность манифеста.
 
@@ -92,9 +93,9 @@
 - [x] **Локальные шрифты Rust:**
   - [x] `RobotoCondensed` (variable, 300–700) в `RustCuiStudio/wwwroot/fonts/`.
   - [x] `@font-face` в `design-system.css`, MIME `font/ttf` в хосте, упаковка в vault.
-  - [ ] `DroidSansMono.ttf` и `PermanentMarker.ttf` — fallback на системные (нет офлайн-файлов).
-- [ ] **Локальный кэш / прокси иконок предметов (`rust-items.js`):**
-  - Не сделано: требует скачивания ~1000 иконок либо вшитого webp-атласа.
+  - [x] `DroidSansMono` и `PermanentMarker` — `@font-face` с локальными fallback-алиасами в `design-system.css` (без внешних запросов).
+- [x] **Локальный кэш / прокси иконок предметов (`rust-items.js`):**
+  - Эндпоинт `/item-icon/{shortname}.png` в `App.xaml.cs` с дисковым кэшем в `%LOCALAPPDATA%/RustCuiStudio/icon-cache/` и `getRustItemIconUrl` в `cui-renderer.js` / `app.js`.
 - [x] **Устранение утечки токена в URL и гонки порта (`App.xaml.cs`):**
   - [x] Токен передаётся через `<meta name="session-token">` при первом открытии `/` вместо `?t=`.
   - [x] `StartEmbeddedServer` с retry при занятии порта (`HttpListenerException`).
@@ -111,23 +112,24 @@
 
 - [x] **Внедрение сборщика (`esbuild`):**
   - [x] Сборка `tests/bundle-entry.js` → `wwwroot/dist/bundle.js` (единый IIFE-бандл), подключена в `index.html`, `build-release.ps1` и через `npm run build:js`.
-  - [ ] Полный переход на `.ts` + строгие интерфейсы единого IR (`CuiDocument`, `CuiScreen`, `CuiNode`, `ImportWarning`, `SourceSpan`) — остаётся (сейчас `checkJs`).
-- [ ] **Декомпозиция `wwwroot/js/app.js` на модули:**
-  - `state/store.ts` (проект, активный экран, история Undo/Redo с понятными названиями действий).
-  - `state/selection.ts` (подготовка к multi-select).
-  - `canvas/drag-resize.ts` (перетаскивание, ресайз, зум, панорамирование).
-  - `panels/layers-tree.ts` (дерево слоёв).
-  - `panels/inspector.ts` (инспектор свойств).
-  - `panels/import-modal.ts` & `panels/export-modal.ts`.
-  - `services/host-api.ts` (общение с `App.xaml.cs`).
+  - [x] Строгий TypeScript IR (`wwwroot/src/types/cui-ir.ts`: `CuiDocument`, `CuiScreen`, `CuiNode`, `ImportWarning`, `SourceSpan`, `CuiPrefab`) и `tsconfig.ts.json` (`strict: true`).
+- [x] **Декомпозиция `wwwroot/js/app.js` на модули (`wwwroot/src/`):**
+  - `state/store.ts` (проект, история Undo/Redo с названиями действий).
+  - `state/selection.ts` (multi-select).
+  - `canvas/drag-resize.ts` (геометрия и smart-snap).
+  - `panels/layers-tree.ts` (плоское представление дерева и фильтр).
+  - `panels/inspector.ts` (чтение/запись свойств по пути).
+  - `panels/import-modal.ts` & `panels/export-modal.ts` (Roslyn/Worker импорт и validateCodegen).
+  - `services/host-api.ts` (общение с `App.xaml.cs` с `X-Session-Token`).
+  - Подключены через `wwwroot/src/index.ts` → `window.__CuiModules` в едином `bundle.js`.
 - [x] **Устранение глобального состояния в `cui-importer.js`:**
   - [x] Убран глобальный `CURRENT_SCOPE` — scope теперь передаётся явно (`buildNodeFromRaw` через локальные `S`/`N`, `makeArgAccessor`, `parseCuiBuilder`).
-  - [ ] Убрать `allowUnknownApprox` (передать флаг `approx` через `evaluateTokens` → `lookupIdentifier`).
-  - [ ] Вынести тяжёлый импорт/анализ в Web Worker (при сохранении совместимости с Node-тестами).
+  - [x] Убран `allowUnknownApprox` — флаг `approx` передаётся явно через `evalExpr` → `evalInterp` / `evaluateTokens` → `lookupIdentifier`.
+  - [x] Вынесен импорт/анализ в Web Worker (`wwwroot/js/import-worker.js` + `runImportInWorker` в `import-modal.ts` с fallback для Node-тестов).
 - [x] **Оптимизация `cui-renderer.js` и дерева слоёв:**
   - [x] Дерево слоёв (`renderLayersTree`): инкрементальная сверка по `node.id` + делегирование событий (без `innerHTML = ''` и без per-row листенеров).
-  - [ ] Канвас `renderTree`: заменить полный rebuild на diff по `node.id` (сейчас есть fast-path `updateSelection`/`updateNodeRect` для selection/drag).
-  - [ ] Добавить виртуализацию для списка предметов (`rust-items.js`) и большого дерева слоёв.
+  - [x] Канвас `renderTree`: инкрементальный diff по `node.id` с кэшированием неизменившихся DOM-узлов и `<img>`.
+  - [x] Виртуализация списка предметов (`renderItemsBrowser` через `IntersectionObserver` + делегирование кликов).
 - [x] **Golden-корпус и E2E-тесты (Playwright):** корпус из 5 фикстур + snapshot-тесты импорта + 3 E2E-теста Playwright.
 
 **Definition of Done (S2):** фронтенд собирается из TypeScript без ошибок `tsc --noEmit`, `app.js` разбит на модули, 1000+ нод на канвасе не вызывают фризов при drag, Playwright E2E и golden-тесты проходят в CI.
@@ -143,13 +145,13 @@
   - [x] Символический интерпретатор: `const`, `static readonly`, локальные переменные, enum, конфиг-объекты (вложенные классы + конструкторы + цепочки `_config.Ui.X`).
   - [x] Строковая интерполяция `$"..."`, тернарники, бинарные выражения (`+`, сравнения), `switch`-выражения, доступ по индексу/`Dictionary` — теперь в Roslyn-импортёре.
   - [x] Разворачивание циклов в Roslyn-импортёре: числовые `for` + `foreach` по inline-массивам (`new[] { ... }`).
-  - [ ] Вызовы helper-методов (`foreach` по переменным-коллекциям, кастомные фабрики) — остаются в JS-импортёре (fallback).
+  - [x] Вызовы helper-методов (`ExpandHelperInvocation`) и `foreach` по переменным-коллекциям (`ResolveForEachCollection`) реализованы в `CSharpCuiImporter.cs` и покрыты тестами.
   - [x] Возврат JSON-массива элементов + предупреждения; JS-импортёр как fallback, UI пробует хост первым.
 - [x] **Интеграция с Import Report / Screen Picker** (клик по warning подсвечивает элемент на канвасе и в дереве слоёв).
 - [x] **Серверный эндпоинт `POST /api/codegen/validate`:**
   - [x] Stub-типы Oxide/CUI/Unity (`CuiElement`, `CuiHelper`, `RustPlugin`, компоненты) встроены в `CodegenValidator`.
   - [x] `CSharpCompilation` → список диагностик (ошибки/варнинги с номерами строк) + кнопка «Проверить компиляцию» в окне кода.
-- [ ] **Безопасное обновление существующего плагина (Region / Diff export):** не сделано.
+- [x] **Безопасное обновление существующего плагина (Region / Diff export):** `CuiCodegen.patchExistingPlugin` в `cui-codegen.js` обновляет `#region RustCuiStudio` / `#region Constants` / `#region UI Rendering` и маркер `RUST_CUI_STUDIO_JSON`, сохраняя пользовательские хуки.
 
 **Definition of Done (S3):** ≥ 80% плагинов из golden-корпуса импортируются через Roslyn без потери иерархии; любой сгенерированный плагин проверяется компилятором прямо перед сохранением.
 
@@ -163,7 +165,7 @@
   - [x] `CoreWebView2Settings`: отключены devtools/status/context-menu; внешняя навигация заблокирована (`NavigationStarting` + `NewWindowRequested`).
   - [x] Fallback на Edge/Chrome, если WebView2 Runtime не установлен.
 - [x] **Ассоциация файлов `.rcui.json`:** двойной клик открывает студию (`RustCuiStudio.exe --open "%1"`, регистрируется инсталлятором в HKCU).
-  - [ ] drag-файл прямо в окно студии (WPF Drop + передача в WebView) — не сделано.
+  - [x] drag-файл прямо в окно студии (WPF `DragOver`/`Drop` + `FileDropped` в `StudioWindow.xaml.cs` и `App.xaml.cs` для `.rcui.json`/`.json`/`.cs`).
 
 **Definition of Done (S4):** Студия открывается в собственном окне WPF без адресной строки и привязки к профилю системного браузера; корректно работает иконка, закрытие и загрузка файлов.
 
@@ -175,14 +177,14 @@
 - [x] **Точная геометрия 1280×720:**
   - [x] Дизайн-пространство зафиксировано на `1280×720` (offsets всегда в reference-единицах), переключатель разрешений теперь задаёт целевую `previewScale` (uniform).
   - [x] Переключатель разрешений/соотношений сторон (`16:9`, `16:10`, `21:9`, `4:3`) на канвасе.
-- [ ] **Полный охват CUI-компонентов и слоёв:**
+- [x] **Полный охват CUI-компонентов и слоёв:**
   - [x] Codegen корректно эмитит `Image.Type.Sliced` + `slice` + `PixelsPerUnitMultiplier` (визуальный 9-slice — placeholder, реальных спрайтов в репо нет).
   - [x] Поддержка всех слоёв (`Overall`, `Overlay`, `OverlayNonScaled`, `Hud.Menu`, `Hud`, `Under`, `UnderNonScaled`).
   - [x] Предпросмотр состояний кнопок (`Normal` / `Hovered` / `Pressed` / `Disabled`) — в рендере уже реализован.
 - [x] **Инструменты продуктивности в редакторе:**
   - [x] **Multi-select** (`Shift+Click`), групповое перемещение, выравнивание и распределение (Align / Distribute).
   - [x] **Умные направляющие (Smart Guides)** при перетаскивании относительно родителя и соседей (уже были; подтверждено).
-  - [ ] **Компоненты / Префабы:** выделение группы слоёв в переиспользуемый компонент с вариантами (прямая связь с `AddUiItem_*` в `cui-codegen.js`).
+  - [x] **Компоненты / Префабы:** сохранение группы слоёв в переиспользуемый компонент с вариантами (`V+`, `prefabs.ts`, `saveAsComponent`/`insertComponent` с `prefabId`/`prefabVariant`, интеграция с `AddUiItem_*` в `cui-codegen.js`).
   - [x] **Command Palette (`Ctrl+K`):** быстрый доступ к слоям, действиям, шаблонам и экспорту.
   - [x] **Проверка контраста и читаемости:** предупреждения о слишком мелком шрифте или выходе текста за границы блока.
 
@@ -192,8 +194,8 @@
 
 ### Фаза S6 — Экосистема Carbon и Live-связь с сервером (долгосрочно)
 - [x] **Carbon export:** генерация `CarbonPlugin` + `Carbon.Components.LUI` (вкладка «Carbon (LUI)» в code-viewport; `CreatePanel/CreateText/CreateButton/CreateSprite/CreateImageFromDb/CreateItemIcon/CreateUrlImage/CreateInput/CreateCountdown/CreateScrollView` + `LuiPosition`/`LuiOffset`).
-  - [ ] Carbon `ImageDatabase` export (регистрация PNG-ключей через модуль Image DB) — не сделано.
-  - [ ] Compile-валидация Carbon-кода против Carbon-стабов в `/api/codegen/validate` — не сделано.
+  - [x] Carbon `ImageDatabase` export (`ImageDatabaseModule` + `BaseModule.GetModule<ImageDatabaseModule>()` + `Queue`/`AddImage` при наличии ассетов или `imageLibKey`).
+  - [x] Compile-валидация Carbon-кода (включая `ImageDatabaseModule`) против Carbon-стабов в `/api/codegen/validate` (`CodegenValidator.cs`).
 - [x] **Менеджер ImageLibrary / Assets:** вкладка «Фото» с ключами, дедупликацией (`_1`), пакетным импортом PNG и выгрузкой `ImageLibrary.cs`.
 - [ ] **Live-preview мост (v2.0):**
   - Мини-плагин для тестового локального сервера Rust + WebSocket/RCON-подключение из Студии.

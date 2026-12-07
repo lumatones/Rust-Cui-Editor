@@ -990,8 +990,22 @@
         });
     }
 
+    let _itemsClickBound = false;
+    let _itemsObserver = null;
+
+    function createItemTile(item) {
+        const tile = document.createElement('button');
+        tile.className = 'item-tile';
+        tile.dataset.itemId = String(item.id);
+        tile.dataset.itemShortname = item.shortname || '';
+        tile.dataset.itemName = item.name || '';
+        tile.title = `${item.name}\n${item.shortname} (${item.id})`;
+        tile.innerHTML = `<img src="${window.getRustItemIconUrl ? window.getRustItemIconUrl(item) : item.img}" loading="lazy" alt="${item.shortname}" /><span>${item.name}</span>`;
+        return tile;
+    }
+
     function renderItemsBrowser(resetLimit = false) {
-        if (resetLimit) state.itemLimit = 120;
+        if (resetLimit) state.itemLimit = 80;
         const filtered = getFilteredItems();
         const slice = filtered.slice(0, state.itemLimit);
         el.itemsGrid.innerHTML = '';
@@ -999,40 +1013,70 @@
             el.lblItemsCount.textContent = `Показано ${slice.length} из ${filtered.length} (всего в базе: ${(window.RUST_ITEMS || []).length})`;
         }
 
-        for (const item of slice) {
-            const tile = document.createElement('button');
-            tile.className = 'item-tile';
-            tile.title = `${item.name}\n${item.shortname} (${item.id})`;
-            tile.innerHTML = `<img src="${item.img}" loading="lazy" alt="${item.shortname}" /><span>${item.name}</span>`;
-            tile.addEventListener('click', () => {
+        if (!_itemsClickBound) {
+            _itemsClickBound = true;
+            el.itemsGrid.addEventListener('click', (ev) => {
+                const tile = ev.target.closest('.item-tile');
+                if (!tile) return;
+                const itemId = Number(tile.dataset.itemId);
+                const shortname = tile.dataset.itemShortname || '';
+                const name = tile.dataset.itemName || shortname;
                 const sel = state.selectedId ? M.findNode(state.roots, state.selectedId) : null;
                 if (sel && sel.itemIcon?.enabled) {
                     pushHistory();
-                    sel.itemIcon.itemId = item.id;
-                    sel.itemIcon.shortname = item.shortname;
+                    sel.itemIcon.itemId = itemId;
+                    sel.itemIcon.shortname = shortname;
                     renderAll();
-                    toast(`Предмет обновлён: ${item.name}`);
+                    toast(`Предмет обновлён: ${name}`);
                 } else {
                     addElement('itemicon', {
-                        name: `Icon_${item.shortname.replace(/\./g, '_')}`,
-                        itemIcon: { enabled: true, itemId: item.id, shortname: item.shortname, skinId: 0, color: '1 1 1 1', ppuMultiplier: 1, fadeIn: 0 }
+                        name: `Icon_${shortname.replace(/\./g, '_')}`,
+                        itemIcon: { enabled: true, itemId, shortname, skinId: 0, color: '1 1 1 1', ppuMultiplier: 1, fadeIn: 0 }
                     });
                 }
             });
-            el.itemsGrid.appendChild(tile);
         }
 
+        const frag = document.createDocumentFragment();
+        for (const item of slice) {
+            frag.appendChild(createItemTile(item));
+        }
+        el.itemsGrid.appendChild(frag);
+
+        if (_itemsObserver) { _itemsObserver.disconnect(); _itemsObserver = null; }
+
         if (slice.length < filtered.length) {
-            const moreBtn = document.createElement('button');
-            moreBtn.className = 'tb-btn';
-            moreBtn.style.gridColumn = '1 / -1';
-            moreBtn.style.justifyContent = 'center';
-            moreBtn.textContent = `Показать ещё (${filtered.length - slice.length} осталось)`;
-            moreBtn.addEventListener('click', () => {
-                state.itemLimit += 200;
-                renderItemsBrowser(false);
-            });
-            el.itemsGrid.appendChild(moreBtn);
+            const sentinel = document.createElement('button');
+            sentinel.className = 'tb-btn';
+            sentinel.style.gridColumn = '1 / -1';
+            sentinel.style.justifyContent = 'center';
+            sentinel.textContent = `Показать ещё (${filtered.length - slice.length} осталось)`;
+            const loadMore = () => {
+                const prevLen = state.itemLimit;
+                state.itemLimit += 80;
+                const nextBatch = filtered.slice(prevLen, state.itemLimit);
+                const batchFrag = document.createDocumentFragment();
+                for (const item of nextBatch) batchFrag.appendChild(createItemTile(item));
+                sentinel.before(batchFrag);
+                const shown = Math.min(state.itemLimit, filtered.length);
+                if (el.lblItemsCount) {
+                    el.lblItemsCount.textContent = `Показано ${shown} из ${filtered.length} (всего в базе: ${(window.RUST_ITEMS || []).length})`;
+                }
+                if (shown >= filtered.length) {
+                    if (_itemsObserver) { _itemsObserver.disconnect(); _itemsObserver = null; }
+                    sentinel.remove();
+                } else {
+                    sentinel.textContent = `Показать ещё (${filtered.length - shown} осталось)`;
+                }
+            };
+            sentinel.addEventListener('click', loadMore);
+            el.itemsGrid.appendChild(sentinel);
+            if (typeof IntersectionObserver !== 'undefined') {
+                _itemsObserver = new IntersectionObserver((entries) => {
+                    if (entries.some(e => e.isIntersecting)) loadMore();
+                }, { rootMargin: '120px' });
+                _itemsObserver.observe(sentinel);
+            }
         }
     }
 
@@ -1436,7 +1480,7 @@
                     <button class="mini-btn" id="btnPickRustItem">Выбрать предмет</button>
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;background:var(--bg-elevated);padding:6px;border-radius:6px;">
-                    ${foundItem?.img ? `<img src="${foundItem.img}" style="width:36px;height:36px;object-fit:contain;" />` : ''}
+                    ${foundItem?.img ? `<img src="${window.getRustItemIconUrl ? window.getRustItemIconUrl(foundItem) : foundItem.img}" style="width:36px;height:36px;object-fit:contain;" />` : ''}
                     <div><strong>${foundItem ? foundItem.name : 'Custom Item'}</strong><br/><span style="color:var(--text-muted);font-size:10px;">${node.itemIcon.shortname || 'ID ' + node.itemIcon.itemId}</span></div>
                 </div>
                 <div class="insp-row">
@@ -2658,15 +2702,45 @@
         const name = (prompt('Имя компонента (префаба):', defName) || '').trim();
         if (!name) return;
         if (state.components.some(c => c.name === name)) { toast(`Компонент "${name}" уже существует`); return; }
-        state.components.push({ name, node: M.cloneNode(node, true) });
+        const prefabId = 'prefab_' + node.id;
+        node.prefabId = prefabId;
+        state.components.push({ id: prefabId, name, node: M.cloneNode(node, true), variants: [] });
         renderComponentsList();
         toast(`Компонент сохранён: ${name}`);
     }
 
-    function insertComponent(comp) {
+    function addComponentVariant(comp) {
+        if (!comp) return;
+        const vName = (prompt(`Название варианта для "${comp.name}":`, `Variant_${(comp.variants?.length || 0) + 1}`) || '').trim();
+        if (!vName) return;
+        const sel = state.selectedId ? M.findNode(state.roots, state.selectedId) : null;
+        const overrides = {};
+        if (sel) {
+            if (sel.text?.enabled && sel.text.text !== comp.node.text?.text) overrides['text.text'] = sel.text.text;
+            if (sel.image?.enabled && sel.image.color !== comp.node.image?.color) overrides['image.color'] = sel.image.color;
+            if (sel.button?.enabled && sel.button.color !== comp.node.button?.color) overrides['button.color'] = sel.button.color;
+        }
+        comp.variants = comp.variants || [];
+        comp.variants.push({ name: vName, overrides });
+        renderComponentsList();
+        toast(`Вариант "${vName}" добавлен к ${comp.name}`);
+    }
+
+    function insertComponent(comp, variantName) {
         const copy = M.cloneNode(comp.node, true);
+        copy.prefabId = comp.id || ('prefab_' + comp.name);
+        if (variantName && Array.isArray(comp.variants)) {
+            const v = comp.variants.find(x => x.name === variantName);
+            if (v && v.overrides) {
+                copy.prefabVariant = v.name;
+                const apply = window.__CuiModules?.inspector?.applyPropertyPath;
+                if (apply) {
+                    for (const [k, val] of Object.entries(v.overrides)) apply(copy, k, val);
+                }
+            }
+        }
         const selected = state.selectedId ? M.findNode(state.roots, state.selectedId) : null;
-        pushHistory(`Вставка компонента ${comp.name}`);
+        pushHistory(`Вставка компонента ${comp.name}${variantName ? ' (' + variantName + ')' : ''}`);
         if (selected && ['panel', 'scrollview', 'hlayout', 'vlayout', 'gridlayout'].includes(selected.kind)) {
             selected.children.push(copy);
         } else if (state.roots.length > 0 && copy.kind !== 'panel') {
@@ -2685,18 +2759,28 @@
             el.componentsList.innerHTML = `<div class="components-empty">Компонентов пока нет.<br/>ПКМ по слою → «Сохранить как компонент».</div>`;
             return;
         }
-        el.componentsList.innerHTML = state.components.map((c, idx) => `
+        el.componentsList.innerHTML = state.components.map((c, idx) => {
+            const variantBadges = (c.variants || []).map(v =>
+                `<button class="mini-btn" data-cact="insert-var" data-idx="${idx}" data-var="${escapeHtml(v.name)}" title="Вставить вариант ${escapeHtml(v.name)}">${escapeHtml(v.name)}</button>`
+            ).join('');
+            return `
             <div class="component-item">
                 <span class="layer-name" title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</span>
                 <div class="component-actions">
+                    ${variantBadges}
+                    <button class="mini-btn" data-cact="variant" data-idx="${idx}" title="Добавить вариант из выделения">V+</button>
                     <button class="mini-btn" data-cact="insert" data-idx="${idx}" title="Вставить компонент">+</button>
                     <button class="mini-btn" data-cact="del" data-idx="${idx}" title="Удалить компонент">×</button>
                 </div>
-            </div>`).join('');
+            </div>`;
+        }).join('');
         el.componentsList.querySelectorAll('[data-cact]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const idx = Number(btn.dataset.idx);
-                if (btn.dataset.cact === 'insert') insertComponent(state.components[idx]);
+                const act = btn.dataset.cact;
+                if (act === 'insert') insertComponent(state.components[idx]);
+                else if (act === 'insert-var') insertComponent(state.components[idx], btn.dataset.var);
+                else if (act === 'variant') addComponentVariant(state.components[idx]);
                 else { state.components.splice(idx, 1); renderComponentsList(); toast('Компонент удалён'); }
             });
         });
@@ -2861,13 +2945,13 @@
     }
 
     // ── File Save / Open using Foreground Native Window Pickers ──
-    async function nativeSaveFile(defaultFileName, filter, title, content) {
+    async function nativeSaveFile(defaultFileName, filter, title, content, silentIfKnown = false) {
         // Prefer the host's native save dialog, which defaults to the Projects folder.
         try {
             const resp = await apiFetch('/api/dialog/save', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ defaultFileName, filter, title, content, initialDirectory: getSettings().saveFolder || '' })
+                body: JSON.stringify({ defaultFileName, filter, title, content, initialDirectory: getSettings().saveFolder || '', silentIfKnown })
             });
             if (resp.ok) {
                 const data = await resp.json();
@@ -3036,6 +3120,12 @@
 
     window.addEventListener('keydown', (ev) => {
         if (ev.ctrlKey && ev.code === 'KeyK') { ev.preventDefault(); openCommandPalette(); return; }
+        if (ev.ctrlKey && ev.code === 'KeyS') {
+            ev.preventDefault();
+            if (ev.shiftKey) document.getElementById('btnSaveFile')?.click();
+            else quickSaveCSharp();
+            return;
+        }
         if (ev.code === 'Space' && !['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
             spacePressed = true;
             el.canvasViewport.style.cursor = 'grab';
@@ -3257,9 +3347,9 @@
         toast(fixed > 0 ? `Слои распознаны и применено авто-исправлений: ${fixed}` : 'Слои распознаны — код готов!');
     });
 
-    // Quick-save: export the full Oxide plugin (.cs) straight to disk.
-    document.getElementById('btnQuickSave').addEventListener('click', () => {
-        const src = CG.generateFullPlugin(state.roots, {
+    // Quick-save: export the full Oxide/Carbon plugin (.cs) straight to disk.
+    function quickSaveCSharp() {
+        const opts = {
             pluginName: state.pluginName,
             chatCommand: state.chatCommand,
             useCuiBuilder: state.useCuiBuilder,
@@ -3268,11 +3358,15 @@
             customImages: state.customImages,
             viewportW: state.viewportW,
             viewportH: state.viewportH
-        });
-        nativeSaveFile(`${state.pluginName}.cs`, 'Oxide C# Plugin (*.cs)|*.cs', 'Сохранить плагин Rust', src).then(saved => {
+        };
+        const src = state.codeFormat === 'carbon'
+            ? CG.generateCarbon(state.roots, opts)
+            : CG.generateFullPlugin(state.roots, opts);
+        nativeSaveFile(`${state.pluginName}.cs`, 'Oxide / Carbon C# Plugin (*.cs)|*.cs', 'Сохранить плагин Rust', src, true).then(saved => {
             if (saved !== false) toast(`Плагин ${state.pluginName}.cs сохранён`);
         });
-    });
+    }
+    document.getElementById('btnQuickSave').addEventListener('click', quickSaveCSharp);
 
     el.lblWarnBadge.addEventListener('click', () => setMode('code'));
 
@@ -3464,7 +3558,8 @@
         addAction('Выравнивание', 'Выровнять по низу', '', () => alignSelected('bottom'));
         addAction('Выравнивание', 'Распределить по горизонтали', '', () => distributeSelected('h'));
         addAction('Выравнивание', 'Распределить по вертикали', '', () => distributeSelected('v'));
-        addAction('Действия', 'Сохранить проект (.rcui.json)', '', () => document.getElementById('btnSaveFile')?.click());
+        addAction('Действия', 'Сохранить плагин (.cs)', 'Ctrl+S', quickSaveCSharp);
+        addAction('Действия', 'Сохранить проект (.rcui.json)', 'Ctrl+Shift+S', () => document.getElementById('btnSaveFile')?.click());
         addAction('Действия', 'Открыть проект / .cs', '', nativeOpenFile);
         addAction('Действия', 'Импорт CUI JSON…', '', openImportJsonModal);
         addAction('Действия', 'Импорт Oxide .cs…', '', openImportCsModal);

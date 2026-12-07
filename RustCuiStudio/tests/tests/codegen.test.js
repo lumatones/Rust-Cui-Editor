@@ -65,3 +65,63 @@ test('generateCarbon emits a CarbonPlugin with LUI fluent calls', () => {
     assert.match(code, /cui\.v2\.SendUi\(player\)/);
     assert.match(code, /"shop"/);
 });
+
+test('generateCarbon emits ImageDatabaseModule registration when assets or imageLibKey are present', () => {
+    const roots = sampleRoots();
+    const img = CuiModel.createNode('rawImage', { name: 'LogoImg' });
+    img.rawImage.enabled = true;
+    img.rawImage.imageLibKey = 'shop_logo';
+    roots[0].children.push(img);
+
+    const code = CuiCodegen.generateCarbon(roots, {
+        pluginName: 'ShopWithDb',
+        chatCommand: 'shop',
+        customImages: [
+            { key: 'shop_logo', url: 'https://example.com/logo.png' },
+            { key: 'badge', base64: 'AQID' }
+        ]
+    });
+
+    assert.match(code, /using Carbon\.Modules;/);
+    assert.match(code, /ImageDatabaseModule _imageDb;/);
+    assert.match(code, /BaseModule\.GetModule<ImageDatabaseModule>\(\)/);
+    assert.match(code, /_imageDb\.Queue\(false, new Dictionary<string, string>/);
+    assert.match(code, /\["shop_logo"\] = "https:\/\/example\.com\/logo\.png"/);
+    assert.match(code, /_imageDb\.AddImage\("badge", Convert\.FromBase64String\("AQID"\)\);/);
+    assert.match(code, /cui\.v2\.CreateImageFromDb\(.*"shop_logo"/);
+});
+
+test('patchExistingPlugin replaces UI regions while preserving custom hooks', () => {
+    const existing = `using Oxide.Game.Rust.Cui;
+
+namespace Oxide.Plugins
+{
+    public class MyPlugin : RustPlugin
+    {
+        #region Constants
+        private const string UI_MAIN = "OldRoot";
+        #endregion
+
+        private void CustomHelper() { /* keep me */ }
+
+        #region UI Rendering
+        private void ShowUI(BasePlayer player) { }
+        #endregion
+    }
+}
+`;
+    const res = CuiCodegen.patchExistingPlugin(existing, sampleRoots(), {
+        pluginName: 'MyPlugin',
+        chatCommand: 'menu'
+    });
+
+    assert.equal(res.patched, true);
+    assert.ok(res.replacedRegions.includes('Constants'));
+    assert.ok(res.replacedRegions.includes('UI Rendering'));
+    assert.match(res.code, /CustomHelper\(\) \{ \/\* keep me \*\/ \}/);
+    assert.match(res.code, /TestRoot/);
+    assert.match(res.code, /RUST_CUI_STUDIO_JSON/);
+
+    const missing = CuiCodegen.patchExistingPlugin('public class Plain {}', sampleRoots(), {});
+    assert.equal(missing.patched, false);
+});

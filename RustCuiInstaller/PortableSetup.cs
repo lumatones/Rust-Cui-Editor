@@ -229,7 +229,45 @@ namespace RustCuiInstaller
                 if (dlg.ShowDialog() == System.Windows.Forms.DialogResult.OK)
                 {
                     _inpPath.Text = Path.Combine(dlg.SelectedPath, "RustCuiStudio-Portable");
+                    if (!HasWritePermission(_inpPath.Text))
+                    {
+                        _lblStatus.Text = "Внимание: нет прав записи в выбранную папку (требуются права администратора).";
+                    }
+                    else
+                    {
+                        _lblStatus.Text = "Готово к установке";
+                    }
                 }
+            }
+        }
+
+        private static bool HasWritePermission(string targetDir)
+        {
+            try
+            {
+                string probeDir = targetDir;
+                while (!string.IsNullOrEmpty(probeDir) && !Directory.Exists(probeDir))
+                {
+                    probeDir = Path.GetDirectoryName(probeDir);
+                }
+                if (string.IsNullOrEmpty(probeDir) || !Directory.Exists(probeDir))
+                    return false;
+
+                string probeFile = Path.Combine(probeDir, ".rcui_write_test_" + Guid.NewGuid().ToString("N") + ".tmp");
+                using (File.Create(probeFile, 1, FileOptions.DeleteOnClose)) { }
+                return true;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return false;
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+            catch
+            {
+                return false;
             }
         }
 
@@ -239,6 +277,18 @@ namespace RustCuiInstaller
             if (string.IsNullOrEmpty(targetDir))
             {
                 MessageBox.Show("Укажите папку для установки.", "Rust CUI Studio", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (!HasWritePermission(targetDir))
+            {
+                _lblStatus.Text = "Нет прав записи в выбранную папку.";
+                MessageBox.Show(
+                    "Нет прав записи в выбранную папку:\n" + targetDir +
+                    "\n\nДля установки в Program Files запустите установщик от имени администратора или выберите папку в профиле пользователя (например, Рабочий стол).",
+                    "Rust CUI Studio",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
                 return;
             }
 

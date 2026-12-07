@@ -89,6 +89,56 @@ public class CodegenValidatorTests
     }
 
     [Fact]
+    public void Validate_accepts_carbon_imagedatabase_plugin()
+    {
+        const string src = """
+            using System;
+            using System.Collections.Generic;
+            using Carbon.Base;
+            using Carbon.Modules;
+            using Oxide.Plugins;
+            using Carbon.Components;
+            using UnityEngine;
+            using UnityEngine.UI;
+
+            namespace Carbon.Plugins;
+
+            public class ShopWithDb : CarbonPlugin
+            {
+                private ImageDatabaseModule _imageDb;
+
+                private void OnServerInitialized()
+                {
+                    _imageDb = BaseModule.GetModule<ImageDatabaseModule>();
+                    if (_imageDb == null) return;
+                    _imageDb.Queue(false, new Dictionary<string, string>
+                    {
+                        ["shop_logo"] = "https://example.com/logo.png"
+                    });
+                    _imageDb.AddImage("badge", Convert.FromBase64String("AQID"));
+                }
+
+                private void CmdOpenUI(BasePlayer player, string command, string[] args)
+                {
+                    using CUI cui = new CUI(CuiHandler);
+                    cui.v2.CreateParent(CUI.ClientPanels.Overlay, new LuiPosition(0, 0, 1, 1), "Main");
+                    cui.v2.CreateImageFromDb("Main", new LuiPosition(0, 0, 1, 1), new LuiOffset(0, 0, 0, 0), "shop_logo");
+                    cui.v2.SendUi(player);
+                }
+            }
+            """;
+
+        var json = CodegenValidator.Validate(src);
+        using var doc = JsonDocument.Parse(json);
+        if (!doc.RootElement.GetProperty("ok").GetBoolean())
+        {
+            var msgs = string.Join(" | ", doc.RootElement.GetProperty("diagnostics").EnumerateArray().Select(d => d.GetProperty("message").GetString()));
+            throw new Xunit.Sdk.XunitException("Carbon ImageDatabase validation failed: " + msgs);
+        }
+        Assert.True(doc.RootElement.GetProperty("ok").GetBoolean());
+    }
+
+    [Fact]
     public void Validate_reports_undefined_type()
     {
         const string src = """

@@ -276,4 +276,84 @@ public class CSharpCuiImporterTests
         Assert.Equal("VendorShop", doc.RootElement.GetProperty("pluginName").GetString());
         Assert.Equal("shop", doc.RootElement.GetProperty("chatCommand").GetString());
     }
+
+    [Fact]
+    public void Import_expands_helper_methods_with_bound_arguments()
+    {
+        const string src = """
+            class HelperPlugin {
+                void Draw() {
+                    var c = new CuiElementContainer();
+                    AddCard(c, "Root", "CardA", "Wood");
+                    AddCard(c, "Root", "CardB", "Stone");
+                }
+                void AddCard(CuiElementContainer c, string parent, string cardName, string title) {
+                    c.Add(new CuiLabel { Text = { Text = title }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" } }, parent, cardName);
+                }
+            }
+            """;
+
+        var json = CSharpCuiImporter.Import(src);
+        using var doc = JsonDocument.Parse(json);
+        var els = doc.RootElement.GetProperty("elements").EnumerateArray().ToList();
+        Assert.Equal(2, els.Count);
+        bool HasText(JsonElement el, string expected) =>
+            el.GetProperty("components").EnumerateArray().Any(c => c.TryGetProperty("text", out var t) && t.GetString() == expected);
+        Assert.Contains(els, e => e.GetProperty("name").GetString() == "CardA" && HasText(e, "Wood"));
+        Assert.Contains(els, e => e.GetProperty("name").GetString() == "CardB" && HasText(e, "Stone"));
+    }
+
+    [Fact]
+    public void Import_unrolls_foreach_over_variable_collections()
+    {
+        const string src = """
+            class TabPlugin {
+                void Draw() {
+                    var c = new CuiElementContainer();
+                    var tabs = new[] { "Shop", "Kits", "Info" };
+                    foreach (var tab in tabs) {
+                        c.Add(new CuiLabel { Text = { Text = tab }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" } }, "Overlay", $"Tab_{tab}");
+                    }
+                }
+            }
+            """;
+
+        var json = CSharpCuiImporter.Import(src);
+        using var doc = JsonDocument.Parse(json);
+        var els = doc.RootElement.GetProperty("elements").EnumerateArray().ToList();
+        Assert.Equal(3, els.Count);
+        Assert.Contains(els, e => e.GetProperty("name").GetString() == "Tab_Shop");
+        Assert.Contains(els, e => e.GetProperty("name").GetString() == "Tab_Kits");
+        Assert.Contains(els, e => e.GetProperty("name").GetString() == "Tab_Info");
+    }
+
+    [Fact]
+    public void Import_resolves_dictionary_and_linq_skip_take()
+    {
+        const string src = """
+            class ShopPlugin {
+                static readonly Dictionary<string, string> Colors = new Dictionary<string, string> {
+                    ["wood"] = "0.5 0.3 0.1 1",
+                    ["stones"] = "0.6 0.6 0.6 1"
+                };
+                void Draw() {
+                    var c = new CuiElementContainer();
+                    var items = new[] { "wood", "stones", "metal.fragments" };
+                    int page = 0;
+                    foreach (var item in items.Skip(page * 2).Take(2)) {
+                        c.Add(new CuiPanel { Image = { Color = Colors[item] }, RectTransform = { AnchorMin = "0 0", AnchorMax = "1 1" } }, "Overlay", $"Item_{item}");
+                    }
+                }
+            }
+            """;
+
+        var json = CSharpCuiImporter.Import(src);
+        using var doc = JsonDocument.Parse(json);
+        var els = doc.RootElement.GetProperty("elements").EnumerateArray().ToList();
+        Assert.Equal(2, els.Count);
+        Assert.Contains(els, e => e.GetProperty("name").GetString() == "Item_wood"
+            && e.GetProperty("components").EnumerateArray().Any(c => c.TryGetProperty("color", out var col) && col.GetString() == "0.5 0.3 0.1 1"));
+        Assert.Contains(els, e => e.GetProperty("name").GetString() == "Item_stones"
+            && e.GetProperty("components").EnumerateArray().Any(c => c.TryGetProperty("color", out var col) && col.GetString() == "0.6 0.6 0.6 1"));
+    }
 }

@@ -3,6 +3,7 @@
 import '../wwwroot/data/rust-items.js';
 import '../wwwroot/data/rust-assets.js';
 import '../wwwroot/js/icons.js';
+import '../wwwroot/src/index.ts';
 import '../wwwroot/js/cui-model.js';
 import '../wwwroot/js/cui-analyzer.js';
 import '../wwwroot/js/cui-codegen.js';

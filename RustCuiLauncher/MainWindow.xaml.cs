@@ -3,9 +3,6 @@ using System.IO;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http;
-using System.Reflection;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Windows;
@@ -13,14 +10,14 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Threading;
+using RustCuiLauncher.Services;
 
 namespace RustCuiLauncher;
 
 public partial class MainWindow : Window
 {
-    private const string DefaultRepo = "lumatones/Rust-Cui-Editor";
-    private const string DefaultAssetPattern = ".zip";
+    private const string DefaultRepo = LauncherConfigStore.DefaultRepo;
+    private const string DefaultAssetPattern = LauncherConfigStore.DefaultAssetPattern;
 
     private readonly string _baseDir;
     private readonly string _appDir;
@@ -29,7 +26,7 @@ public partial class MainWindow : Window
     private readonly HttpClient _http;
 
     private LauncherConfig _config = new();
-    private ReleaseInfo? _latestRelease;
+    private ReleaseManifestClient.ReleaseInfo? _latestRelease;
     private bool _isBusy;
     private CancellationTokenSource? _downloadCts;
 
@@ -90,28 +87,7 @@ public partial class MainWindow : Window
     private void LoadState()
     {
         TxtInstallPath.Text = _baseDir;
-
-        if (File.Exists(_configPath))
-        {
-            try
-            {
-                var loaded = JsonSerializer.Deserialize<LauncherConfig>(File.ReadAllText(_configPath), JsonOpts);
-                if (loaded != null) _config = loaded;
-            }
-            catch (Exception ex)
-            {
-                // Keep defaults on malformed config
-                Log.Write("Config load failed: " + ex.Message);
-            }
-        }
-
-        if (string.IsNullOrWhiteSpace(_config.GitHubRepo))
-            _config.GitHubRepo = DefaultRepo;
-        if (string.IsNullOrWhiteSpace(_config.AssetPattern))
-            _config.AssetPattern = DefaultAssetPattern;
-
-        if (!File.Exists(_configPath))
-            SaveConfig();
+        _config = LauncherConfigStore.Load(_configPath);
 
         ChkAutoCheck.IsChecked = _config.AutoCheckUpdates;
         ChkBeta.IsChecked = string.Equals(_config.UpdateChannel, "beta", StringComparison.OrdinalIgnoreCase);
@@ -152,31 +128,11 @@ public partial class MainWindow : Window
         AnimateElementIn(TxtStatus, 4, 160);
     }
 
-    // ── Motion helpers ────────────────────────────────────────────────────
-    // Animations are short and functional: entrance, state change and busy pulse.
-    // Respect the Windows "show animations" accessibility setting.
     private static bool MotionEnabled => SystemParameters.ClientAreaAnimation;
-
-    private static DoubleAnimation Motion(double from, double to, int durationMs, int delayMs = 0, bool ease = true)
-    {
-        return new DoubleAnimation(from, to, new Duration(TimeSpan.FromMilliseconds(durationMs)))
-        {
-            BeginTime = TimeSpan.FromMilliseconds(delayMs),
-            EasingFunction = ease ? new CubicEase { EasingMode = EasingMode.EaseOut } : null
-        };
-    }
-
-    private static void AnimateElementIn(FrameworkElement element, double offsetY = 8, int durationMs = 180, int delayMs = 0)
-    {
-        if (!MotionEnabled) return;
-        if (element.RenderTransform is not TranslateTransform)
-            element.RenderTransform = new TranslateTransform();
-        var transform = (TranslateTransform)element.RenderTransform;
-        element.Opacity = 0;
-        transform.Y = offsetY;
-        element.BeginAnimation(UIElement.OpacityProperty, Motion(0, 1, durationMs, delayMs));
-        transform.BeginAnimation(TranslateTransform.YProperty, Motion(offsetY, 0, durationMs, delayMs));
-    }
+    private static DoubleAnimation Motion(double from, double to, int durationMs, int delayMs = 0, bool ease = true) =>
+        MotionHelper.Motion(from, to, durationMs, delayMs, ease);
+    private static void AnimateElementIn(FrameworkElement element, double offsetY = 8, int durationMs = 180, int delayMs = 0) =>
+        MotionHelper.AnimateElementIn(element, offsetY, durationMs, delayMs);
 
     private void PlayLoadMotion()
     {
@@ -194,17 +150,8 @@ public partial class MainWindow : Window
         AnimateElementIn(CommandDock, 18, 460, 320);
     }
 
-    private void AnimatePanelIn(FrameworkElement panel, TranslateTransform transform)
-    {
-        if (!MotionEnabled)
-        {
-            panel.Opacity = 1;
-            transform.X = 0;
-            return;
-        }
-        panel.BeginAnimation(UIElement.OpacityProperty, Motion(0, 1, 180));
-        transform.BeginAnimation(TranslateTransform.XProperty, Motion(10, 0, 180));
-    }
+    private void AnimatePanelIn(FrameworkElement panel, TranslateTransform transform) =>
+        MotionHelper.AnimatePanelIn(panel, transform);
 
     private void SetStatusPulse(bool busy)
     {
@@ -244,77 +191,20 @@ public partial class MainWindow : Window
         }
     }
 
-    private string GetStudioExePath()
-    {
-        string inApp = Path.Combine(_appDir, "RustCuiStudio.exe");
-        if (File.Exists(inApp)) return inApp;
-        string beside = Path.Combine(_baseDir, "RustCuiStudio.exe");
-        return File.Exists(beside) ? beside : inApp;
-    }
-
-    private VersionFile GetInstalledVersionInfo()
-    {
-        VersionFile? parsed = null;
-        if (File.Exists(_versionPath))
-        {
-            try
-            {
-                parsed = JsonSerializer.Deserialize<VersionFile>(File.ReadAllText(_versionPath), JsonOpts);
-            }
-            catch { }
-        }
-
-        var result = parsed ?? new VersionFile { Version = "1.0.0" };
-        if (string.IsNullOrWhiteSpace(result.Version))
-            result.Version = "1.0.0";
-
-        if (string.IsNullOrWhiteSpace(result.AppSha256))
-        {
-            string dllPath = Path.Combine(_appDir, "RustCuiStudio.dll");
-            if (File.Exists(dllPath))
-                result.AppSha256 = ComputeFileSha256(dllPath);
-        }
-        return result;
-    }
-
-    private static string? ComputeFileSha256(string path)
-    {
-        try
-        {
-            using var fs = File.OpenRead(path);
-            byte[] hash = SHA256.HashData(fs);
-            return Convert.ToHexString(hash).ToLowerInvariant();
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static string NormalizeGitHubRepo(string? raw)
-    {
-        string val = (raw ?? DefaultRepo).Trim();
-        if (val.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase))
-            val = val["https://github.com/".Length..];
-        else if (val.StartsWith("http://github.com/", StringComparison.OrdinalIgnoreCase))
-            val = val["http://github.com/".Length..];
-        if (val.EndsWith(".git", StringComparison.OrdinalIgnoreCase))
-            val = val[..^4];
-        val = val.Trim('/');
-        return string.IsNullOrWhiteSpace(val) ? DefaultRepo : val;
-    }
+    private string GetStudioExePath() => UpdateService.GetStudioExePath(_baseDir, _appDir);
+    private UpdateService.VersionFile GetInstalledVersionInfo() => UpdateService.GetInstalledVersionInfo(_appDir, _versionPath);
+    private static string? ComputeFileSha256(string path) => UpdateService.ComputeFileSha256(path);
+    private static string NormalizeGitHubRepo(string? raw) => LauncherConfigStore.NormalizeGitHubRepo(raw);
 
     private void SaveConfig()
     {
-        _config.GitHubRepo = NormalizeGitHubRepo(_config.GitHubRepo);
-        _config.AssetPattern = string.IsNullOrWhiteSpace(_config.AssetPattern) ? DefaultAssetPattern : _config.AssetPattern.Trim();
         _config.AutoCheckUpdates = ChkAutoCheck.IsChecked == true;
         _config.UpdateChannel = ChkBeta.IsChecked == true ? "beta" : "stable";
-        File.WriteAllText(_configPath, JsonSerializer.Serialize(_config, PrettyJsonOpts));
+        LauncherConfigStore.Save(_configPath, _config);
         UpdateIdleProgressLabel();
     }
 
-    private async Task<ReleaseInfo?> FetchFromReleasesAsync(string repo, string filter)
+    private async Task<ReleaseManifestClient.ReleaseInfo?> FetchFromReleasesAsync(string repo, string filter)
     {
         try
         {
@@ -352,7 +242,7 @@ public partial class MainWindow : Window
 
                         if (name.Contains(filter, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(url))
                         {
-                            return new ReleaseInfo(Versioning.Normalize(tag), url, name, sz, id, updAt, null, null, notes);
+                            return new ReleaseManifestClient.ReleaseInfo(Versioning.Normalize(tag), url, name, sz, id, updAt, null, null, notes);
                         }
                     }
                 }
@@ -362,54 +252,12 @@ public partial class MainWindow : Window
         return null;
     }
 
-    private async Task<ReleaseInfo?> FetchFromRepoManifestAsync(string repo)
-    {
-        try
-        {
-            string channel = string.Equals(_config.UpdateChannel, "beta", StringComparison.OrdinalIgnoreCase) ? "beta" : "latest";
-            long ts = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-            string url = $"https://raw.githubusercontent.com/{repo}/main/updates/{channel}.json?t={ts}";
-            using var resp = await _http.GetAsync(url);
-            if (!resp.IsSuccessStatusCode) return null;
-
-            string json = await resp.Content.ReadAsStringAsync();
-            var m = JsonSerializer.Deserialize<UpdateManifest>(json, JsonOpts);
-            if (m == null || string.IsNullOrWhiteSpace(m.DownloadUrl)) return null;
-
-            string ver = Versioning.Normalize(string.IsNullOrWhiteSpace(m.Version) ? "1.0.0" : m.Version);
-            string assetName = string.IsNullOrWhiteSpace(m.AssetName) ? $"RustCuiStudio-Portable-v{ver}.zip" : m.AssetName;
-            return new ReleaseInfo(ver, m.DownloadUrl, assetName, m.Size, 0, m.UpdatedAt, m.AppSha256, m.ZipSha256, m.Notes ?? "", m.LauncherSha256, m.LauncherDownloadUrl);
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    /// <summary>Fetches the last N release tags + bodies for the changelog view.</summary>
-    private async Task<List<(string Tag, string Notes)>> FetchChangelogAsync(int count = 5)
-    {
-        var list = new List<(string, string)>();
-        try
-        {
-            string repo = NormalizeGitHubRepo(_config.GitHubRepo);
-            using var resp = await _http.GetAsync($"https://api.github.com/repos/{repo}/releases?per_page={count}");
-            if (!resp.IsSuccessStatusCode) return list;
-            using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync());
-            foreach (var el in doc.RootElement.EnumerateArray())
-            {
-                string tag = el.TryGetProperty("tag_name", out var t) ? (t.GetString() ?? "") : "";
-                string notes = el.TryGetProperty("body", out var b) ? (b.GetString() ?? "") : "";
-                list.Add((tag.TrimStart('v', 'V'), notes));
-            }
-        }
-        catch { }
-        return list;
-    }
+    private Task<ReleaseManifestClient.ReleaseInfo?> FetchFromRepoManifestAsync(string repo) =>
+        ReleaseManifestClient.FetchFromRepoManifestAsync(_http, repo, _config.UpdateChannel);
 
     private async Task LoadChangelogAsync()
     {
-        var releases = await FetchChangelogAsync(5);
+        var releases = await ReleaseManifestClient.FetchChangelogAsync(_http, NormalizeGitHubRepo(_config.GitHubRepo), 5);
         TxtChangelog.Text = releases.Count == 0
             ? "Не удалось загрузить историю версий."
             : string.Join("\n\n", releases.Select(r =>
@@ -428,7 +276,7 @@ public partial class MainWindow : Window
         BtnUpdate.Visibility = Visibility.Collapsed;
         _latestRelease = null;
 
-        ReleaseInfo? pendingUpdate = null;
+        ReleaseManifestClient.ReleaseInfo? pendingUpdate = null;
 
         try
         {
@@ -436,10 +284,10 @@ public partial class MainWindow : Window
             var manifestTask = FetchFromRepoManifestAsync(repo);
             await Task.WhenAll(relTask, manifestTask);
 
-            ReleaseInfo? fromRel = relTask.Result;
-            ReleaseInfo? fromManifest = manifestTask.Result;
+            ReleaseManifestClient.ReleaseInfo? fromRel = relTask.Result;
+            ReleaseManifestClient.ReleaseInfo? fromManifest = manifestTask.Result;
 
-            ReleaseInfo? candidate = fromRel;
+            ReleaseManifestClient.ReleaseInfo? candidate = fromRel;
             if (candidate == null)
             {
                 candidate = fromManifest;
@@ -627,7 +475,7 @@ public partial class MainWindow : Window
             }
 
             string? actualDllSha = ComputeFileSha256(Path.Combine(_appDir, "RustCuiStudio.dll"));
-            var vInfo = new VersionFile
+            var vInfo = new UpdateService.VersionFile
             {
                 Version = _latestRelease.Version,
                 UpdatedAt = DateTime.UtcNow.ToString("O"),
@@ -702,7 +550,7 @@ public partial class MainWindow : Window
     /// itself, so the new version takes effect on the next launch (the stub re-extracts
     /// its embedded host).
     /// </summary>
-    private async Task UpdateLauncherIfNeededAsync(ReleaseInfo candidate)
+    private async Task UpdateLauncherIfNeededAsync(ReleaseManifestClient.ReleaseInfo candidate)
     {
         if (string.IsNullOrWhiteSpace(candidate.LauncherDownloadUrl)) return;
 
@@ -750,73 +598,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private static void KillRunningStudio()
-    {
-        foreach (var proc in Process.GetProcessesByName("RustCuiStudio"))
-        {
-            try { proc.Kill(true); proc.WaitForExit(2000); } catch { }
-        }
-    }
-
-    /// <summary>
-    /// Stages the new payload next to the live install and swaps directories, so an
-    /// interrupted update leaves the previous working version in place.
-    /// </summary>
-    private void ApplyUpdateAtomically(string sourceAppDir)
-    {
-        string newDir = _appDir + ".new";
-        string backupDir = _appDir + ".bak";
-
-        if (Directory.Exists(newDir))
-        {
-            try { Directory.Delete(newDir, true); } catch { }
-        }
-        CopyDirectoryOverwrite(sourceAppDir, newDir);
-
-        bool movedOld = false;
-        try
-        {
-            if (Directory.Exists(backupDir))
-            {
-                try { Directory.Delete(backupDir, true); } catch { }
-            }
-
-            if (Directory.Exists(_appDir))
-            {
-                Directory.Move(_appDir, backupDir);
-                movedOld = true;
-            }
-
-            Directory.Move(newDir, _appDir);
-        }
-        catch
-        {
-            if (movedOld && !Directory.Exists(_appDir) && Directory.Exists(backupDir))
-            {
-                try { Directory.Move(backupDir, _appDir); } catch { }
-            }
-            try { if (Directory.Exists(newDir)) Directory.Delete(newDir, true); } catch { }
-            throw;
-        }
-    }
-
-    private static void CopyDirectoryOverwrite(string sourceDir, string targetDir)
-    {
-        Directory.CreateDirectory(targetDir);
-        foreach (string file in Directory.GetFiles(sourceDir))
-        {
-            string name = Path.GetFileName(file);
-            if (name.Equals("RustCuiLauncher.exe", StringComparison.OrdinalIgnoreCase)
-                || name.Equals("launcher.config.json", StringComparison.OrdinalIgnoreCase))
-                continue;
-            File.Copy(file, Path.Combine(targetDir, name), overwrite: true);
-        }
-        foreach (string dir in Directory.GetDirectories(sourceDir))
-        {
-            string name = Path.GetFileName(dir);
-            CopyDirectoryOverwrite(dir, Path.Combine(targetDir, name));
-        }
-    }
+    private static void KillRunningStudio() => UpdateService.KillRunningStudio();
+    private void ApplyUpdateAtomically(string sourceAppDir) => UpdateService.ApplyUpdateAtomically(_appDir, sourceAppDir);
 
     private void SetBusy(bool busy, string? header = null, string? status = null)
     {
@@ -983,15 +766,7 @@ public partial class MainWindow : Window
             if (dlg.ShowDialog() != true) return;
             zipPath = dlg.FileName;
 
-            using var fs = new FileStream(zipPath, FileMode.Create);
-            using var zip = new ZipArchive(fs, ZipArchiveMode.Create);
-            AddDiagnosticFile(zip, Log.FilePath, "launcher.log");
-            AddDiagnosticFile(zip, Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "RustCuiStudio", "logs", "studio.log"), "studio.log");
-            AddDiagnosticFile(zip, _versionPath, "version.json");
-            AddDiagnosticFile(zip, _configPath, "launcher.config.json");
-
+            UpdateService.CreateDiagnosticZip(zipPath, _versionPath, _configPath);
             Log.Write("Diagnostics archive written: " + zipPath);
             SetStatus("ОТЧЁТ СОБРАН", $"Архив сохранён: {Path.GetFileName(zipPath)}", DotReady);
         }
@@ -1002,35 +777,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private static void AddDiagnosticFile(ZipArchive zip, string path, string entryName)
-    {
-        if (!File.Exists(path)) return;
-        ZipArchiveEntry entry = zip.CreateEntry(entryName, CompressionLevel.Optimal);
-        using var src = File.OpenRead(path);
-        using var dst = entry.Open();
-        src.CopyTo(dst);
-    }
-
-    /// <summary>Reads the version of the previous install kept in app.bak (if any).</summary>
-    private string? GetBackupVersion()
-    {
-        string backupVersionPath = Path.Combine(_appDir + ".bak", "version.json");
-        if (!File.Exists(backupVersionPath)) return null;
-        try
-        {
-            using var doc = JsonDocument.Parse(File.ReadAllText(backupVersionPath));
-            if (doc.RootElement.TryGetProperty("version", out var v) && v.ValueKind == JsonValueKind.String)
-                return v.GetString();
-            if (doc.RootElement.TryGetProperty("Version", out var v2) && v2.ValueKind == JsonValueKind.String)
-                return v2.GetString();
-        }
-        catch { }
-        return null;
-    }
-
     private void UpdateRollbackButton()
     {
-        string? backup = GetBackupVersion();
+        string? backup = UpdateService.GetBackupVersion(_appDir);
         BtnRollback.IsEnabled = backup != null;
         TxtRollbackInfo.Text = backup != null
             ? $"Доступна предыдущая версия: v{backup}"
@@ -1050,14 +799,7 @@ public partial class MainWindow : Window
         SetBusy(true, "ОТКАТ", "Восстанавливаем предыдущую версию...");
         try
         {
-            KillRunningStudio();
-            string tmp = _appDir + ".rollback";
-            try { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); } catch { }
-
-            if (Directory.Exists(_appDir)) Directory.Move(_appDir, tmp);
-            Directory.Move(backupDir, _appDir);
-            try { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); } catch { }
-
+            UpdateService.RollbackFromBackup(_appDir);
             Log.Write("Rollback completed from app.bak");
             UpdateRollbackButton();
             var vInfo = GetInstalledVersionInfo();
@@ -1075,31 +817,10 @@ public partial class MainWindow : Window
         }
     }
 
-    // ── Recent projects ─────────────────────────────────────────────────
-    private string GetProjectsDir()
-    {
-        string dir = Path.Combine(_baseDir, "Projects");
-        try { Directory.CreateDirectory(dir); } catch { }
-        return dir;
-    }
-
-    private List<(string Path, string Name, DateTime Modified)> GetRecentProjects()
-    {
-        var result = new List<(string Path, string Name, DateTime Modified)>();
-        string dir = GetProjectsDir();
-        if (!Directory.Exists(dir)) return result;
-        foreach (string file in Directory.GetFiles(dir, "*.rcui.json", SearchOption.AllDirectories))
-        {
-            result.Add((file, Path.GetFileNameWithoutExtension(file), File.GetLastWriteTime(file)));
-        }
-        result.Sort((a, b) => b.Modified.CompareTo(a.Modified));
-        return result.Take(5).ToList();
-    }
-
     private void RefreshRecentProjects()
     {
         RecentProjectsPanel.Children.Clear();
-        var projects = GetRecentProjects();
+        var projects = LauncherConfigStore.GetRecentProjects(_baseDir);
         if (projects.Count == 0)
         {
             RecentProjectsPanel.Children.Add(new TextBlock
@@ -1145,50 +866,7 @@ public partial class MainWindow : Window
         Application.Current.Shutdown(0);
     }
 
-    /// <summary>
-    /// Creates a desktop shortcut to the standalone launcher on first run, so users can
-    /// launch the app from the desktop without navigating to its folder.
-    /// </summary>
-    private void EnsureDesktopShortcut()
-    {
-        try
-        {
-            string launcherExe = Path.Combine(_baseDir, "RustCuiLauncher.exe");
-            if (!File.Exists(launcherExe)) return;
-
-            // Skip when running the host directly (e.g. Debug) — there's no standalone stub.
-            string? runningPath = Environment.ProcessPath;
-            if (runningPath != null && string.Equals(Path.GetFullPath(runningPath), Path.GetFullPath(launcherExe), StringComparison.OrdinalIgnoreCase))
-                return;
-
-            string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-            string lnkPath = Path.Combine(desktop, "Rust CUI Studio.lnk");
-
-            Type? shellType = Type.GetTypeFromProgID("WScript.Shell");
-            if (shellType == null) return;
-            object shell = Activator.CreateInstance(shellType)!;
-            object shortcut = shellType.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnkPath })!;
-            Type scType = shortcut.GetType();
-            // Read the current target so we don't clobber a shortcut the user re-pointed manually.
-            string currentTarget = (string?)scType.InvokeMember("TargetPath", BindingFlags.GetProperty, null, shortcut, null) ?? "";
-            if (File.Exists(lnkPath) && !string.IsNullOrEmpty(currentTarget) && !string.Equals(currentTarget, launcherExe, StringComparison.OrdinalIgnoreCase))
-            {
-                return; // user redirected it — leave it alone
-            }
-
-            scType.InvokeMember("TargetPath", BindingFlags.SetProperty, null, shortcut, new object[] { launcherExe });
-            scType.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { _baseDir });
-            scType.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Rust CUI Studio Launcher" });
-            scType.InvokeMember("IconLocation", BindingFlags.SetProperty, null, shortcut, new object[] { launcherExe + ",0" });
-            scType.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
-
-            Log.Write("Desktop shortcut refreshed: " + lnkPath);
-        }
-        catch (Exception ex)
-        {
-            Log.Write("Desktop shortcut creation failed: " + ex);
-        }
-    }
+    private void EnsureDesktopShortcut() => ShortcutService.EnsureDesktopShortcut(_baseDir);
 
     private void BtnLaunch_Click(object sender, RoutedEventArgs e)
     {
@@ -1210,47 +888,4 @@ public partial class MainWindow : Window
     private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
     private static readonly JsonSerializerOptions PrettyJsonOpts = new() { WriteIndented = true };
 
-    private sealed class LauncherConfig
-    {
-        public string GitHubRepo { get; set; } = DefaultRepo;
-        public string AssetPattern { get; set; } = DefaultAssetPattern;
-        public bool AutoCheckUpdates { get; set; } = true;
-        public string UpdateChannel { get; set; } = "stable";
-    }
-
-    private sealed class VersionFile
-    {
-        public string Version { get; set; } = "1.0.0";
-        public string? UpdatedAt { get; set; }
-        public string? AppSha256 { get; set; }
-        public long? ReleaseAssetId { get; set; }
-        public string? AssetUpdatedAt { get; set; }
-    }
-
-    private sealed class UpdateManifest
-    {
-        public string Version { get; set; } = "1.0.0";
-        public string? UpdatedAt { get; set; }
-        public string? AppSha256 { get; set; }
-        public long Size { get; set; }
-        public string? ZipSha256 { get; set; }
-        public string? AssetName { get; set; }
-        public string? DownloadUrl { get; set; }
-        public string? Notes { get; set; }
-        public string? LauncherSha256 { get; set; }
-        public string? LauncherDownloadUrl { get; set; }
-    }
-
-    private sealed record ReleaseInfo(
-        string Version,
-        string DownloadUrl,
-        string AssetName,
-        long Size,
-        long AssetId,
-        string? AssetUpdatedAt,
-        string? AppSha256,
-        string? ZipSha256,
-        string Notes,
-        string? LauncherSha256 = null,
-        string? LauncherDownloadUrl = null);
 }

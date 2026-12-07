@@ -67,6 +67,16 @@ window.CuiRenderer = (() => {
         return { family: "'Segoe UI', sans-serif", weight: 400 };
     }
 
+    function getRustItemIconUrl(item) {
+        if (!item) return '';
+        if (typeof document !== 'undefined' && document.querySelector('meta[name="session-token"]') && item.shortname) {
+            return `/item-icon/${encodeURIComponent(item.shortname)}.png`;
+        }
+        return item.img || '';
+    }
+
+    if (typeof window !== 'undefined') window.getRustItemIconUrl = getRustItemIconUrl;
+
     function alignToFlex(align) {
         const map = {
             UpperLeft:    { justify: 'flex-start', align: 'flex-start', text: 'left' },
@@ -108,10 +118,11 @@ window.CuiRenderer = (() => {
         }
     }
 
-    function applySpriteAndMaterialStyles(el, sprite, material, imageType, baseColorCss) {
+    function applySpriteAndMaterialStyles(el, sprite, material, imageType, baseColorCss, ppuMultiplier = 1, slice = '') {
         el.style.backgroundColor = baseColorCss;
         const sp = (sprite || '').toLowerCase();
         const mat = (material || '').toLowerCase();
+        const ppu = Math.max(0.25, Number(ppuMultiplier) || 1);
 
         if (mat.includes('uibackgroundblur-ingamemenu')) {
             el.style.backdropFilter = 'blur(16px) saturate(130%)';
@@ -125,9 +136,18 @@ window.CuiRenderer = (() => {
         }
 
         if (sp.includes('rounded')) {
-            el.style.borderRadius = imageType === 'Sliced' ? '8px' : '12px';
+            const baseR = sp.includes('thin') ? 5 : 10;
+            el.style.borderRadius = imageType === 'Sliced'
+                ? `${Math.max(2, Math.round(baseR / ppu))}px`
+                : '12px';
         } else if (sp.includes('circle')) {
             el.style.borderRadius = '9999px';
+        }
+        if (sp.includes('outline') || sp.includes('border')) {
+            const stroke = imageType === 'Sliced' ? Math.max(1, Math.round(2 / ppu)) : 2;
+            el.style.backgroundColor = 'transparent';
+            el.style.border = `${stroke}px solid ${baseColorCss}`;
+            el.style.boxSizing = 'border-box';
         } else if (sp.includes('gradient.up')) {
             el.style.backgroundColor = 'transparent';
             el.style.backgroundImage = `linear-gradient(to top, ${baseColorCss}, rgba(0,0,0,0))`;
@@ -157,6 +177,36 @@ window.CuiRenderer = (() => {
     }
 
     // Render tree into container element
+    // Per-container cache of rendered DOM elements keyed by node.id for incremental diffing
+    const _containerNodeCache = new WeakMap();
+
+    function computeNodeRenderKey(node, parentW, parentH, parentLG, mode) {
+        return JSON.stringify([
+            mode,
+            parentW,
+            parentH,
+            parentLG ? parentLG.mode : '',
+            node.name,
+            node.type,
+            node.layer,
+            node.visible,
+            node.activeSelf,
+            node.rect,
+            node.panel,
+            node.image,
+            node.text,
+            node.button,
+            node.input,
+            node.itemIcon,
+            node.rawImage,
+            node.countdown,
+            node.scrollView,
+            node.outline,
+            node.modifiers,
+            node.layoutGroup
+        ]);
+    }
+
     function renderTree({
         container,
         roots,
@@ -177,13 +227,20 @@ window.CuiRenderer = (() => {
         customImages = [],
         countdownTimers = []
     }) {
-        container.innerHTML = '';
         _hoveredEl = null;
 
         if (mode !== _lastMode) {
             _prevVisible = new Set();
             _lastMode = mode;
+            container.innerHTML = '';
+            _containerNodeCache.delete(container);
         }
+        let prevCache = _containerNodeCache.get(container);
+        if (!prevCache) {
+            prevCache = new Map();
+            container.innerHTML = '';
+        }
+        const nextCache = new Map();
         const curVisible = new Set();
 
         // Collect tab groups -> target panel names
@@ -269,6 +326,27 @@ window.CuiRenderer = (() => {
             }
 
             curVisible.add(node.id);
+            const renderKey = computeNodeRenderKey(node, parentW, parentH, parentLG, mode);
+            const cached = mode === 'editor' && !node.scrollView?.enabled && !node.countdown?.enabled
+                ? prevCache.get(node.id)
+                : null;
+            if (cached && cached.key === renderKey && cached.el && cached.host) {
+                const reusedEl = cached.el;
+                reusedEl.classList.toggle('is-selected', selectedIds.includes(node.id));
+                reusedEl.classList.toggle('is-hovered', hoveredId === node.id && !selectedIds.includes(node.id));
+                nextCache.set(node.id, cached);
+
+                if (node.children && node.children.length) {
+                    const nodeBox = rectToPixels(node.rect, parentW, parentH);
+                    const childLG = node.layoutGroup?.enabled ? node.layoutGroup : null;
+                    for (const child of node.children) {
+                        renderNode(child, cached.host, nodeBox.w, nodeBox.h, childLG);
+                    }
+                }
+                parentDom.appendChild(reusedEl);
+                return;
+            }
+
             const fadeSeconds = (mode === 'preview' && !_prevVisible.has(node.id) && !(node.modifiers?.canvasGroup?.enabled))
                 ? elementFadeIn(node)
                 : 0;
@@ -364,7 +442,9 @@ window.CuiRenderer = (() => {
                     node.image.sprite,
                     node.image.material,
                     node.image.imageType,
-                    rgbaToCss(node.image.color)
+                    rgbaToCss(node.image.color),
+                    node.image.ppuMultiplier,
+                    node.image.slice
                 );
             }
 
@@ -412,7 +492,7 @@ window.CuiRenderer = (() => {
                 wrap.className = 'cui-item-wrap';
                 if (itemObj?.img) {
                     const img = document.createElement('img');
-                    img.src = itemObj.img;
+                    img.src = getRustItemIconUrl(itemObj);
                     img.alt = itemObj.name;
                     img.draggable = false;
                     img.onerror = () => {
@@ -701,12 +781,20 @@ window.CuiRenderer = (() => {
                 }
             }
 
+            nextCache.set(node.id, { el, host: childHost, key: renderKey });
             parentDom.appendChild(el);
         }
 
         for (const root of roots) {
             renderNode(root, container, viewportW, viewportH, null);
         }
+        // Remove any stale nodes that are no longer visible
+        for (const [oldId, entry] of prevCache.entries()) {
+            if (!nextCache.has(oldId) && entry.el && entry.el.parentNode) {
+                entry.el.parentNode.removeChild(entry.el);
+            }
+        }
+        _containerNodeCache.set(container, nextCache);
         _prevVisible = curVisible;
     }
 
@@ -738,6 +826,16 @@ window.CuiRenderer = (() => {
             el.style.transform = `rotate(${-Number(rect.rotation)}deg)`;
         }
     }
+
+    function getRustItemIconUrl(item) {
+        if (!item) return '';
+        if (typeof document !== 'undefined' && document.querySelector('meta[name="session-token"]') && item.shortname) {
+            return `/item-icon/${encodeURIComponent(item.shortname)}.png`;
+        }
+        return item.img || '';
+    }
+
+    if (typeof window !== 'undefined') window.getRustItemIconUrl = getRustItemIconUrl;
 
     return {
         renderTree,
