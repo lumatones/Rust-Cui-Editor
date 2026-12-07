@@ -3398,7 +3398,6 @@ ${lines.join("\n")}
       if (s === "false") return false;
       return def;
     }
-    let CURRENT_SCOPE = {};
     function evenCeil(size) {
       let s = Math.ceil(Number(size) || 0);
       if (s % 2 !== 0) s++;
@@ -3412,7 +3411,7 @@ ${lines.join("\n")}
       return { offsetMin: cx - halfW + " " + (cy - halfH), offsetMax: cx + halfW + " " + (cy + halfH) };
     }
     function smartStr(raw, def, scope) {
-      const ctx = scope || CURRENT_SCOPE;
+      const ctx = scope || {};
       const fallback = def === void 0 ? "" : def;
       const rawStr = String(raw === void 0 || raw === null ? "" : raw).trim();
       if (!rawStr) return fallback;
@@ -3433,7 +3432,7 @@ ${lines.join("\n")}
       return fallback;
     }
     function smartNum(raw, def, scope) {
-      const ctx = scope || CURRENT_SCOPE;
+      const ctx = scope || {};
       if (raw === void 0 || raw === null) return def === void 0 ? 0 : def;
       const v = evalExpr(raw, ctx);
       if (v !== void 0 && v !== null && String(v).trim() !== "") return parseNum(v, def === void 0 ? 0 : def);
@@ -4064,7 +4063,7 @@ ${lines.join("\n")}
       const source = String(expr === void 0 || expr === null ? "" : expr).trim();
       if (!source) return "";
       try {
-        return evaluateTokens(tokenizeExpression(source), scope || CURRENT_SCOPE || {});
+        return evaluateTokens(tokenizeExpression(source), scope || {});
       } catch (e) {
         return void 0;
       }
@@ -4075,7 +4074,7 @@ ${lines.join("\n")}
       const previous = allowUnknownApprox;
       allowUnknownApprox = true;
       try {
-        return evaluateTokens(tokenizeExpression(source), scope || CURRENT_SCOPE || {});
+        return evaluateTokens(tokenizeExpression(source), scope || {});
       } catch (e) {
         return void 0;
       } finally {
@@ -4491,19 +4490,18 @@ ${lines.join("\n")}
         for (const el of elements) {
           const scope = Object.assign({}, baseScope);
           scope[loopVar] = el;
-          CURRENT_SCOPE = scope;
           const calls = parseHelperCalls(body, scope);
           for (const call of calls) results.push({ ...call, index: m.index + (call.index || 0) });
           for (const block of findElementBlocks(body)) {
             const props = parseProps(block.block);
             const components = parseComponents(props.Components || props.components || "");
-            let parentName = smartStr(props.Parent || props.parent || "Overlay", "Overlay") || "Overlay";
-            let nameOverride = smartStr(props.Name || props.name || "", "") || "";
+            let parentName = smartStr(props.Parent || props.parent || "Overlay", "Overlay", scope) || "Overlay";
+            let nameOverride = smartStr(props.Name || props.name || "", "", scope) || "";
             if (block.trailing) {
               const trimmed = block.trailing.replace(/^\s*,\s*/, "").replace(/\)\s*$/, "");
               const args = splitTopLevel(trimmed);
-              if (args.length >= 1) parentName = smartStr(args[0], "Overlay") || "Overlay";
-              if (args.length >= 2) nameOverride = smartStr(args[1], "") || "";
+              if (args.length >= 1) parentName = smartStr(args[0], "Overlay", scope) || "Overlay";
+              if (args.length >= 2) nameOverride = smartStr(args[1], "", scope) || "";
             }
             const node = buildNodeFromRaw(block.kind, props, components, parentName, nameOverride, scope);
             if (node) results.push({ node, parentName, index: m.index + block.index });
@@ -4640,10 +4638,11 @@ ${lines.join("\n")}
       return comps;
     }
     function buildNodeFromRaw(kindHint, props, components, parentName, nameOverride, scope) {
-      if (scope) CURRENT_SCOPE = scope;
+      const S = (raw, def) => smartStr(raw, def, scope);
+      const N = (raw, def) => smartNum(raw, def, scope);
       const M = window.CuiModel;
       if (!M) return null;
-      const name = (nameOverride || "").trim() || smartStr(props.Name || "") || smartStr(props.name || "") || "";
+      const name = (nameOverride || "").trim() || S(props.Name || "") || S(props.name || "") || "";
       const rectComp = components.find((c) => /recttransform/i.test(c.type)) || components.find((c) => /rect/i.test(c.type));
       const rectProps = rectComp ? rectComp.props : {};
       const rtShort = parseShorthand(props.RectTransform);
@@ -4655,25 +4654,25 @@ ${lines.join("\n")}
       const imgShort = parseShorthand(props.Image);
       if (imgShort) {
         node.image.enabled = true;
-        node.image.color = smartStr(imgShort.color || imgShort.Color || "1 1 1 1", "1 1 1 1");
-        node.image.sprite = smartStr(imgShort.sprite || imgShort.Sprite || "", "");
-        node.image.material = smartStr(imgShort.material || imgShort.Material || "", "");
-        node.cursorEnabled = props.CursorEnabled !== void 0 ? smartStr(props.CursorEnabled, "false") === "true" : node.cursorEnabled;
+        node.image.color = S(imgShort.color || imgShort.Color || "1 1 1 1", "1 1 1 1");
+        node.image.sprite = S(imgShort.sprite || imgShort.Sprite || "", "");
+        node.image.material = S(imgShort.material || imgShort.Material || "", "");
+        node.cursorEnabled = props.CursorEnabled !== void 0 ? S(props.CursorEnabled, "false") === "true" : node.cursorEnabled;
       }
-      if (props.CursorEnabled !== void 0 && !imgShort) node.cursorEnabled = smartStr(props.CursorEnabled, "false") === "true";
-      if (props.KeyboardEnabled !== void 0) node.keyboardEnabled = smartStr(props.KeyboardEnabled, "false") === "true";
-      node.rect.anchorMin = smartStr(rp.anchormin || rp.AnchorMin || "0 0") || "0 0";
-      node.rect.anchorMax = smartStr(rp.anchormax || rp.AnchorMax || "1 1") || "1 1";
-      node.rect.offsetMin = smartStr(rp.offsetmin || rp.OffsetMin || "0 0") || "0 0";
-      node.rect.offsetMax = smartStr(rp.offsetmax || rp.OffsetMax || "0 0") || "0 0";
-      node.rect.rotation = smartNum(rp.rotation || rp.Rotation, 0);
-      node.rect.pivot = smartStr(rp.pivot || rp.Pivot || "0.5 0.5") || "0.5 0.5";
-      node.rect.setParent = smartStr(rp.setParent || rp.SetParent || "");
-      node.rect.setTransformIndex = smartNum(rp.setTransformIndex || rp.SetTransformIndex, 0);
-      if (props.DestroyUi) node.destroyUi = smartStr(props.DestroyUi);
+      if (props.CursorEnabled !== void 0 && !imgShort) node.cursorEnabled = S(props.CursorEnabled, "false") === "true";
+      if (props.KeyboardEnabled !== void 0) node.keyboardEnabled = S(props.KeyboardEnabled, "false") === "true";
+      node.rect.anchorMin = S(rp.anchormin || rp.AnchorMin || "0 0") || "0 0";
+      node.rect.anchorMax = S(rp.anchormax || rp.AnchorMax || "1 1") || "1 1";
+      node.rect.offsetMin = S(rp.offsetmin || rp.OffsetMin || "0 0") || "0 0";
+      node.rect.offsetMax = S(rp.offsetmax || rp.OffsetMax || "0 0") || "0 0";
+      node.rect.rotation = N(rp.rotation || rp.Rotation, 0);
+      node.rect.pivot = S(rp.pivot || rp.Pivot || "0.5 0.5") || "0.5 0.5";
+      node.rect.setParent = S(rp.setParent || rp.SetParent || "");
+      node.rect.setTransformIndex = N(rp.setTransformIndex || rp.SetTransformIndex, 0);
+      if (props.DestroyUi) node.destroyUi = S(props.DestroyUi);
       if (props.Update !== void 0) node.update = parseBool(props.Update, false);
       if (props.ActiveSelf !== void 0) node.activeSelf = parseBool(props.ActiveSelf, true);
-      if (props.FadeOut !== void 0) node.fadeOut = smartNum(props.FadeOut, 0);
+      if (props.FadeOut !== void 0) node.fadeOut = N(props.FadeOut, 0);
       const hintKind = {
         CuiButton: "button",
         CuiLabel: "label",
@@ -4703,36 +4702,36 @@ ${lines.join("\n")}
       else if (btnComp || kindHint === "CuiButton") kind = "button";
       else if (inpComp) kind = "input";
       else if (cntComp) kind = "countdown";
-      else if (imgComp && smartNum(imgComp.props.itemid || imgComp.props.ItemId, 0)) kind = "itemicon";
+      else if (imgComp && N(imgComp.props.itemid || imgComp.props.ItemId, 0)) kind = "itemicon";
       else if (imgComp) kind = "image";
       else if (rawComp) kind = "rawimage";
       else if (txtComp && !imgComp && !btnComp) kind = "label";
       node.kind = kind;
       if (imgComp) {
         const p = imgComp.props;
-        const itemId = smartNum(p.itemid || p.ItemId || p.itemID, 0);
+        const itemId = N(p.itemid || p.ItemId || p.itemID, 0);
         if (itemId) {
           node.itemIcon = {
             enabled: true,
             itemId,
             shortname: (window.RUST_ITEMS || []).find((i) => i.id === itemId)?.shortname || "",
-            skinId: smartNum(p.skinid || p.SkinId, 0),
-            color: smartStr(p.color || p.Color || "1 1 1 1") || "1 1 1 1",
-            ppuMultiplier: smartNum(p.ppuMultiplier || p.PixelsPerUnitMultiplier, 1) || 1,
-            fadeIn: smartNum(p.fadeIn || p.FadeIn, 0)
+            skinId: N(p.skinid || p.SkinId, 0),
+            color: S(p.color || p.Color || "1 1 1 1") || "1 1 1 1",
+            ppuMultiplier: N(p.ppuMultiplier || p.PixelsPerUnitMultiplier, 1) || 1,
+            fadeIn: N(p.fadeIn || p.FadeIn, 0)
           };
           node.image.enabled = false;
         } else {
           node.image = {
             enabled: true,
-            color: smartStr(p.color || p.Color || "1 1 1 1") || "1 1 1 1",
-            sprite: smartStr(p.sprite || p.Sprite || ""),
-            material: smartStr(p.material || p.Material || ""),
-            imageType: smartStr(p.imagetype || p.ImageType || "Simple") || "Simple",
-            slice: smartStr(p.slice || p.Slice || ""),
+            color: S(p.color || p.Color || "1 1 1 1") || "1 1 1 1",
+            sprite: S(p.sprite || p.Sprite || ""),
+            material: S(p.material || p.Material || ""),
+            imageType: S(p.imagetype || p.ImageType || "Simple") || "Simple",
+            slice: S(p.slice || p.Slice || ""),
             fillCenter: p.fillCenter !== void 0 ? parseBool(p.fillCenter || p.FillCenter, true) : true,
-            ppuMultiplier: smartNum(p.ppuMultiplier || p.PixelsPerUnitMultiplier, 1) || 1,
-            fadeIn: smartNum(p.fadeIn || p.FadeIn, 0)
+            ppuMultiplier: N(p.ppuMultiplier || p.PixelsPerUnitMultiplier, 1) || 1,
+            fadeIn: N(p.fadeIn || p.FadeIn, 0)
           };
         }
       }
@@ -4745,21 +4744,21 @@ ${lines.join("\n")}
         const p = btnComp ? btnComp.props : btnShort || {};
         node.button = {
           enabled: true,
-          color: smartStr(p.color || p.Color || p.normalColor || p.NormalColor || "0.4 0.4 0.4 1") || "0.4 0.4 0.4 1",
-          command: smartStr(p.command || p.Command || ""),
-          close: smartStr(p.close || p.Close || ""),
-          sprite: smartStr(p.sprite || p.Sprite || ""),
-          material: smartStr(p.material || p.Material || ""),
-          imageType: smartStr(p.imagetype || p.ImageType || "Simple") || "Simple",
-          normalColor: smartStr(p.normalColor || p.NormalColor || p.color || p.Color || "0.4 0.4 0.4 1") || "0.4 0.4 0.4 1",
-          highlightedColor: smartStr(p.highlightedColor || p.HighlightedColor || ""),
-          pressedColor: smartStr(p.pressedColor || p.PressedColor || ""),
-          selectedColor: smartStr(p.selectedColor || p.SelectedColor || ""),
-          disabledColor: smartStr(p.disabledColor || p.DisabledColor || ""),
-          colorMultiplier: smartNum(p.colorMultiplier || p.ColorMultiplier, 1) || 1,
-          fadeDuration: p.fadeDuration !== void 0 ? smartNum(p.fadeDuration || p.FadeDuration, 0.1) : 0.1,
+          color: S(p.color || p.Color || p.normalColor || p.NormalColor || "0.4 0.4 0.4 1") || "0.4 0.4 0.4 1",
+          command: S(p.command || p.Command || ""),
+          close: S(p.close || p.Close || ""),
+          sprite: S(p.sprite || p.Sprite || ""),
+          material: S(p.material || p.Material || ""),
+          imageType: S(p.imagetype || p.ImageType || "Simple") || "Simple",
+          normalColor: S(p.normalColor || p.NormalColor || p.color || p.Color || "0.4 0.4 0.4 1") || "0.4 0.4 0.4 1",
+          highlightedColor: S(p.highlightedColor || p.HighlightedColor || ""),
+          pressedColor: S(p.pressedColor || p.PressedColor || ""),
+          selectedColor: S(p.selectedColor || p.SelectedColor || ""),
+          disabledColor: S(p.disabledColor || p.DisabledColor || ""),
+          colorMultiplier: N(p.colorMultiplier || p.ColorMultiplier, 1) || 1,
+          fadeDuration: p.fadeDuration !== void 0 ? N(p.fadeDuration || p.FadeDuration, 0.1) : 0.1,
           interactable: p.interactable !== void 0 ? parseBool(p.interactable || p.Interactable, true) : true,
-          fadeIn: smartNum(p.fadeIn || p.FadeIn, 0)
+          fadeIn: N(p.fadeIn || p.FadeIn, 0)
         };
         if (kind !== "button") node.button.enabled = false;
       }
@@ -4768,63 +4767,63 @@ ${lines.join("\n")}
         const p = txtComp ? txtComp.props : textShort || {};
         node.text = {
           enabled: true,
-          text: smartStr(p.text || p.Text || ""),
-          fontSize: smartNum(p.fontSize || p.FontSize, 14) || 14,
-          font: smartStr(p.font || p.Font || "assets/content/ui/fonts/robotocondensed-regular.ttf") || "assets/content/ui/fonts/robotocondensed-regular.ttf",
-          align: smartStr(p.align || p.Align || "MiddleCenter") || "MiddleCenter",
-          color: smartStr(p.color || p.Color || "1 1 1 1") || "1 1 1 1",
-          verticalOverflow: smartStr(p.verticalOverflow || p.VerticalOverflow || "Truncate") || "Truncate",
-          fadeIn: smartNum(p.fadeIn || p.FadeIn, 0)
+          text: S(p.text || p.Text || ""),
+          fontSize: N(p.fontSize || p.FontSize, 14) || 14,
+          font: S(p.font || p.Font || "assets/content/ui/fonts/robotocondensed-regular.ttf") || "assets/content/ui/fonts/robotocondensed-regular.ttf",
+          align: S(p.align || p.Align || "MiddleCenter") || "MiddleCenter",
+          color: S(p.color || p.Color || "1 1 1 1") || "1 1 1 1",
+          verticalOverflow: S(p.verticalOverflow || p.VerticalOverflow || "Truncate") || "Truncate",
+          fadeIn: N(p.fadeIn || p.FadeIn, 0)
         };
       }
       if (rawComp || rawShort) {
         const p = rawComp ? rawComp.props : rawShort;
         node.rawImage = {
           enabled: true,
-          color: smartStr(p.color || p.Color || "1 1 1 1") || "1 1 1 1",
-          sprite: smartStr(p.sprite || p.Sprite || ""),
-          material: smartStr(p.material || p.Material || ""),
-          url: smartStr(p.url || p.Url || ""),
-          png: smartStr(p.png || p.Png || ""),
-          steamId: smartStr(p.steamId || p.SteamId || ""),
-          fadeIn: smartNum(p.fadeIn || p.FadeIn, 0)
+          color: S(p.color || p.Color || "1 1 1 1") || "1 1 1 1",
+          sprite: S(p.sprite || p.Sprite || ""),
+          material: S(p.material || p.Material || ""),
+          url: S(p.url || p.Url || ""),
+          png: S(p.png || p.Png || ""),
+          steamId: S(p.steamId || p.SteamId || ""),
+          fadeIn: N(p.fadeIn || p.FadeIn, 0)
         };
       }
       if (inpComp || inputShort) {
         const p = inpComp ? inpComp.props : inputShort;
         node.input = {
           enabled: true,
-          text: smartStr(p.text || p.Text || ""),
-          fontSize: smartNum(p.fontSize || p.FontSize, 14) || 14,
-          font: smartStr(p.font || p.Font || "assets/content/ui/fonts/robotocondensed-regular.ttf") || "assets/content/ui/fonts/robotocondensed-regular.ttf",
-          align: smartStr(p.align || p.Align || "MiddleLeft") || "MiddleLeft",
-          color: smartStr(p.color || p.Color || "1 1 1 1") || "1 1 1 1",
-          charsLimit: smartNum(p.characterLimit || p.CharsLimit || p.CharacterLimit, 128) || 128,
-          command: smartStr(p.command || p.Command || ""),
-          lineType: smartStr(p.lineType || p.LineType || "SingleLine") || "SingleLine",
+          text: S(p.text || p.Text || ""),
+          fontSize: N(p.fontSize || p.FontSize, 14) || 14,
+          font: S(p.font || p.Font || "assets/content/ui/fonts/robotocondensed-regular.ttf") || "assets/content/ui/fonts/robotocondensed-regular.ttf",
+          align: S(p.align || p.Align || "MiddleLeft") || "MiddleLeft",
+          color: S(p.color || p.Color || "1 1 1 1") || "1 1 1 1",
+          charsLimit: N(p.characterLimit || p.CharsLimit || p.CharacterLimit, 128) || 128,
+          command: S(p.command || p.Command || ""),
+          lineType: S(p.lineType || p.LineType || "SingleLine") || "SingleLine",
           readOnly: parseBool(p.readOnly || p.ReadOnly, false),
           isPassword: parseBool(p.isPassword || p.IsPassword, false),
           needsKeyboard: p.needsKeyboard !== void 0 ? parseBool(p.needsKeyboard || p.NeedsKeyboard, true) : true,
           hudMenuInput: parseBool(p.hudMenuInput || p.HudMenuInput, false),
           autofocus: parseBool(p.autofocus || p.Autofocus, false),
-          placeholderId: smartStr(p.placeholderId || p.PlaceholderId || ""),
+          placeholderId: S(p.placeholderId || p.PlaceholderId || ""),
           interactable: p.interactable !== void 0 ? parseBool(p.interactable || p.Interactable, true) : true,
-          fadeIn: smartNum(p.fadeIn || p.FadeIn, 0)
+          fadeIn: N(p.fadeIn || p.FadeIn, 0)
         };
       }
       if (cntComp) {
         const p = cntComp.props;
         node.countdown = {
           enabled: true,
-          startTime: smartNum(p.startTime || p.StartTime, 60) || 60,
-          endTime: smartNum(p.endTime || p.EndTime, 0),
-          step: smartNum(p.step || p.Step, -1),
-          interval: smartNum(p.interval || p.Interval, 1) || 1,
-          timerFormat: smartStr(p.timerFormat || p.TimerFormat || "MinutesSeconds") || "MinutesSeconds",
-          numberFormat: smartStr(p.numberFormat || p.NumberFormat || ""),
+          startTime: N(p.startTime || p.StartTime, 60) || 60,
+          endTime: N(p.endTime || p.EndTime, 0),
+          step: N(p.step || p.Step, -1),
+          interval: N(p.interval || p.Interval, 1) || 1,
+          timerFormat: S(p.timerFormat || p.TimerFormat || "MinutesSeconds") || "MinutesSeconds",
+          numberFormat: S(p.numberFormat || p.NumberFormat || ""),
           destroyIfDone: parseBool(p.destroyIfDone || p.DestroyIfDone, false),
-          command: smartStr(p.command || p.Command || ""),
-          fadeIn: smartNum(p.fadeIn || p.FadeIn, 0)
+          command: S(p.command || p.Command || ""),
+          fadeIn: N(p.fadeIn || p.FadeIn, 0)
         };
       }
       if (scrComp || scrollShort) {
@@ -4835,16 +4834,16 @@ ${lines.join("\n")}
           contentWidth: 0,
           horizontal: parseBool(p.horizontal || p.Horizontal, false),
           vertical: p.vertical !== void 0 ? parseBool(p.vertical || p.Vertical, true) : true,
-          movementType: smartStr(p.movementType || p.MovementType || "Elastic") || "Elastic",
-          elasticity: smartNum(p.elasticity || p.Elasticity, 0.1) || 0.1,
+          movementType: S(p.movementType || p.MovementType || "Elastic") || "Elastic",
+          elasticity: N(p.elasticity || p.Elasticity, 0.1) || 0.1,
           inertia: p.inertia !== void 0 ? parseBool(p.inertia || p.Inertia, true) : true,
-          decelerationRate: smartNum(p.decelerationRate || p.DecelerationRate, 0.135) || 0.135,
-          scrollSensitivity: smartNum(p.scrollSensitivity || p.ScrollSensitivity, 30) || 30,
-          scrollbarSize: smartNum(p.size || p.Size, 4) || 4,
-          handleColor: smartStr(p.handleColor || p.HandleColor || "0.7 0.7 0.7 0.5") || "0.7 0.7 0.7 0.5",
-          highlightColor: smartStr(p.highlightColor || p.HighlightColor || "1 1 1 0.5") || "1 1 1 0.5",
-          pressedColor: smartStr(p.pressedColor || p.PressedColor || "0.5 0.5 0.5 0.8") || "0.5 0.5 0.5 0.8",
-          trackColor: smartStr(p.trackColor || p.TrackColor || "0 0 0 0.2") || "0 0 0 0.2",
+          decelerationRate: N(p.decelerationRate || p.DecelerationRate, 0.135) || 0.135,
+          scrollSensitivity: N(p.scrollSensitivity || p.ScrollSensitivity, 30) || 30,
+          scrollbarSize: N(p.size || p.Size, 4) || 4,
+          handleColor: S(p.handleColor || p.HandleColor || "0.7 0.7 0.7 0.5") || "0.7 0.7 0.7 0.5",
+          highlightColor: S(p.highlightColor || p.HighlightColor || "1 1 1 0.5") || "1 1 1 0.5",
+          pressedColor: S(p.pressedColor || p.PressedColor || "0.5 0.5 0.5 0.8") || "0.5 0.5 0.5 0.8",
+          trackColor: S(p.trackColor || p.TrackColor || "0 0 0 0.2") || "0 0 0 0.2",
           autoHide: parseBool(p.autoHide || p.AutoHide, false)
         };
       }
@@ -4854,12 +4853,12 @@ ${lines.join("\n")}
       const cgComp = components.find((c) => /canvasgroup/i.test(c.type));
       const csfComp = components.find((c) => /contentsizefitter/i.test(c.type));
       const leComp = components.find((c) => /layoutelement/i.test(c.type));
-      if (outComp) node.modifiers.outline = { enabled: true, color: smartStr(outComp.props.color || outComp.props.Color || "0 0 0 1") || "0 0 0 1", distance: smartStr(outComp.props.distance || outComp.props.Distance || "1 -1") || "1 -1", useGraphicAlpha: parseBool(outComp.props.useGraphicAlpha || outComp.props.UseGraphicAlpha, false) };
-      if (tipComp) node.modifiers.tooltip = { enabled: true, text: smartStr(tipComp.props.text || tipComp.props.Text || ""), tooltipType: smartStr(tipComp.props.tooltipType || tipComp.props.TooltipType || "Default") || "Default", offset: smartStr(tipComp.props.offset || tipComp.props.Offset || "0 10") || "0 10", useCentre: tipComp.props.useCentre !== void 0 ? parseBool(tipComp.props.useCentre || tipComp.props.UseCentre, true) : true, delay: smartStr(tipComp.props.delay || tipComp.props.Delay || "Short") || "Short", position: smartStr(tipComp.props.position || tipComp.props.Position || "Auto") || "Auto" };
+      if (outComp) node.modifiers.outline = { enabled: true, color: S(outComp.props.color || outComp.props.Color || "0 0 0 1") || "0 0 0 1", distance: S(outComp.props.distance || outComp.props.Distance || "1 -1") || "1 -1", useGraphicAlpha: parseBool(outComp.props.useGraphicAlpha || outComp.props.UseGraphicAlpha, false) };
+      if (tipComp) node.modifiers.tooltip = { enabled: true, text: S(tipComp.props.text || tipComp.props.Text || ""), tooltipType: S(tipComp.props.tooltipType || tipComp.props.TooltipType || "Default") || "Default", offset: S(tipComp.props.offset || tipComp.props.Offset || "0 10") || "0 10", useCentre: tipComp.props.useCentre !== void 0 ? parseBool(tipComp.props.useCentre || tipComp.props.UseCentre, true) : true, delay: S(tipComp.props.delay || tipComp.props.Delay || "Short") || "Short", position: S(tipComp.props.position || tipComp.props.Position || "Auto") || "Auto" };
       if (mskComp) node.modifiers.mask = { enabled: true, showMaskGraphic: parseBool(mskComp.props.showMaskGraphic || mskComp.props.ShowMaskGraphic, false) };
-      if (cgComp) node.modifiers.canvasGroup = { enabled: true, alpha: smartNum(cgComp.props.alpha || cgComp.props.Alpha, 1), blocksRaycasts: cgComp.props.blocksRaycasts !== void 0 ? parseBool(cgComp.props.blocksRaycasts || cgComp.props.BlocksRaycasts, true) : true, interactable: cgComp.props.interactable !== void 0 ? parseBool(cgComp.props.interactable || cgComp.props.Interactable, true) : true, fade: smartStr(cgComp.props.fade || cgComp.props.Fade || "") };
-      if (csfComp) node.modifiers.contentSizeFitter = { enabled: true, horizontalFit: smartStr(csfComp.props.horizontalFit || csfComp.props.HorizontalFit || "PreferredSize") || "PreferredSize", verticalFit: smartStr(csfComp.props.verticalFit || csfComp.props.VerticalFit || "PreferredSize") || "PreferredSize" };
-      if (leComp) node.modifiers.layoutElement = { enabled: true, preferredWidth: smartNum(leComp.props.preferredWidth || leComp.props.PreferredWidth, -1), preferredHeight: smartNum(leComp.props.preferredHeight || leComp.props.PreferredHeight, -1), minWidth: smartNum(leComp.props.minWidth || leComp.props.MinWidth, -1), minHeight: smartNum(leComp.props.minHeight || leComp.props.MinHeight, -1), flexibleWidth: smartNum(leComp.props.flexibleWidth || leComp.props.FlexibleWidth, -1), flexibleHeight: smartNum(leComp.props.flexibleHeight || leComp.props.FlexibleHeight, -1), ignoreLayout: parseBool(leComp.props.ignoreLayout || leComp.props.IgnoreLayout, false) };
+      if (cgComp) node.modifiers.canvasGroup = { enabled: true, alpha: N(cgComp.props.alpha || cgComp.props.Alpha, 1), blocksRaycasts: cgComp.props.blocksRaycasts !== void 0 ? parseBool(cgComp.props.blocksRaycasts || cgComp.props.BlocksRaycasts, true) : true, interactable: cgComp.props.interactable !== void 0 ? parseBool(cgComp.props.interactable || cgComp.props.Interactable, true) : true, fade: S(cgComp.props.fade || cgComp.props.Fade || "") };
+      if (csfComp) node.modifiers.contentSizeFitter = { enabled: true, horizontalFit: S(csfComp.props.horizontalFit || csfComp.props.HorizontalFit || "PreferredSize") || "PreferredSize", verticalFit: S(csfComp.props.verticalFit || csfComp.props.VerticalFit || "PreferredSize") || "PreferredSize" };
+      if (leComp) node.modifiers.layoutElement = { enabled: true, preferredWidth: N(leComp.props.preferredWidth || leComp.props.PreferredWidth, -1), preferredHeight: N(leComp.props.preferredHeight || leComp.props.PreferredHeight, -1), minWidth: N(leComp.props.minWidth || leComp.props.MinWidth, -1), minHeight: N(leComp.props.minHeight || leComp.props.MinHeight, -1), flexibleWidth: N(leComp.props.flexibleWidth || leComp.props.FlexibleWidth, -1), flexibleHeight: N(leComp.props.flexibleHeight || leComp.props.FlexibleHeight, -1), ignoreLayout: parseBool(leComp.props.ignoreLayout || leComp.props.IgnoreLayout, false) };
       if (components.some((c) => /needscursor/i.test(c.type))) node.cursorEnabled = true;
       if (components.some((c) => /needskeyboard/i.test(c.type))) node.keyboardEnabled = true;
       if (hlgComp || vlgComp) {
@@ -4868,9 +4867,9 @@ ${lines.join("\n")}
         node.layoutGroup = {
           enabled: true,
           mode: hlgComp ? "Horizontal" : "Vertical",
-          spacing: smartNum(p.spacing || p.Spacing, 0),
-          padding: smartStr(p.padding || p.Padding || "0 0 0 0") || "0 0 0 0",
-          childAlignment: smartStr(p.childAlignment || p.ChildAlignment || "MiddleLeft") || "MiddleLeft",
+          spacing: N(p.spacing || p.Spacing, 0),
+          padding: S(p.padding || p.Padding || "0 0 0 0") || "0 0 0 0",
+          childAlignment: S(p.childAlignment || p.ChildAlignment || "MiddleLeft") || "MiddleLeft",
           childControlWidth: p.childControlWidth !== void 0 ? parseBool(p.childControlWidth || p.ChildControlWidth, true) : true,
           childControlHeight: p.childControlHeight !== void 0 ? parseBool(p.childControlHeight || p.ChildControlHeight, true) : true,
           childForceExpandWidth: parseBool(p.childForceExpandWidth || p.ChildForceExpandWidth, false),
@@ -4882,14 +4881,14 @@ ${lines.join("\n")}
         node.layoutGroup = {
           enabled: true,
           mode: "Grid",
-          cellSize: smartStr(p.cellSize || p.CellSize || "100 100") || "100 100",
-          gridSpacing: smartStr(p.spacing || p.Spacing || "5 5") || "5 5",
-          padding: smartStr(p.padding || p.Padding || "0 0 0 0") || "0 0 0 0",
-          childAlignment: smartStr(p.childAlignment || p.ChildAlignment || "UpperLeft") || "UpperLeft",
-          startCorner: smartStr(p.startCorner || p.StartCorner || "UpperLeft") || "UpperLeft",
-          startAxis: smartStr(p.startAxis || p.StartAxis || "Horizontal") || "Horizontal",
-          constraint: smartStr(p.constraint || p.Constraint || "FixedColumnCount") || "FixedColumnCount",
-          constraintCount: smartNum(p.constraintCount || p.ConstraintCount, 4) || 4
+          cellSize: S(p.cellSize || p.CellSize || "100 100") || "100 100",
+          gridSpacing: S(p.spacing || p.Spacing || "5 5") || "5 5",
+          padding: S(p.padding || p.Padding || "0 0 0 0") || "0 0 0 0",
+          childAlignment: S(p.childAlignment || p.ChildAlignment || "UpperLeft") || "UpperLeft",
+          startCorner: S(p.startCorner || p.StartCorner || "UpperLeft") || "UpperLeft",
+          startAxis: S(p.startAxis || p.StartAxis || "Horizontal") || "Horizontal",
+          constraint: S(p.constraint || p.Constraint || "FixedColumnCount") || "FixedColumnCount",
+          constraintCount: N(p.constraintCount || p.ConstraintCount, 4) || 4
         };
       }
       if ((kind === "button" || kind === "label") && !txtComp && !textShort) {
@@ -5102,11 +5101,11 @@ ${lines.join("\n")}
       const raw = (name) => rawOf(name);
       const str = (name, def) => {
         const value = rawOf(name);
-        return value === void 0 || value === null ? def : smartStr(value, def);
+        return value === void 0 || value === null ? def : smartStr(value, def, scope);
       };
       const num = (name, def) => {
         const value = rawOf(name);
-        return value === void 0 || value === null ? def : smartNum(value, def);
+        return value === void 0 || value === null ? def : smartNum(value, def, scope);
       };
       const bool = (name, def) => {
         const value = rawOf(name);
@@ -5135,9 +5134,8 @@ ${lines.join("\n")}
           if (block.trailing) {
             const trimmed = block.trailing.replace(/^\s*,\s*/, "").replace(/\)\s*$/, "");
             const args2 = splitTopLevel(trimmed);
-            CURRENT_SCOPE = childScope;
-            if (args2.length >= 1) parentName2 = smartStr(args2[0], "Overlay") || "Overlay";
-            if (args2.length >= 2) nameOverride = smartStr(args2[1], "") || "";
+            if (args2.length >= 1) parentName2 = smartStr(args2[0], "Overlay", childScope) || "Overlay";
+            if (args2.length >= 2) nameOverride = smartStr(args2[1], "", childScope) || "";
           }
           const node2 = buildNodeFromRaw(block.kind, props, components, parentName2, nameOverride, childScope);
           if (node2) return { node: node2, parentName: parentName2 };
@@ -5425,7 +5423,6 @@ ${lines.join("\n")}
       if (depth > 12 || stack.has(method.name)) return;
       const nextStack = new Set(stack);
       nextStack.add(method.name);
-      CURRENT_SCOPE = scope;
       const rawBody = method.body;
       const base = baseIndex !== void 0 ? baseIndex : method.start;
       applyObjectAliases(rawBody, scope);
@@ -5463,11 +5460,9 @@ ${lines.join("\n")}
       for (const helper of parseHelperCalls(noLoops, scope)) {
         parsed.push({ ...helper, index: base + (helper.index || 0) });
       }
-      CURRENT_SCOPE = scope;
       for (const helper of parseForeachLoops(body, scope)) {
         parsed.push({ ...helper, index: base + (helper.index || 0) });
       }
-      CURRENT_SCOPE = scope;
       for (const helper of parseHelperSpecCalls(noLoops, specs, scope)) {
         parsed.push({ ...helper, index: base + (helper.index || 0) });
       }
@@ -5484,7 +5479,6 @@ ${lines.join("\n")}
       const M = window.CuiModel;
       if (!M) return { roots: [], warnings: ["CuiModel \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D"] };
       const scope = buildScope(source);
-      CURRENT_SCOPE = scope;
       const methods = extractMethodDefinitions(source);
       const specs = /* @__PURE__ */ new Map();
       const helperRanges = [];
@@ -5635,6 +5629,7 @@ ${lines.join("\n")}
     function parseCuiBuilder(source) {
       const M = window.CuiModel;
       if (!M) return { roots: [], warnings: ["CuiModel \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D"] };
+      const scope = buildScope(source);
       const calls = [];
       const re = /CuiBuilder\.\w+\s*\(/g;
       let m;
@@ -5652,7 +5647,7 @@ ${lines.join("\n")}
         let name = "";
         let parent = "Overlay";
         for (const a of args) {
-          const s = smartStr(a);
+          const s = smartStr(a, "", scope);
           if (!s) continue;
           if (CUI_LAYERS.includes(s)) {
             parent = s;
