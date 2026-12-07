@@ -664,3 +664,26 @@ test('expands multi-element draw helpers driven by config aliases', () => {
     assert.equal(result.roots[0].children[0].children[0].name, 'VM_Title');
     assert.equal(result.roots[0].children[0].children[0].text.text, 'Farm');
 });
+
+test('golden corpus: VendorShop fixture imports with config-driven geometry and hierarchy', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const { ROOT } = require('../helpers/load-window');
+    const src = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'plugins', 'VendorShop.cs'), 'utf8');
+
+    const result = CuiImporter.importFromCSharp(src);
+    assert.equal(result.roots.length, 1);
+    const root = result.roots[0];
+    assert.equal(root.name, 'ShopMain');
+    assert.equal(root.image.color, '0.12 0.13 0.15 0.96');
+    // 600x400 centred on 0.5 → offsets ±300 / ±200
+    assert.ok(root.rect.offsetMin.includes('-300'), root.rect.offsetMin);
+    assert.ok(root.rect.offsetMin.includes('-200'), root.rect.offsetMin);
+    assert.ok(root.rect.offsetMax.includes('300'), root.rect.offsetMax);
+    assert.ok(root.rect.offsetMax.includes('200'), root.rect.offsetMax);
+
+    const names = CuiModel.flattenNodes(result.roots).map(e => e.node.name);
+    assert.ok(names.includes('BuyPickaxe'));
+    assert.ok(names.includes('BuyAK'));
+    assert.ok(names.includes('ShopTitle'));
+});
