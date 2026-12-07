@@ -717,3 +717,16 @@ test('golden corpus: foreach tuple loop generates a row per item', () => {
     assert.ok(names.includes('LB_Name_PlayerThree'));
     assert.ok(names.includes('LB_Name_PlayerFour'));
 });
+
+test('golden corpus: embedded CUI JSON string (CuiHelper.AddUi) imports', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const { ROOT } = require('../helpers/load-window');
+    const src = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'plugins', 'NoticeBoard.cs'), 'utf8');
+
+    const result = CuiImporter.importFromCSharp(src);
+    assert.ok(Array.isArray(result.roots));
+    const names = CuiModel.flattenNodes(result.roots).map(e => e.node.name);
+    assert.ok(names.includes('NoticeRoot'), names.join(','));
+    assert.ok(names.includes('NoticeText'));
+});
