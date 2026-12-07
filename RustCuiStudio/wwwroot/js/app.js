@@ -2356,6 +2356,7 @@
             <div class="ctx-item" data-ctx="dup"><span>Дублировать</span><span>Ctrl+D</span></div>
             <div class="ctx-item" data-ctx="copy"><span>Копировать</span><span>Ctrl+C</span></div>
             <div class="ctx-item" data-ctx="wrap"><span>Обернуть в Panel</span></div>
+            <div class="ctx-item" data-ctx="group"><span>Сгруппировать</span><span>Ctrl+G</span></div>
             <div class="ctx-sep"></div>
             <div class="ctx-item" data-ctx="align-left"><span>По левому краю</span></div>
             <div class="ctx-item" data-ctx="align-hcenter"><span>По центру ↕</span></div>
@@ -2385,6 +2386,7 @@
                 if (act === 'del') deleteSelected();
                 if (act === 'front' || act === 'back') moveZOrder(nodeId, act === 'front' ? 1 : -1);
                 if (act === 'wrap') wrapInPanel(nodeId);
+                if (act === 'group') groupSelected();
                 if (act.startsWith('align-')) alignSelected(act.slice(6));
                 if (act === 'dist-h') distributeSelected('h');
                 if (act === 'dist-v') distributeSelected('v');
@@ -2529,6 +2531,62 @@
         state.selectedIds = new Set([wrapper.id]);
         renderAll();
         toast('Слой обёрнут в контейнер Panel');
+    }
+
+    // Group the selected siblings into a single panel (bounding box becomes the wrapper).
+    function groupSelected() {
+        const nodes = selectedNodes();
+        if (nodes.length === 1) { wrapInPanel(nodes[0].id); return; }
+
+        const byParent = new Map();
+        for (const n of nodes) {
+            const p = M.findParent(state.roots, n.id);
+            const key = p ? p.id : '$$root';
+            if (!byParent.has(key)) byParent.set(key, []);
+            byParent.get(key).push(n);
+        }
+
+        pushHistory();
+        let groups = 0;
+        for (const list of byParent.values()) {
+            if (list.length < 2) continue;
+            const parent = M.findParent(state.roots, list[0].id);
+            const parentList = parent ? parent.children : state.roots;
+            const pBox = getParentCanvasBox(list[0].id);
+
+            const boxes = list.map(n => M.rectToPixels(n.rect, pBox.w, pBox.h));
+            const minX = Math.min(...boxes.map(b => b.x));
+            const minY = Math.min(...boxes.map(b => b.y));
+            const maxX = Math.max(...boxes.map(b => b.x + b.w));
+            const maxY = Math.max(...boxes.map(b => b.y + b.h));
+            const ww = Math.max(1, maxX - minX);
+            const wh = Math.max(1, maxY - minY);
+
+            const wrapper = M.createNode('panel', {
+                name: `${list[0].name}_Group`,
+                layer: list[0].layer,
+                rect: { anchorMin: '0 0', anchorMax: '0 0', offsetMin: `${minX} ${pBox.h - maxY}`, offsetMax: `${maxX} ${pBox.h - minY}` },
+                image: { enabled: true, color: '0 0 0 0', sprite: '', material: '', imageType: 'Simple', slice: '', fillCenter: true, ppuMultiplier: 1, fadeIn: 0 }
+            });
+
+            for (const n of list) {
+                const idx = parentList.indexOf(n);
+                if (idx === -1) continue;
+                const nb = M.rectToPixels(n.rect, pBox.w, pBox.h);
+                const relBox = { x: nb.x - minX, y: nb.y - minY, w: nb.w, h: nb.h };
+                const offs = M.pixelsToOffsets(relBox, n.rect.anchorMin, n.rect.anchorMax, ww, wh);
+                n.rect.offsetMin = offs.offsetMin;
+                n.rect.offsetMax = offs.offsetMax;
+                parentList.splice(idx, 1);
+                wrapper.children.push(n);
+            }
+            parentList.push(wrapper);
+            state.selectedId = wrapper.id;
+            state.selectedIds = new Set([wrapper.id]);
+            groups++;
+        }
+        renderAll();
+        toast(`Групп создано: ${groups}`);
     }
 
     // ── File Save / Open using Foreground Native Window Pickers ──
@@ -2691,6 +2749,7 @@
         if (ev.ctrlKey && ev.code === 'KeyZ' && !ev.shiftKey) { ev.preventDefault(); undo(); }
         else if (ev.ctrlKey && (ev.code === 'KeyY' || (ev.code === 'KeyZ' && ev.shiftKey))) { ev.preventDefault(); redo(); }
         else if (ev.ctrlKey && ev.code === 'KeyD') { ev.preventDefault(); duplicateSelected(); }
+        else if (ev.ctrlKey && ev.code === 'KeyG') { ev.preventDefault(); groupSelected(); }
         else if (ev.ctrlKey && ev.code === 'BracketLeft' && state.selectedId) { ev.preventDefault(); moveZOrder(state.selectedId, -1); }
         else if (ev.ctrlKey && ev.code === 'BracketRight' && state.selectedId) { ev.preventDefault(); moveZOrder(state.selectedId, 1); }
         else if (ev.ctrlKey && ev.code === 'KeyC' && state.selectedId) {
@@ -3039,6 +3098,7 @@
         addAction('Действия', 'Повторить', 'Ctrl+Y', redo);
         addAction('Действия', 'Дублировать слой', 'Ctrl+D', () => { if (state.selectedId) duplicateSelected(); });
         addAction('Действия', 'Удалить слой', 'Del', () => { if (state.selectedId) deleteSelected(); });
+        addAction('Действия', 'Сгруппировать выбранные', 'Ctrl+G', groupSelected);
         addAction('Выравнивание', 'Выровнять по левому краю', '', () => alignSelected('left'));
         addAction('Выравнивание', 'Выровнять по центру (гориз.)', '', () => alignSelected('hcenter'));
         addAction('Выравнивание', 'Выровнять по правому краю', '', () => alignSelected('right'));
