@@ -1223,6 +1223,22 @@ window.CuiImporter = (() => {
                 CURRENT_SCOPE = scope;
                 const calls = parseHelperCalls(body, scope);
                 for (const call of calls) results.push({ ...call, index: m.index + (call.index || 0) });
+
+                // Raw CuiElement/CuiPanel/CuiLabel blocks inside the loop body.
+                for (const block of findElementBlocks(body)) {
+                    const props = parseProps(block.block);
+                    const components = parseComponents(props.Components || props.components || '');
+                    let parentName = smartStr(props.Parent || props.parent || 'Overlay', 'Overlay') || 'Overlay';
+                    let nameOverride = smartStr(props.Name || props.name || '', '') || '';
+                    if (block.trailing) {
+                        const trimmed = block.trailing.replace(/^\s*,\s*/, '').replace(/\)\s*$/, '');
+                        const args = splitTopLevel(trimmed);
+                        if (args.length >= 1) parentName = smartStr(args[0], 'Overlay') || 'Overlay';
+                        if (args.length >= 2) nameOverride = smartStr(args[1], '') || '';
+                    }
+                    const node = buildNodeFromRaw(block.kind, props, components, parentName, nameOverride, scope);
+                    if (node) results.push({ node, parentName, index: m.index + block.index });
+                }
             }
             re.lastIndex = openBrace + bodyBal.length;
         }
@@ -2189,8 +2205,9 @@ window.CuiImporter = (() => {
         applyObjectAliases(rawBody, scope);
         applyLocalDeclarations(rawBody, scope);
         const body = selectActiveBranches(rawBody, scope);
+        const noLoops = removeLoopBodies(body);
 
-        for (const block of findElementBlocks(body)) {
+        for (const block of findElementBlocks(noLoops)) {
             const props = parseProps(block.block);
             const components = parseComponents(props.Components || props.components || '');
             let parentName = smartStr(props.Parent || props.parent || 'Overlay', 'Overlay', scope) || 'Overlay';
@@ -2219,7 +2236,6 @@ window.CuiImporter = (() => {
             if (node) parsed.push({ node, parentName, index: base + block.index });
         }
 
-        const noLoops = removeLoopBodies(body);
         for (const helper of parseHelperCalls(noLoops, scope)) {
             parsed.push({ ...helper, index: base + (helper.index || 0) });
         }

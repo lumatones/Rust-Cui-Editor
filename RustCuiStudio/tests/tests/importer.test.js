@@ -700,3 +700,20 @@ test('golden corpus: CuiBuilder plugin imports in best-effort mode with a warnin
     const warningText = (result.warnings || []).join(' ');
     assert.match(warningText, /CuiBuilder/);
 });
+
+test('golden corpus: foreach tuple loop generates a row per item', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const { ROOT } = require('../helpers/load-window');
+    const src = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'plugins', 'Leaderboard.cs'), 'utf8');
+
+    const result = CuiImporter.importFromCSharp(src);
+    assert.equal(result.roots.length, 1);
+    assert.equal(result.roots[0].name, 'LB_Main');
+    const names = CuiModel.flattenNodes(result.roots).map(e => e.node.name);
+    // Four rows, one per tuple element.
+    assert.ok(names.includes('LB_Name_PlayerOne'), names.join(','));
+    assert.ok(names.includes('LB_Name_PlayerTwo'));
+    assert.ok(names.includes('LB_Name_PlayerThree'));
+    assert.ok(names.includes('LB_Name_PlayerFour'));
+});
