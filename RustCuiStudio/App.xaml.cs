@@ -270,6 +270,18 @@ public partial class App : Application
                 return;
             }
 
+            if (path == "/api/codegen/validate" && ctx.Request.HttpMethod == "POST")
+            {
+                string source = await ReadBodyAsync(ctx.Request);
+                string result = CodegenValidator.Validate(source);
+                byte[] resultBytes = Encoding.UTF8.GetBytes(result);
+                ctx.Response.ContentType = "application/json; charset=utf-8";
+                ctx.Response.ContentLength64 = resultBytes.Length;
+                await ctx.Response.OutputStream.WriteAsync(resultBytes);
+                ctx.Response.Close();
+                return;
+            }
+
             if (path == "/api/apply-update" && ctx.Request.HttpMethod == "POST")
             {
                 await WriteJsonAsync(ctx.Response, new { ok = true });

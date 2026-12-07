@@ -3033,6 +3033,41 @@
         nativeSaveFile(`${state.pluginName}.${ext}`, filter, 'Экспорт CUI кода', getCurrentCodeText());
     });
 
+    document.getElementById('btnValidateCode').addEventListener('click', validateCode);
+
+    async function validateCode() {
+        const source = getCurrentCodeText();
+        if (!source || !source.trim()) { toast('Нет кода для проверки'); return; }
+        setMode('code');
+        const report = el.analyzerReport;
+        report.innerHTML = `<div class="ad-card"><strong>Проверка компиляции…</strong></div>`;
+        try {
+            const resp = await apiFetch('/api/codegen/validate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+                body: source
+            });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const data = await resp.json();
+            const diags = data.diagnostics || [];
+            if (!diags.length) {
+                report.innerHTML = `<div class="ad-card" style="border-color:rgba(140,200,60,0.45);"><strong>✓ Код компилируется без ошибок и предупреждений.</strong></div>`;
+                toast('Код компилируется без ошибок');
+            } else {
+                const errors = diags.filter(d => d.severity === 'error').length;
+                const warnings = diags.filter(d => d.severity === 'warning').length;
+                report.innerHTML = diags.map(d => `
+                    <div class="ad-card" style="border-color:${d.severity === 'error' ? 'rgba(224,80,80,0.5)' : 'rgba(217,164,65,0.4)'};">
+                        <strong style="color:${d.severity === 'error' ? '#f2a6a6' : '#d9b46a'};">${d.severity === 'error' ? 'Ошибка' : 'Предупреждение'} (${d.line}:${d.column})</strong>
+                        <div style="color:var(--text-muted);margin-top:3px;font-family:Consolas,monospace;">${escapeHtml(d.message)}</div>
+                    </div>`).join('');
+                toast(`Проверка: ошибок ${errors}, предупреждений ${warnings}`);
+            }
+        } catch (e) {
+            report.innerHTML = `<div class="ad-card"><strong>Не удалось проверить код:</strong><div style="color:var(--text-muted);margin-top:3px;">${escapeHtml(e.message)}</div></div>`;
+        }
+    }
+
     function escapeHtml(s) {
         return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }

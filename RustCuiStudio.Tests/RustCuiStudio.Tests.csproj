@@ -15,8 +15,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Compile the importer directly (it has no WPF/host dependencies). -->
+    <!-- Compile the importer/validator directly (no WPF/host dependencies). -->
     <Compile Include="..\RustCuiStudio\CSharpCuiImporter.cs" Link="CSharpCuiImporter.cs" />
+    <Compile Include="..\RustCuiStudio\CodegenValidator.cs" Link="CodegenValidator.cs" />
   </ItemGroup>
 
 </Project>
