@@ -112,6 +112,7 @@
                     <button class="panel-tab" data-left-tab="elements">Элементы</button>
                     <button class="panel-tab" data-left-tab="assets">Предметы</button>
                     <button class="panel-tab" data-left-tab="photos">Фото/IL</button>
+                    <button class="panel-tab" data-left-tab="components">Компоненты</button>
                 </div>
 
                 <!-- TAB: LAYERS -->
@@ -244,6 +245,15 @@
                     </div>
                     <div class="assets-hint">Фото подключаются к ImageLibrary и вставляются в элемент <strong>RawImage</strong>. Клик по фото: применяет к выбранному RawImage, добавляет фоном к выбранной панели или вставляет отдельно.</div>
                     <div id="photosGrid" class="photos-browser"></div>
+                </div>
+
+                <!-- TAB: COMPONENTS (prefabs) -->
+                <div class="left-pane" id="leftPaneComponents">
+                    <div class="pane-toolbar">
+                        <button class="tb-primary-btn" id="btnSaveComponent" style="flex:1;justify-content:center;">+ Сохранить выбранный как компонент</button>
+                    </div>
+                    <div class="assets-hint">Компоненты — переиспользуемые группы слоёв. ПКМ по слою → «Сохранить как компонент», затем вставляйте из списка или командной палитры (Ctrl+K).</div>
+                    <div id="componentsList" class="components-list"></div>
                 </div>
             </aside>
 

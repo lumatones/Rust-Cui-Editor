@@ -44,6 +44,7 @@
         history: [],
         future: [],
         clipboard: null,
+        components: [],   // reusable prefabs: [{ name, node }]
         dirty: false,
         closedInPreview: new Set(),
         previewActiveTabs: new Map(),
@@ -68,6 +69,7 @@
         layersTree: document.getElementById('layersTree'),
         lblLayerCount: document.getElementById('lblLayerCount'),
         lblWarnBadge: document.getElementById('lblWarnBadge'),
+        componentsList: document.getElementById('componentsList'),
         inpLayerSearch: document.getElementById('inpLayerSearch'),
         inpItemSearch: document.getElementById('inpItemSearch'),
         selItemCategory: document.getElementById('selItemCategory'),
@@ -2135,6 +2137,7 @@
         document.getElementById('leftPaneElements').classList.toggle('active', tabName === 'elements');
         document.getElementById('leftPaneAssets').classList.toggle('active', tabName === 'assets');
         document.getElementById('leftPanePhotos').classList.toggle('active', tabName === 'photos');
+        document.getElementById('leftPaneComponents').classList.toggle('active', tabName === 'components');
     }
 
     // ── Import flow: screen picker + report ──────────────────────────
@@ -2268,6 +2271,10 @@
         if (options.customImages && Array.isArray(options.customImages)) {
             state.customImages = options.customImages;
             renderPhotosBrowser();
+        }
+        if (options.components && Array.isArray(options.components)) {
+            state.components = options.components;
+            renderComponentsList();
         }
         if (result.pluginName) {
             state.pluginName = result.pluginName;
@@ -2567,6 +2574,7 @@
             <div class="ctx-item" data-ctx="copy"><span>Копировать</span><span>Ctrl+C</span></div>
             <div class="ctx-item" data-ctx="wrap"><span>Обернуть в Panel</span></div>
             <div class="ctx-item" data-ctx="group"><span>Сгруппировать</span><span>Ctrl+G</span></div>
+            <div class="ctx-item" data-ctx="component"><span>Сохранить как компонент</span></div>
             <div class="ctx-sep"></div>
             <div class="ctx-item" data-ctx="align-left"><span>По левому краю</span></div>
             <div class="ctx-item" data-ctx="align-hcenter"><span>По центру ↕</span></div>
@@ -2597,6 +2605,7 @@
                 if (act === 'front' || act === 'back') moveZOrder(nodeId, act === 'front' ? 1 : -1);
                 if (act === 'wrap') wrapInPanel(nodeId);
                 if (act === 'group') groupSelected();
+                if (act === 'component') saveAsComponent();
                 if (act.startsWith('align-')) alignSelected(act.slice(6));
                 if (act === 'dist-h') distributeSelected('h');
                 if (act === 'dist-v') distributeSelected('v');
@@ -2639,6 +2648,58 @@
         state.selectedId = state.roots[0]?.id || null;
         renderAll();
         toast(nodes.length > 1 ? `Слоёв удалено: ${nodes.length}` : 'Слой удалён');
+    }
+
+    // ── Components / Prefabs ──
+    function saveAsComponent() {
+        const node = state.selectedId ? M.findNode(state.roots, state.selectedId) : null;
+        if (!node) { toast('Выберите слой, чтобы сохранить как компонент'); return; }
+        const defName = 'Component_' + (state.components.length + 1);
+        const name = (prompt('Имя компонента (префаба):', defName) || '').trim();
+        if (!name) return;
+        if (state.components.some(c => c.name === name)) { toast(`Компонент "${name}" уже существует`); return; }
+        state.components.push({ name, node: M.cloneNode(node, true) });
+        renderComponentsList();
+        toast(`Компонент сохранён: ${name}`);
+    }
+
+    function insertComponent(comp) {
+        const copy = M.cloneNode(comp.node, true);
+        const selected = state.selectedId ? M.findNode(state.roots, state.selectedId) : null;
+        pushHistory(`Вставка компонента ${comp.name}`);
+        if (selected && ['panel', 'scrollview', 'hlayout', 'vlayout', 'gridlayout'].includes(selected.kind)) {
+            selected.children.push(copy);
+        } else if (state.roots.length > 0 && copy.kind !== 'panel') {
+            state.roots[0].children.push(copy);
+        } else {
+            state.roots.push(copy);
+        }
+        setSelection(copy.id);
+        renderAll();
+        toast(`Компонент вставлен: ${comp.name}`);
+    }
+
+    function renderComponentsList() {
+        if (!el.componentsList) return;
+        if (!state.components.length) {
+            el.componentsList.innerHTML = `<div class="components-empty">Компонентов пока нет.<br/>ПКМ по слою → «Сохранить как компонент».</div>`;
+            return;
+        }
+        el.componentsList.innerHTML = state.components.map((c, idx) => `
+            <div class="component-item">
+                <span class="layer-name" title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</span>
+                <div class="component-actions">
+                    <button class="mini-btn" data-cact="insert" data-idx="${idx}" title="Вставить компонент">+</button>
+                    <button class="mini-btn" data-cact="del" data-idx="${idx}" title="Удалить компонент">×</button>
+                </div>
+            </div>`).join('');
+        el.componentsList.querySelectorAll('[data-cact]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.idx);
+                if (btn.dataset.cact === 'insert') insertComponent(state.components[idx]);
+                else { state.components.splice(idx, 1); renderComponentsList(); toast('Компонент удалён'); }
+            });
+        });
     }
 
     // Align the selected element to its parent's edges/centre (top-down pixel space).
@@ -2948,7 +3009,8 @@
                 };
                 presentImportResult(result, {
                     source: fileName || 'проект .rcui.json',
-                    customImages: Array.isArray(parsed.customImages) ? parsed.customImages : null
+                    customImages: Array.isArray(parsed.customImages) ? parsed.customImages : null,
+                    components: Array.isArray(parsed.components) ? parsed.components : null
                 });
             } else {
                 const r = CI.importFromCSharp(text);
@@ -3180,6 +3242,7 @@
             pluginName: state.pluginName,
             chatCommand: state.chatCommand,
             customImages: state.customImages,
+            components: state.components,
             roots: state.roots
         }, null, 2);
         nativeSaveFile(`${state.pluginName}.rcui.json`, 'Rust CUI Project (*.rcui.json)|*.rcui.json|All Files (*.*)|*.*', 'Сохранить проект Rust CUI', payload);
@@ -3392,6 +3455,7 @@
         addAction('Действия', 'Дублировать слой', 'Ctrl+D', () => { if (state.selectedId) duplicateSelected(); });
         addAction('Действия', 'Удалить слой', 'Del', () => { if (state.selectedId) deleteSelected(); });
         addAction('Действия', 'Сгруппировать выбранные', 'Ctrl+G', groupSelected);
+        addAction('Действия', 'Сохранить как компонент', '', () => { if (state.selectedId) saveAsComponent(); });
         addAction('Выравнивание', 'Выровнять по левому краю', '', () => alignSelected('left'));
         addAction('Выравнивание', 'Выровнять по центру (гориз.)', '', () => alignSelected('hcenter'));
         addAction('Выравнивание', 'Выровнять по правому краю', '', () => alignSelected('right'));
@@ -3425,6 +3489,13 @@
                     run: () => { pushHistory(); state.roots = M.createTemplate(t.key); setSelection(state.roots[0]?.id || null); renderAll(); toast('Шаблон загружен'); }
                 });
             }
+        }
+
+        for (const comp of state.components) {
+            commands.push({
+                group: 'Компоненты', label: 'Вставить: ' + comp.name, hint: '', kind: 'component',
+                run: () => insertComponent(comp)
+            });
         }
 
         return commands;
@@ -3499,6 +3570,8 @@
     state.selectedIds = state.selectedId ? new Set([state.selectedId]) : new Set();
     renderItemsBrowser(true);
     renderPhotosBrowser();
+    renderComponentsList();
+    document.getElementById('btnSaveComponent')?.addEventListener('click', saveAsComponent);
     loadImageLibrarySource().catch(() => {});
     setTimeout(checkForUpdate, 3000);
     setInterval(checkForUpdate, 10 * 60 * 1000);

@@ -322,6 +322,30 @@ html, body {
 }
 .layer-item.is-hidden-node { opacity: 0.45; }
 
+.components-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px;
+}
+.component-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    margin-bottom: 4px;
+}
+.component-item .layer-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.component-actions { display: flex; gap: 4px; }
+.components-empty {
+    color: var(--text-muted);
+    padding: 14px 10px;
+    font-size: 11.5px;
+    text-align: center;
+    line-height: 1.5;
+}
+
 .layer-name {
     flex: 1;
     white-space: nowrap;
