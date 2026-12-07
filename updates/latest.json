@@ -1,12 +1,12 @@
 {
-    "appSha256":  "be96992c7e1ec4c3e0b2686bd4f607ecd02011db2a9b0052c03ccb238d3388d3",
-    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.3.0.zip",
+    "appSha256":  "da1ae9fab90fcfdc4e48074fb08186e90df282d6d046025f7c4a523e9320cf16",
+    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.3.1.zip",
     "launcherDownloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
-    "size":  21558536,
-    "version":  "1.3.0",
-    "notes":  "Rust CUI Studio v1.3.0 — Roslyn-импорт, проверка кода, WebView2 и удобство редактора.\n\n- Импорт .cs на Roslyn (сырые блоки, конфиг-объекты, const/local) через /api/import/csharp, с fallback на JS.\n- Проверка компиляции экспорта (/api/codegen/validate) + кнопка «Проверить компиляцию».\n- Собственное окно WebView2 (titlebar, блокировка навигации) с fallback на браузер.\n- Редактор: multi-select, box-select, align/distribute, группировка, командная палитра Ctrl+K, undo-имена.\n- Починены: кнопки видимости/блокировки слоёв, порядок отрисовки, Figma-привязки, Close-список, сохранение плагина.\n- Реальные фото Rust на фоне канваса, сворачиваемый инспектор, настройки и мини-туториал.\n- TypeScript checkJs, golden-корпус, Playwright E2E.",
-    "assetName":  "RustCuiStudio-Portable-v1.3.0.zip",
-    "updatedAt":  "2026-12-07T14:36:52.1798418Z",
-    "zipSha256":  "791d2ebdd126c11b685b71299a94f001256745d2a2f0f415bbc855dc6a8abed5",
-    "launcherSha256":  "2f06c028fd4ff44fd3bd30632afc5497eae2a35c7a4f88439c44ac1f6f0fcf5d"
+    "size":  21699360,
+    "version":  "1.3.1",
+    "notes":  "Rust CUI Studio v1.3.1 — срочное исправление.\n\n- Исправлен критический сбой запуска студии: Icon.ico не был встроен как WPF-ресурс, из-за чего окно падало при старте (TypeConverterMarkupExtension / ресурс icon.ico не найден).\n- Теперь StudioWindow загружается корректно (встроенный WebView2 с кастомным тайтлбаром).\n- Инкрементальный рендер дерева слоёв (S2): повторное использование DOM-узлов по node.id + делегирование событий.",
+    "assetName":  "RustCuiStudio-Portable-v1.3.1.zip",
+    "updatedAt":  "2026-12-07T15:05:44.0661387Z",
+    "zipSha256":  "e1194885479020288ad591c5776301a67d67170d8f66b890067684e74b7f39a4",
+    "launcherSha256":  "898e97fb02c2b41d80f86afcd47ad0e210d7b4e7a5577d959c9d52fcfffa127a"
 }
