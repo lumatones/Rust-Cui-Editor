@@ -144,8 +144,8 @@
     }
 
     // ── History (Undo / Redo) ──
-    function pushHistory() {
-        state.history.push(JSON.stringify(state.roots));
+    function pushHistory(name = 'Изменение') {
+        state.history.push({ name, snapshot: JSON.stringify(state.roots) });
         if (state.history.length > 60) state.history.shift();
         state.future = [];
         state.dirty = true;
@@ -153,28 +153,30 @@
 
     function undo() {
         if (!state.history.length) return;
-        state.future.push(JSON.stringify(state.roots));
-        state.roots = JSON.parse(state.history.pop());
+        const entry = state.history.pop();
+        state.future.push({ name: entry.name, snapshot: JSON.stringify(state.roots) });
+        state.roots = JSON.parse(entry.snapshot);
         state.selectedIds = new Set();
         if (state.selectedId && !M.findNode(state.roots, state.selectedId)) {
             state.selectedId = state.roots[0]?.id || null;
         }
         if (state.selectedId) state.selectedIds.add(state.selectedId);
         renderAll();
-        toast('Отменено');
+        toast(`Отменено: ${entry.name}`);
     }
 
     function redo() {
         if (!state.future.length) return;
-        state.history.push(JSON.stringify(state.roots));
-        state.roots = JSON.parse(state.future.pop());
+        const entry = state.future.pop();
+        state.history.push({ name: entry.name, snapshot: JSON.stringify(state.roots) });
+        state.roots = JSON.parse(entry.snapshot);
         state.selectedIds = new Set();
         if (state.selectedId && !M.findNode(state.roots, state.selectedId)) {
             state.selectedId = state.roots[0]?.id || null;
         }
         if (state.selectedId) state.selectedIds.add(state.selectedId);
         renderAll();
-        toast('Повторено');
+        toast(`Повторено: ${entry.name}`);
     }
 
     // ── Init Selects ──
@@ -787,7 +789,7 @@
 
     // ── Add Element Helper ──
     function addElement(kind, extraOverrides = {}) {
-        pushHistory();
+        pushHistory('Добавление элемента');
         const existingCount = M.flattenNodes(state.roots).length + 1;
         const baseName = M.createNode(kind).name + '_' + existingCount;
         const newNode = M.createNode(kind, { name: baseName, ...extraOverrides });
@@ -2402,7 +2404,7 @@
     function duplicateSelected() {
         const nodes = selectedNodes();
         if (!nodes.length) return;
-        pushHistory();
+        pushHistory('Дублирование');
         const copies = [];
         for (const node of nodes) {
             const copy = M.cloneNode(node, true);
@@ -2423,7 +2425,7 @@
     function deleteSelected() {
         const nodes = selectedNodes();
         if (!nodes.length) return;
-        pushHistory();
+        pushHistory('Удаление слоя');
         for (const node of nodes) M.removeNode(state.roots, node.id);
         state.selectedIds.clear();
         state.selectedId = state.roots[0]?.id || null;
@@ -2437,7 +2439,7 @@
         if (!node || node.locked) return;
         const pBox = getParentCanvasBox(node.id);
         const curBox = M.rectToPixels(node.rect, pBox.w, pBox.h);
-        pushHistory();
+        pushHistory('Выравнивание');
         if (align === 'left') curBox.x = 0;
         else if (align === 'hcenter') curBox.x = (pBox.w - curBox.w) / 2;
         else if (align === 'right') curBox.x = pBox.w - curBox.w;
@@ -2464,7 +2466,7 @@
             byParent.get(key).push(n);
         }
 
-        pushHistory();
+        pushHistory('Распределение');
         let count = 0;
         for (const list of byParent.values()) {
             if (list.length < 3) continue;
@@ -2504,7 +2506,7 @@
         const list = parent ? parent.children : state.roots;
         const idx = list.findIndex(n => n.id === id);
         if (idx === -1) return;
-        pushHistory();
+        pushHistory('Порядок слоёв');
         const [item] = list.splice(idx, 1);
         if (dir > 0) list.push(item);
         else list.unshift(item);
@@ -2516,7 +2518,7 @@
         const list = parent ? parent.children : state.roots;
         const idx = list.findIndex(n => n.id === id);
         if (idx === -1) return;
-        pushHistory();
+        pushHistory('Обёртка в Panel');
         const target = list[idx];
         const wrapper = M.createNode('panel', {
             name: `${target.name}_Group`,
@@ -2546,7 +2548,7 @@
             byParent.get(key).push(n);
         }
 
-        pushHistory();
+        pushHistory('Группировка');
         let groups = 0;
         for (const list of byParent.values()) {
             if (list.length < 2) continue;
@@ -2757,7 +2759,7 @@
             if (n) { state.clipboard = M.cloneNode(n, false); toast('Слой скопирован'); }
         }
         else if (ev.ctrlKey && ev.code === 'KeyV' && state.clipboard) {
-            pushHistory();
+            pushHistory('Вставка');
             const copy = M.cloneNode(state.clipboard, true);
             copy.name = `${copy.name}_paste`;
             const sel = state.selectedId ? M.findNode(state.roots, state.selectedId) : null;
@@ -2775,7 +2777,7 @@
             if (!node || node.locked) return;
             // Coalesce repeated key-repeat nudges of the same node into a single undo step.
             const now = Date.now();
-            if (lastNudge.id !== node.id || now - lastNudge.time > 600) pushHistory();
+            if (lastNudge.id !== node.id || now - lastNudge.time > 600) pushHistory('Сдвиг');
             lastNudge = { id: node.id, time: now };
             const step = ev.shiftKey ? 10 : 1;
             const pBox = getParentCanvasBox(node.id);
