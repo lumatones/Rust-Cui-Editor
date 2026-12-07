@@ -1,12 +1,12 @@
 {
-    "appSha256":  "250c861d19e8fe83ed5f3edc56f9e8d8f99fe84087c27b1014e369b54d1703dc",
-    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.4.0.zip",
-    "launcherDownloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
-    "size":  21872718,
-    "version":  "1.4.0",
-    "notes":  "Rust CUI Studio v1.4.0: Ctrl+S быстрое сохранение .cs с тихой перезаписью, кэш иконок /item-icon/, Carbon ImageDatabase + валидация, Roslyn-импорт helper-методов/Dictionary/LINQ Skip+Take, строгий TypeScript IR + модули, Web Worker, инкрементальный рендер канваса, префабы с вариантами, декомпозиция лаунчера и проверка прав в инсталляторе.",
-    "assetName":  "RustCuiStudio-Portable-v1.4.0.zip",
-    "updatedAt":  "2026-12-07T16:37:58.7926965Z",
-    "zipSha256":  "4d23013563b8e697228f5449d1e451372387190073c62e54e984e28a11dfc671",
-    "launcherSha256":  "91dac19a5a75783c5838c09503627ac6f09fd43abfdaa725410b254787b865f4"
+  "notes": "Rust CUI Studio v1.4.0: Ctrl+S быстрое сохранение .cs с тихой перезаписью, кэш иконок /item-icon/, Carbon ImageDatabase + валидация, Roslyn-импорт helper-методов/Dictionary/LINQ Skip+Take, строгий TypeScript IR + модули, Web Worker, инкрементальный рендер канваса, префабы с вариантами, декомпозиция лаунчера и проверка прав в инсталляторе.",
+  "assetName": "RustCuiStudio-Portable-v1.4.0.zip",
+  "launcherSha256": "cbf85ea160cd961a3857a540f4d573ce45559acb84a09deb66ee5fe7293ed319",
+  "updatedAt": "2026-12-07T16:40:22.5256240Z",
+  "launcherDownloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
+  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.4.0.zip",
+  "version": "1.4.0",
+  "zipSha256": "348e4e04e8a585b1efa08853a50fa85ad52666f0740639aa57575754127c02bc",
+  "appSha256": "1f979d76ae8506d4abe1be13201199ca3d9c4ba950d8ab601d4630e23875ddce",
+  "size": 22777024
 }
