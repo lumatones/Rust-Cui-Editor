@@ -456,6 +456,8 @@ public partial class App : Application
             ".json" => "application/json; charset=utf-8",
             ".svg" => "image/svg+xml",
             ".png" => "image/png",
+            ".jpg" => "image/jpeg",
+            ".jpeg" => "image/jpeg",
             ".cs" => "text/plain; charset=utf-8",
             ".ico" => "image/x-icon",
             ".ttf" => "font/ttf",
@@ -475,7 +477,7 @@ public partial class App : Application
 
     private static string? ShowSaveDialog(SaveFileRequest? req)
     {
-        string initialDir = req?.InitialDirectory;
+        string? initialDir = req?.InitialDirectory;
         if (string.IsNullOrWhiteSpace(initialDir) || !Directory.Exists(initialDir))
             initialDir = GetProjectsDir();
 

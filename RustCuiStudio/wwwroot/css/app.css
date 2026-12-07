@@ -600,6 +600,9 @@ html, body {
 .backdrop-dark-grid {
     background: #17191e;
 }
+.backdrop-rust-photo-1 { background: url('../backdrops/rust-1.jpg') center / cover no-repeat; }
+.backdrop-rust-photo-2 { background: url('../backdrops/rust-2.jpg') center / cover no-repeat; }
+.backdrop-rust-photo-3 { background: url('../backdrops/rust-3.jpg') center / cover no-repeat; }
 
 .cui-stage {
     position: absolute;
