@@ -412,6 +412,16 @@
         state.selectedIds = id ? new Set([id]) : new Set();
     }
 
+    // Scroll the layers tree so the given node row is visible (used by warning clicks).
+    function revealNodeInTree(id) {
+        for (const row of el.layersTree.querySelectorAll('.layer-item')) {
+            if (row.dataset.nodeId === id) {
+                row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                return;
+            }
+        }
+    }
+
     // ── Dragging & Resizing on Canvas ──
     let dragSession = null;
 
@@ -2029,7 +2039,7 @@
 
         if (analysis.warnings.length) {
             for (const w of analysis.warnings) {
-                html += `<div class="ad-card ${w.level}"><strong>${window.CuiIcons.svg('warning')} ${escapeHtml(w.nodeName)}</strong><div>${escapeHtml(w.text)}</div></div>`;
+                html += `<div class="ad-card ${w.level} warning-clickable" data-node-id="${escapeHtml(w.nodeId || '')}" title="Нажмите, чтобы показать элемент"><strong>${window.CuiIcons.svg('warning')} ${escapeHtml(w.nodeName)}</strong><div>${escapeHtml(w.text)}</div></div>`;
             }
         } else {
             html += `<div class="ad-card" style="border-color:rgba(140,200,60,0.45);"><strong>✓ Ошибок структуры CUI не найдено</strong><div style="color:var(--text-muted);margin-top:3px;">Имена уникальны, привязки и ввод настроены корректно.</div></div>`;
@@ -2050,6 +2060,17 @@
         }
 
         el.analyzerReport.innerHTML = html;
+
+        // Click a warning to reveal the offending element on the canvas and in the tree.
+        el.analyzerReport.querySelectorAll('.warning-clickable[data-node-id]').forEach(card => {
+            card.addEventListener('click', () => {
+                const id = card.dataset.nodeId;
+                if (!id || !M.findNode(state.roots, id)) return;
+                if (state.mode !== 'editor') setMode('editor');
+                selectNode(id);
+                revealNodeInTree(id);
+            });
+        });
     }
 
     // ── Mode Switching (Editor / Preview / Code) ──

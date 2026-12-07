@@ -989,6 +989,8 @@ html, body {
 }
 .ad-card.warn { border-color: rgba(242, 196, 51, 0.55); }
 .ad-card.error { border-color: rgba(229, 72, 77, 0.7); }
+.warning-clickable { cursor: pointer; transition: background 0.12s ease, border-color 0.12s ease; }
+.warning-clickable:hover { background: rgba(212, 85, 63, 0.08); border-color: var(--accent); }
 
 .code-editor-wrap {
     flex: 1;
