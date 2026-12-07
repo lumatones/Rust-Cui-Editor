@@ -1018,7 +1018,18 @@ html, body {
     color: var(--text-muted);
     text-transform: uppercase;
     letter-spacing: 0.4px;
+    cursor: pointer;
+    user-select: none;
 }
+.insp-head::after {
+    content: '▾';
+    font-size: 10px;
+    opacity: 0.6;
+    transition: transform 0.15s var(--ease-standard, ease);
+}
+.insp-section.collapsed .insp-head { margin-bottom: 0; }
+.insp-section.collapsed .insp-head::after { transform: rotate(-90deg); }
+.insp-section.collapsed > *:not(.insp-head) { display: none; }
 
 .insp-row {
     display: grid;

@@ -594,6 +594,9 @@
         if (dragSession.type === 'move') {
             let newBox = { x: origBox.x + dx, y: origBox.y + dy, w: origBox.w, h: origBox.h };
             newBox = computeSnap(newBox, node, pBox);
+            // Keep the element fully inside its parent while dragging.
+            newBox.x = Math.max(0, Math.min(Math.max(0, pBox.w - newBox.w), newBox.x));
+            newBox.y = Math.max(0, Math.min(Math.max(0, pBox.h - newBox.h), newBox.y));
             const offs = M.pixelsToOffsets(newBox, node.rect.anchorMin, node.rect.anchorMax, pBox.w, pBox.h);
             node.rect.offsetMin = offs.offsetMin;
             node.rect.offsetMax = offs.offsetMax;
@@ -1569,6 +1572,11 @@
         </div>`;
 
         el.inspectorContent.innerHTML = html;
+        // Collapsible sections: clicking a header toggles the section body.
+        el.inspectorContent.querySelectorAll('.insp-section').forEach(sec => {
+            const head = sec.querySelector('.insp-head');
+            if (head) head.addEventListener('click', () => sec.classList.toggle('collapsed'));
+        });
         bindInspectorEvents(node);
     }
 
