@@ -17,6 +17,7 @@
     const state = {
         roots: M.createTemplate('shop'),
         selectedId: null,
+        selectedIds: new Set(),
         hoveredId: null,
         mode: 'editor', // 'editor' | 'preview' | 'code'
         codeFormat: 'plugin', // 'plugin' | 'cuibuilder' | 'rawcs' | 'json'
@@ -153,9 +154,11 @@
         if (!state.history.length) return;
         state.future.push(JSON.stringify(state.roots));
         state.roots = JSON.parse(state.history.pop());
+        state.selectedIds = new Set();
         if (state.selectedId && !M.findNode(state.roots, state.selectedId)) {
             state.selectedId = state.roots[0]?.id || null;
         }
+        if (state.selectedId) state.selectedIds.add(state.selectedId);
         renderAll();
         toast('Отменено');
     }
@@ -164,6 +167,11 @@
         if (!state.future.length) return;
         state.history.push(JSON.stringify(state.roots));
         state.roots = JSON.parse(state.future.pop());
+        state.selectedIds = new Set();
+        if (state.selectedId && !M.findNode(state.roots, state.selectedId)) {
+            state.selectedId = state.roots[0]?.id || null;
+        }
+        if (state.selectedId) state.selectedIds.add(state.selectedId);
         renderAll();
         toast('Повторено');
     }
@@ -246,14 +254,14 @@
             viewportW: state.viewportW,
             viewportH: state.viewportH,
             mode: state.mode === 'preview' ? 'preview' : 'editor',
-            selectedIds: state.selectedId ? [state.selectedId] : [],
+            selectedIds: state.selectedIds.size ? [...state.selectedIds] : (state.selectedId ? [state.selectedId] : []),
             hoveredId: state.hoveredId,
             closedNames: state.closedInPreview,
             previewActiveTabs: state.previewActiveTabs,
             customImages: state.customImages,
             countdownTimers: state.countdownTimers,
             onSelectNode: (id, ev) => {
-                selectNode(id);
+                selectNode(id, ev?.shiftKey === true);
                 startNodeDrag(id, ev);
             },
             onDoubleClickNode: (id) => {
@@ -368,12 +376,24 @@
         }
     }
 
-    function selectNode(id) {
+    function selectNode(id, additive = false) {
+        if (additive) {
+            if (state.selectedIds.has(id)) state.selectedIds.delete(id);
+            else state.selectedIds.add(id);
+            if (!state.selectedIds.size) state.selectedIds.add(id);
+        } else {
+            state.selectedIds = new Set([id]);
+        }
         state.selectedId = id;
         renderLayersTree();
         renderCanvasStage();
         renderInspector();
         renderQuickCode();
+    }
+
+    function setSelection(id) {
+        state.selectedId = id;
+        state.selectedIds = id ? new Set([id]) : new Set();
     }
 
     // ── Dragging & Resizing on Canvas ──
@@ -389,10 +409,21 @@
         const pBox = getParentCanvasBox(id);
         const relBox = M.rectToPixels(node.rect, pBox.w, pBox.h);
 
+        // Capture the rest of the multi-selection for group move.
+        const group = [];
+        for (const n of selectedNodes()) {
+            if (n.id === node.id || n.locked) continue;
+            const p = M.findParent(state.roots, n.id);
+            if (p?.layoutGroup?.enabled && !(n.modifiers?.layoutElement?.enabled && n.modifiers.layoutElement.ignoreLayout)) continue;
+            const pb = getParentCanvasBox(n.id);
+            group.push({ node: n, pBox: pb, origBox: M.rectToPixels(n.rect, pb.w, pb.h) });
+        }
+
         dragSession = {
             type: 'move',
             node,
             pBox,
+            group,
             startMouseX: ev.clientX,
             startMouseY: ev.clientY,
             origBox: { ...relBox },
@@ -438,6 +469,7 @@
         }
         if (ev.button === 0 && (ev.target === el.canvasViewport || ev.target === el.rustFrame || ev.target === el.cuiStage)) {
             state.selectedId = null;
+            state.selectedIds.clear();
             renderLayersTree();
             renderCanvasStage();
             renderInspector();
@@ -529,6 +561,16 @@
             const offs = M.pixelsToOffsets(newBox, node.rect.anchorMin, node.rect.anchorMax, pBox.w, pBox.h);
             node.rect.offsetMin = offs.offsetMin;
             node.rect.offsetMax = offs.offsetMax;
+
+            // Move the rest of the multi-selection by the same pixel delta.
+            const snapDx = newBox.x - origBox.x;
+            const snapDy = newBox.y - origBox.y;
+            for (const g of dragSession.group || []) {
+                const gBox = { x: g.origBox.x + snapDx, y: g.origBox.y + snapDy, w: g.origBox.w, h: g.origBox.h };
+                const gOffs = M.pixelsToOffsets(gBox, g.node.rect.anchorMin, g.node.rect.anchorMax, g.pBox.w, g.pBox.h);
+                g.node.rect.offsetMin = gOffs.offsetMin;
+                g.node.rect.offsetMax = gOffs.offsetMax;
+            }
         } else if (dragSession.type === 'resize') {
             const h = dragSession.handle;
             let { x, y, w, h: bh } = origBox;
@@ -622,7 +664,7 @@
             }
             const info = state.analysis?.byNodeId?.get(node.id);
             const row = document.createElement('div');
-            row.className = 'layer-item' + (state.selectedId === node.id ? ' selected' : '') + (node.visible === false ? ' is-hidden-node' : '');
+            row.className = 'layer-item' + ((state.selectedIds.has(node.id) || state.selectedId === node.id) ? ' selected' : '') + (node.visible === false ? ' is-hidden-node' : '');
             row.style.paddingLeft = `${8 + depth * 14}px`;
             row.draggable = true;
 
@@ -705,7 +747,7 @@
             state.roots.push(newNode);
         }
 
-        state.selectedId = newNode.id;
+        setSelection(newNode.id);
         renderAll();
         toast(`Добавлен элемент: ${newNode.name}`);
         return newNode;
@@ -752,7 +794,7 @@
         if (parentNode) parentNode.children.push(newNode);
         else state.roots.push(newNode);
 
-        state.selectedId = newNode.id;
+        setSelection(newNode.id);
         renderAll();
         toast(`Добавлен элемент: ${newNode.name}`);
     }
@@ -883,7 +925,7 @@
                 }
             });
             sel.children.unshift(bg);
-            state.selectedId = bg.id;
+            setSelection(bg.id);
             renderAll();
             toast(`Фото "${ci.key}" добавлено фоном в ${sel.name}`);
             return;
@@ -2018,6 +2060,7 @@
             el.inpChatCmd.value = result.chatCommand;
         }
         state.selectedId = roots[0]?.id || null;
+        state.selectedIds = roots[0] ? new Set([roots[0].id]) : new Set();
         closeModal();
         setMode('editor');
         renderAll();
@@ -2290,28 +2333,41 @@
         });
     }
 
+    function selectedNodes() {
+        const ids = state.selectedIds.size ? [...state.selectedIds] : (state.selectedId ? [state.selectedId] : []);
+        return ids.map(id => M.findNode(state.roots, id)).filter(Boolean);
+    }
+
     function duplicateSelected() {
-        if (!state.selectedId) return;
-        const node = M.findNode(state.roots, state.selectedId);
-        if (!node) return;
+        const nodes = selectedNodes();
+        if (!nodes.length) return;
         pushHistory();
-        const copy = M.cloneNode(node, true);
-        copy.name = `${node.name}_copy`;
-        const parent = M.findParent(state.roots, state.selectedId);
-        const list = parent ? parent.children : state.roots;
-        list.push(copy);
-        state.selectedId = copy.id;
+        const copies = [];
+        for (const node of nodes) {
+            const copy = M.cloneNode(node, true);
+            copy.name = `${node.name}_copy`;
+            const parent = M.findParent(state.roots, node.id);
+            const list = parent ? parent.children : state.roots;
+            list.push(copy);
+            copies.push(copy);
+        }
+        if (copies.length === 1) {
+            state.selectedId = copies[0].id;
+            state.selectedIds = new Set([copies[0].id]);
+        }
         renderAll();
-        toast('Слой дублирован');
+        toast(nodes.length > 1 ? `Слоёв дублировано: ${nodes.length}` : 'Слой дублирован');
     }
 
     function deleteSelected() {
-        if (!state.selectedId) return;
+        const nodes = selectedNodes();
+        if (!nodes.length) return;
         pushHistory();
-        M.removeNode(state.roots, state.selectedId);
+        for (const node of nodes) M.removeNode(state.roots, node.id);
+        state.selectedIds.clear();
         state.selectedId = state.roots[0]?.id || null;
         renderAll();
-        toast('Слой удалён');
+        toast(nodes.length > 1 ? `Слоёв удалено: ${nodes.length}` : 'Слой удалён');
     }
 
     // Align the selected element to its parent's edges/centre (top-down pixel space).
@@ -2362,6 +2418,7 @@
         wrapper.children.push(target);
         list[idx] = wrapper;
         state.selectedId = wrapper.id;
+        state.selectedIds = new Set([wrapper.id]);
         renderAll();
         toast('Слой обёрнут в контейнер Panel');
     }
@@ -2537,7 +2594,7 @@
             const sel = state.selectedId ? M.findNode(state.roots, state.selectedId) : null;
             if (sel && ['panel', 'scrollview', 'hlayout', 'vlayout', 'gridlayout'].includes(sel.kind)) sel.children.push(copy);
             else state.roots.push(copy);
-            state.selectedId = copy.id;
+            setSelection(copy.id);
             renderAll();
         }
         else if (ev.key === 'Delete' && state.selectedId && state.mode === 'editor') {
@@ -2637,7 +2694,7 @@
         pushHistory();
         const p = M.createNode('panel', { name: `Panel_${state.roots.length + 1}`, layer: 'Overlay', cursorEnabled: true });
         state.roots.push(p);
-        state.selectedId = p.id;
+        setSelection(p.id);
         renderAll();
     });
 
@@ -2892,7 +2949,7 @@
         for (const { node } of M.flattenNodes(state.roots)) {
             commands.push({
                 group: 'Слои', label: node.name, hint: '', kind: node.kind,
-                run: () => { state.selectedId = node.id; setMode('editor'); renderAll(); }
+                run: () => { setSelection(node.id); setMode('editor'); renderAll(); }
             });
         }
 
@@ -2900,7 +2957,7 @@
             for (const t of M.getTemplateCatalog()) {
                 commands.push({
                     group: 'Шаблоны', label: t.title, hint: '', kind: 'template',
-                    run: () => { pushHistory(); state.roots = M.createTemplate(t.key); state.selectedId = state.roots[0]?.id || null; renderAll(); toast('Шаблон загружен'); }
+                    run: () => { pushHistory(); state.roots = M.createTemplate(t.key); setSelection(state.roots[0]?.id || null); renderAll(); toast('Шаблон загружен'); }
                 });
             }
         }
@@ -2974,6 +3031,7 @@
 
     // ── Boot ──
     state.selectedId = state.roots[0]?.id || null;
+    state.selectedIds = state.selectedId ? new Set([state.selectedId]) : new Set();
     renderItemsBrowser(true);
     renderPhotosBrowser();
     loadImageLibrarySource().catch(() => {});
