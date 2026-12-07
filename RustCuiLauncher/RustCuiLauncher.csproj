@@ -23,4 +23,12 @@
     <Resource Include="Icon.ico" />
   </ItemGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2592.51" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="wwwroot\launcher.html" />
+  </ItemGroup>
+
 </Project>

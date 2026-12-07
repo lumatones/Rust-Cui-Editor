@@ -1,0 +1,17 @@
+<Window x:Class="RustCuiLauncher.LauncherWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        Title="Rust CUI Studio — Лаунчер"
+        Width="1120" Height="780"
+        MinWidth="840" MinHeight="620"
+        WindowStartupLocation="CenterScreen"
+        Icon="Icon.ico"
+        Background="#0B0C0F">
+    <Grid>
+        <wv2:WebView2 x:Name="WebView"/>
+        <TextBlock x:Name="Fallback" Text="" Visibility="Collapsed"
+                   Foreground="#E7EAEE" VerticalAlignment="Center" HorizontalAlignment="Center"
+                   TextWrapping="Wrap" MaxWidth="460" FontSize="13"/>
+    </Grid>
+</Window>
