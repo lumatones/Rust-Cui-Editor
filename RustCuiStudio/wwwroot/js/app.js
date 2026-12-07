@@ -726,7 +726,6 @@
     function renderLayersTree() {
         const query = (el.inpLayerSearch.value || '').trim().toLowerCase();
         const flat = M.flattenNodes(state.roots);
-        el.layersTree.innerHTML = '';
         el.lblLayerCount.textContent = `${flat.length} слоёв`;
 
         const warns = state.analysis?.warnings?.length || 0;
@@ -737,106 +736,154 @@
             el.lblWarnBadge.classList.add('hidden');
         }
 
+        // Incremental reconciliation: reuse rows keyed by node id instead of a full
+        // innerHTML teardown, so big trees re-render without re-creating every node.
+        const existing = new Map();
+        for (const row of el.layersTree.querySelectorAll('.layer-item')) {
+            if (row.dataset.nodeId) existing.set(row.dataset.nodeId, row);
+        }
+
+        const seen = new Set();
+        const ordered = [];
         for (const { node, depth } of flat) {
             if (query && !node.name.toLowerCase().includes(query) && !node.kind.toLowerCase().includes(query)) {
                 continue;
             }
             const info = state.analysis?.byNodeId?.get(node.id);
-            const row = document.createElement('div');
+            let row = existing.get(node.id);
+            if (!row) {
+                row = document.createElement('div');
+                row.draggable = true;
+                row.dataset.nodeId = node.id;
+            }
+            seen.add(node.id);
+
             row.className = 'layer-item' + ((state.selectedIds.has(node.id) || state.selectedId === node.id) ? ' selected' : '') + (node.visible === false ? ' is-hidden-node' : '');
             row.style.paddingLeft = `${8 + depth * 14}px`;
-            row.draggable = true;
-
             row.innerHTML = `
                 <span class="layer-badge ${info?.badgeClass || 'badge-panel'}">${info?.badge || node.kind}</span>
                 <span class="layer-name" title="${node.name}">${node.name}</span>
                 <button class="layer-act" data-act="vis" title="Показать / скрыть">${window.CuiIcons.svg(node.visible === false ? 'eyeOff' : 'eye')}</button>
                 <button class="layer-act" data-act="lock" title="Блокировка">${window.CuiIcons.svg(node.locked ? 'lock' : 'unlock')}</button>
             `;
-
-            row.addEventListener('click', (ev) => {
-                const actBtn = ev.target.closest?.('[data-act]');
-                const act = actBtn?.dataset?.act;
-                if (act === 'vis') {
-                    pushHistory();
-                    node.visible = node.visible === false ? true : false;
-                    renderAll();
-                    return;
-                }
-                if (act === 'lock') {
-                    node.locked = !node.locked;
-                    renderLayersTree();
-                    return;
-                }
-                selectNode(node.id);
-            });
-
-            row.addEventListener('contextmenu', (ev) => {
-                ev.preventDefault();
-                selectNode(node.id);
-                openContextMenu(ev.clientX, ev.clientY, node.id);
-            });
-
-            // Drag & drop: reorder (top/bottom third) or reparent (middle third).
-            row.addEventListener('dragstart', (ev) => {
-                draggedLayerId = node.id;
-                ev.dataTransfer.effectAllowed = 'move';
-                try { ev.dataTransfer.setData('text/plain', node.id); } catch {}
-            });
-            row.addEventListener('dragend', () => {
-                draggedLayerId = null;
-                el.layersTree.querySelectorAll('.drag-over').forEach(r => r.classList.remove('drag-over'));
-            });
-            row.addEventListener('dragover', (ev) => {
-                if (!draggedLayerId || draggedLayerId === node.id) return;
-                ev.preventDefault();
-                ev.dataTransfer.dropEffect = 'move';
-                const rect = row.getBoundingClientRect();
-                const ratio = (ev.clientY - rect.top) / rect.height;
-                row._dropPos = ratio < 0.33 ? 'before' : ratio > 0.66 ? 'after' : 'into';
-                row.classList.remove('drag-over-before', 'drag-over-after', 'drag-over');
-                if (row._dropPos === 'into') row.classList.add('drag-over');
-                else row.classList.add(row._dropPos === 'before' ? 'drag-over-before' : 'drag-over-after');
-            });
-            row.addEventListener('dragleave', () => {
-                row.classList.remove('drag-over', 'drag-over-before', 'drag-over-after');
-            });
-            row.addEventListener('drop', (ev) => {
-                ev.preventDefault();
-                row.classList.remove('drag-over', 'drag-over-before', 'drag-over-after');
-                if (!draggedLayerId || draggedLayerId === node.id) return;
-                const dragged = M.findNode(state.roots, draggedLayerId);
-                if (!dragged) return;
-                const pos = row._dropPos || 'into';
-                const draggedParent = M.findParent(state.roots, draggedLayerId);
-                const targetParent = M.findParent(state.roots, node.id);
-
-                pushHistory();
-                M.removeNode(state.roots, draggedLayerId);
-
-                if (pos === 'into') {
-                    if (M.findNode(dragged.children || [], node.id)) { // cycle guard
-                        // undo the removal by re-adding to its old parent
-                        (draggedParent ? draggedParent.children : state.roots).push(dragged);
-                    } else {
-                        node.children.push(dragged);
-                        toast(`Слой "${dragged.name}" → внутри "${node.name}"`);
-                    }
-                } else {
-                    const targetList = targetParent ? targetParent.children : state.roots;
-                    let idx = targetList.indexOf(node);
-                    if (idx === -1) idx = targetList.length;
-                    if (pos === 'after') idx += 1;
-                    targetList.splice(idx, 0, dragged);
-                    toast(pos === 'before' ? `Слой "${dragged.name}" выше "${node.name}"` : `Слой "${dragged.name}" ниже "${node.name}"`);
-                }
-
-                draggedLayerId = null;
-                renderAll();
-            });
-
-            el.layersTree.appendChild(row);
+            ordered.push(row);
         }
+
+        // Drop rows for nodes that are no longer visible.
+        for (const row of el.layersTree.querySelectorAll('.layer-item')) {
+            if (!seen.has(row.dataset.nodeId)) row.remove();
+        }
+        // Restore document order after reorders / reparenting.
+        for (const row of ordered) el.layersTree.appendChild(row);
+    }
+
+    // Single delegated handler for the whole tree — no per-row listeners to re-attach.
+    function bindLayersTreeEvents() {
+        const rowOf = (ev) => ev.target.closest?.('.layer-item') || null;
+
+        el.layersTree.addEventListener('click', (ev) => {
+            const row = rowOf(ev);
+            if (!row) return;
+            const id = row.dataset.nodeId;
+            const node = id ? M.findNode(state.roots, id) : null;
+            const actBtn = ev.target.closest?.('[data-act]');
+            const act = actBtn?.dataset?.act;
+            if (act === 'vis' && node) {
+                pushHistory();
+                node.visible = node.visible === false ? true : false;
+                renderAll();
+                return;
+            }
+            if (act === 'lock' && node) {
+                node.locked = !node.locked;
+                renderLayersTree();
+                return;
+            }
+            if (node) selectNode(node.id);
+        });
+
+        el.layersTree.addEventListener('contextmenu', (ev) => {
+            const row = rowOf(ev);
+            if (!row) return;
+            const id = row.dataset.nodeId;
+            const node = id ? M.findNode(state.roots, id) : null;
+            if (!node) return;
+            ev.preventDefault();
+            selectNode(node.id);
+            openContextMenu(ev.clientX, ev.clientY, node.id);
+        });
+
+        el.layersTree.addEventListener('dragstart', (ev) => {
+            const row = rowOf(ev);
+            if (!row) return;
+            draggedLayerId = row.dataset.nodeId || null;
+            ev.dataTransfer.effectAllowed = 'move';
+            try { ev.dataTransfer.setData('text/plain', draggedLayerId || ''); } catch {}
+        });
+
+        el.layersTree.addEventListener('dragend', () => {
+            draggedLayerId = null;
+            el.layersTree.querySelectorAll('.drag-over, .drag-over-before, .drag-over-after')
+                .forEach(r => r.classList.remove('drag-over', 'drag-over-before', 'drag-over-after'));
+        });
+
+        el.layersTree.addEventListener('dragover', (ev) => {
+            const row = rowOf(ev);
+            if (!row) return;
+            const id = row.dataset.nodeId;
+            if (!draggedLayerId || draggedLayerId === id) return;
+            ev.preventDefault();
+            ev.dataTransfer.dropEffect = 'move';
+            const rect = row.getBoundingClientRect();
+            const ratio = (ev.clientY - rect.top) / rect.height;
+            row._dropPos = ratio < 0.33 ? 'before' : ratio > 0.66 ? 'after' : 'into';
+            row.classList.remove('drag-over-before', 'drag-over-after', 'drag-over');
+            if (row._dropPos === 'into') row.classList.add('drag-over');
+            else row.classList.add(row._dropPos === 'before' ? 'drag-over-before' : 'drag-over-after');
+        });
+
+        el.layersTree.addEventListener('dragleave', (ev) => {
+            const row = rowOf(ev);
+            if (row) row.classList.remove('drag-over', 'drag-over-before', 'drag-over-after');
+        });
+
+        el.layersTree.addEventListener('drop', (ev) => {
+            const row = rowOf(ev);
+            if (!row) return;
+            ev.preventDefault();
+            const id = row.dataset.nodeId;
+            row.classList.remove('drag-over', 'drag-over-before', 'drag-over-after');
+            if (!draggedLayerId || draggedLayerId === id) return;
+            const dragged = M.findNode(state.roots, draggedLayerId);
+            const node = id ? M.findNode(state.roots, id) : null;
+            if (!dragged || !node) { draggedLayerId = null; return; }
+            const pos = row._dropPos || 'into';
+            const draggedParent = M.findParent(state.roots, draggedLayerId);
+            const targetParent = M.findParent(state.roots, id);
+
+            pushHistory();
+            M.removeNode(state.roots, draggedLayerId);
+
+            if (pos === 'into') {
+                if (M.findNode(dragged.children || [], id)) { // cycle guard
+                    // undo the removal by re-adding to its old parent
+                    (draggedParent ? draggedParent.children : state.roots).push(dragged);
+                } else {
+                    node.children.push(dragged);
+                    toast(`Слой "${dragged.name}" → внутри "${node.name}"`);
+                }
+            } else {
+                const targetList = targetParent ? targetParent.children : state.roots;
+                let idx = targetList.indexOf(node);
+                if (idx === -1) idx = targetList.length;
+                if (pos === 'after') idx += 1;
+                targetList.splice(idx, 0, dragged);
+                toast(pos === 'before' ? `Слой "${dragged.name}" выше "${node.name}"` : `Слой "${dragged.name}" ниже "${node.name}"`);
+            }
+
+            draggedLayerId = null;
+            renderAll();
+        });
     }
 
     // ── Add Element Helper ──
@@ -3049,6 +3096,7 @@
     el.chkAnchors.addEventListener('change', () => { state.showAnchors = el.chkAnchors.checked; updateSelectionGizmo(); });
 
     el.inpLayerSearch.addEventListener('input', renderLayersTree);
+    bindLayersTreeEvents();
     el.inpItemSearch.addEventListener('input', () => renderItemsBrowser(true));
     el.selItemCategory?.addEventListener('change', () => {
         state.itemCategory = el.selItemCategory.value;

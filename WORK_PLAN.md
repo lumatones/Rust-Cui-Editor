@@ -122,9 +122,10 @@
 - [ ] **Устранение глобального состояния в `cui-importer.js`:**
   - Убрать глобальные `CURRENT_SCOPE` и `allowUnknownApprox`, передавать `ImportContext` явно.
   - Вынести тяжёлый импорт/анализ в Web Worker (при сохранении совместимости с Node-тестами).
-- [ ] **Оптимизация `cui-renderer.js` и дерева слоёв:**
-  - Заменить `container.innerHTML = ''` в `renderTree` на инкрементальный diff по `node.id` или переиспользование DOM-узлов.
-  - Добавить виртуализацию для списка предметов (`rust-items.js`) и большого дерева слоёв.
+- [x] **Оптимизация `cui-renderer.js` и дерева слоёв:**
+  - [x] Дерево слоёв (`renderLayersTree`): инкрементальная сверка по `node.id` + делегирование событий (без `innerHTML = ''` и без per-row листенеров).
+  - [ ] Канвас `renderTree`: заменить полный rebuild на diff по `node.id` (сейчас есть fast-path `updateSelection`/`updateNodeRect` для selection/drag).
+  - [ ] Добавить виртуализацию для списка предметов (`rust-items.js`) и большого дерева слоёв.
 - [ ] **Golden-корпус и E2E-тесты (Playwright):**
   - Сформировать папку `RustCuiStudio/tests/fixtures/plugins/` из 10–15 реальных CUI-плагинов (разные стили: `CuiHelper`, `CuiBuilder`, хелперы, конфиги).
   - Написать snapshot-тесты импорта для этого корпуса.
