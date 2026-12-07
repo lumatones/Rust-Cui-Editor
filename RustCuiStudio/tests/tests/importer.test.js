@@ -687,3 +687,16 @@ test('golden corpus: VendorShop fixture imports with config-driven geometry and 
     assert.ok(names.includes('BuyAK'));
     assert.ok(names.includes('ShopTitle'));
 });
+
+test('golden corpus: CuiBuilder plugin imports in best-effort mode with a warning', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const { ROOT } = require('../helpers/load-window');
+    const src = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'plugins', 'Scoreboard.cs'), 'utf8');
+
+    const result = CuiImporter.importFromCSharp(src);
+    // Must not crash; a best-effort root (or empty) plus a partial-import warning.
+    assert.ok(Array.isArray(result.roots));
+    const warningText = (result.warnings || []).join(' ');
+    assert.match(warningText, /CuiBuilder/);
+});
