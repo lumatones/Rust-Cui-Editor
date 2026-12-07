@@ -5,10 +5,12 @@
   "scripts": {
     "test": "node --test tests/model.test.js tests/codegen.test.js tests/importer.test.js",
     "check": "tsc -p ../tsconfig.json",
+    "build:js": "esbuild bundle-entry.js --bundle --outfile=../wwwroot/dist/bundle.js --format=iife",
     "e2e": "playwright test"
   },
   "devDependencies": {
     "@playwright/test": "^1.47.0",
+    "esbuild": "^0.28.2",
     "typescript": "^5.5.4"
   }
 }

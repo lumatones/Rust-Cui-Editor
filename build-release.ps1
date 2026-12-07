@@ -44,6 +44,20 @@ if (-not $Notes) {
 }
 Write-Host "Building v$Version" -ForegroundColor DarkGray
 
+Write-Host "=== 0. Bundling editor JS (esbuild) ===" -ForegroundColor Cyan
+if (Test-Path "RustCuiStudio\tests\package.json") {
+    Push-Location "RustCuiStudio\tests"
+    try {
+        npm ci | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "npm ci failed" }
+        npm run build:js
+        if ($LASTEXITCODE -ne 0) { throw "esbuild bundle failed" }
+    }
+    finally {
+        Pop-Location
+    }
+}
+
 Write-Host "=== 1. Building RustCuiStudio v$Version ===" -ForegroundColor Cyan
 dotnet build "RustCuiStudio\RustCuiStudio.csproj" -c Release -p:Version=$Version
 if ($LASTEXITCODE -ne 0) { throw "RustCuiStudio build failed" }
