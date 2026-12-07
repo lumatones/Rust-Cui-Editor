@@ -25,6 +25,8 @@ public partial class App : Application
     private string? _openProjectPath;
     private string? _openProjectContent;
     private Process? _browserProcess;
+    private StudioWindow? _studioWindow;
+    private bool _fallbackTriggered;
     private const long MaxApiBodyBytes = 64L * 1024 * 1024;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -546,6 +548,28 @@ public partial class App : Application
 
     private void LaunchAppWindow(string url)
     {
+        // Prefer the embedded WebView2 window; fall back to an external Chromium app
+        // window if the WebView2 runtime is not installed.
+        var window = new StudioWindow(url);
+        _studioWindow = window;
+        window.WebView2Unavailable += () =>
+        {
+            _fallbackTriggered = true;
+            _studioWindow = null;
+            window.Close();
+            LaunchExternalBrowser(url);
+        };
+        window.Closed += (_, _) =>
+        {
+            if (_fallbackTriggered) return;
+            _ = Dispatcher.BeginInvoke(() => Shutdown(0));
+        };
+        window.Show();
+        StartHeartbeatMonitor();
+    }
+
+    private void LaunchExternalBrowser(string url)
+    {
         string? browserPath = FindChromiumAppBrowser();
         if (browserPath != null)
         {
@@ -569,7 +593,6 @@ public partial class App : Application
                 Task.Run(async () =>
                 {
                     await proc.WaitForExitAsync();
-                    // Give a brief grace period in case Chromium handed off to an existing profile window
                     await Task.Delay(1500);
                     if (!_hasClientConnected || (DateTime.UtcNow - _lastHeartbeat).TotalSeconds > 3.5)
                     {
@@ -577,7 +600,6 @@ public partial class App : Application
                         return;
                     }
 
-                    // Otherwise monitor client heartbeats until all windows close
                     while (!_cts!.IsCancellationRequested)
                     {
                         await Task.Delay(1500);
@@ -592,8 +614,13 @@ public partial class App : Application
             }
         }
 
-        // Fallback: open in default browser and monitor heartbeat
+        // Last resort: default browser.
         Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        StartHeartbeatMonitor();
+    }
+
+    private void StartHeartbeatMonitor()
+    {
         Task.Run(async () =>
         {
             await Task.Delay(10000);
@@ -777,6 +804,12 @@ public partial class App : Application
         {
             StudioLog.Write("Close browser window failed: " + ex.Message);
         }
+
+        // Close the embedded WebView2 window (if it is the active surface).
+        _ = Dispatcher.BeginInvoke(() =>
+        {
+            try { _studioWindow?.Close(); } catch { }
+        });
     }
 
     protected override void OnExit(ExitEventArgs e)
