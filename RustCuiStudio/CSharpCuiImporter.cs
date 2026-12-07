@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -79,6 +81,8 @@ public static class CSharpCuiImporter
         var root = tree.GetRoot();
 
         var fieldConstants = BuildFieldConstants(root);
+        var configScope = BuildConfigScope(root);
+        foreach (var (k, v) in configScope) fieldConstants[k] = v;
 
         var elements = new List<Dictionary<string, object?>>();
         var warnings = new List<string>();
@@ -151,6 +155,101 @@ public static class CSharpCuiImporter
             }
         }
         return scope;
+    }
+
+    /// <summary>
+    /// Builds the plugin's Configuration object graph (nested classes + field
+    /// initializers + constructor assignments) and exposes it as `_config`/`config`.
+    /// </summary>
+    private static Dictionary<string, object?> BuildConfigScope(SyntaxNode root)
+    {
+        var classMap = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+        foreach (var cls in root.DescendantNodes().OfType<ClassDeclarationSyntax>())
+        {
+            var name = cls.Identifier.ValueText;
+            if (classMap.ContainsKey(name)) continue;
+            var fields = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var field in cls.Members.OfType<FieldDeclarationSyntax>())
+            {
+                foreach (var v in field.Declaration.Variables)
+                    if (v.Initializer != null) fields[v.Identifier.ValueText] = v.Initializer.Value.ToString();
+            }
+            foreach (var ctor in cls.Members.OfType<ConstructorDeclarationSyntax>())
+            {
+                if (ctor.Body == null) continue;
+                foreach (var stmt in ctor.Body.Statements)
+                {
+                    if (stmt is ExpressionStatementSyntax es
+                        && es.Expression is AssignmentExpressionSyntax a
+                        && a.Left is IdentifierNameSyntax lhs)
+                        fields[lhs.Identifier.ValueText] = a.Right.ToString();
+                }
+            }
+            classMap[name] = fields;
+        }
+
+        var cache = new Dictionary<string, Dictionary<string, object?>>(StringComparer.Ordinal);
+        Dictionary<string, object?> ResolveClass(string name, int depth)
+        {
+            if (cache.TryGetValue(name, out var cached)) return cached;
+            var obj = new Dictionary<string, object?>(StringComparer.Ordinal);
+            cache[name] = obj;
+            if (depth < 8 && classMap.TryGetValue(name, out var fields))
+            {
+                foreach (var (field, raw) in fields)
+                {
+                    var val = ResolveValue(raw, depth + 1);
+                    if (val != null) obj[field] = val;
+                }
+            }
+            return obj;
+        }
+        object? ResolveValue(string raw, int depth)
+        {
+            var text = raw.Trim();
+            var newMatch = Regex.Match(text, @"^new\s+([A-Za-z_]\w*)");
+            if (newMatch.Success) return ResolveClass(newMatch.Groups[1].Value, depth);
+            return EvalRawLiteral(text);
+        }
+
+        // Prefer the type of the `_config`/`config` field, else the Oxide convention "Configuration".
+        string configClass = "Configuration";
+        foreach (var field in root.DescendantNodes().OfType<FieldDeclarationSyntax>())
+        {
+            foreach (var v in field.Declaration.Variables)
+            {
+                if (v.Identifier.ValueText is "_config" or "config")
+                {
+                    configClass = field.Declaration.Type.ToString();
+                    break;
+                }
+            }
+        }
+
+        var configObj = ResolveClass(configClass, 0);
+        return new Dictionary<string, object?>(StringComparer.Ordinal)
+        {
+            ["_config"] = configObj,
+            ["config"] = configObj
+        };
+    }
+
+    private static object? EvalRawLiteral(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return null;
+        var trimmed = text.Trim();
+        if (trimmed.StartsWith("@\"", StringComparison.Ordinal))
+            return trimmed.Length >= 3 ? trimmed[2..].TrimEnd('"').Replace("\"\"", "\"") : "";
+        if (trimmed.StartsWith("\"", StringComparison.Ordinal))
+        {
+            var m = Regex.Match(trimmed, "^\"(.*)\"$", RegexOptions.Singleline);
+            return m.Success ? m.Groups[1].Value : null;
+        }
+        if (trimmed.EndsWith("f", StringComparison.Ordinal)) trimmed = trimmed[..^1];
+        if (double.TryParse(trimmed, NumberStyles.Float, CultureInfo.InvariantCulture, out var num)) return num;
+        if (trimmed == "true") return true;
+        if (trimmed == "false") return false;
+        return null;
     }
 
     private static Dictionary<string, object?>? ExtractElement(ObjectCreationExpressionSyntax creation, Dictionary<string, object?> scope)
@@ -272,19 +371,46 @@ public static class CSharpCuiImporter
                 return lit.Token.Value;
             case IdentifierNameSyntax idn:
                 return scope.TryGetValue(idn.Identifier.ValueText, out var v) ? v : null;
-            case MemberAccessExpressionSyntax member when member.Name is IdentifierNameSyntax:
-                // Enum-like (TextAnchor.MiddleCenter) or object member (config.color).
-                if (member.Expression is IdentifierNameSyntax baseIdn
-                    && scope.TryGetValue(baseIdn.Identifier.ValueText, out var baseObj)
-                    && baseObj is IReadOnlyDictionary<string, object?> obj)
-                    return obj.TryGetValue(member.Name.Identifier.ValueText, out var mv) ? mv : null;
-                return member.Name.Identifier.ValueText;
+            case MemberAccessExpressionSyntax:
+                return ResolveMemberChain(expr, scope);
             case InvocationExpressionSyntax inv when inv.Expression is IdentifierNameSyntax invId
                 && invId.Identifier.ValueText is "ToString" or "nameof":
                 return null;
             default:
                 return null;
         }
+    }
+
+    /// <summary>
+    /// Resolves a member-access chain like `_config.Ui.MainPanel.Width` by walking the
+    /// object graph. Single-level accesses on unknown bases fall back to the last
+    /// segment (enum-like, e.g. TextAnchor.MiddleCenter → "MiddleCenter").
+    /// </summary>
+    private static object? ResolveMemberChain(ExpressionSyntax expr, Dictionary<string, object?> scope)
+    {
+        var parts = new List<string>();
+        ExpressionSyntax? cur = expr;
+        while (cur is MemberAccessExpressionSyntax m)
+        {
+            parts.Insert(0, m.Name.Identifier.ValueText);
+            cur = m.Expression;
+        }
+
+        if (cur is not IdentifierNameSyntax baseIdn)
+            return null;
+
+        if (!scope.TryGetValue(baseIdn.Identifier.ValueText, out var baseVal))
+            return parts.Count == 1 ? parts[0] : null;
+
+        object? current = baseVal;
+        foreach (var part in parts)
+        {
+            if (current is IReadOnlyDictionary<string, object?> dict && dict.TryGetValue(part, out var v))
+                current = v;
+            else
+                return null;
+        }
+        return current;
     }
 
     private static string ExtractAttributeValue(SyntaxNode root, string attrName)

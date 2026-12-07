@@ -113,6 +113,49 @@ public class CSharpCuiImporterTests
     }
 
     [Fact]
+    public void Import_resolves_config_object_member_chains()
+    {
+        const string src = """
+            class Demo {
+                private Configuration _config;
+
+                class Configuration {
+                    public UiSettings Ui = new UiSettings();
+
+                    class UiSettings {
+                        public PanelSettings Main = new PanelSettings();
+
+                        class PanelSettings {
+                            public PanelSettings() { Width = 800f; Height = 450f; Background = "0.12 0.13 0.15 0.96"; }
+                            public float Width;
+                            public float Height;
+                            public string Background;
+                        }
+                    }
+                }
+
+                void Draw() {
+                    var c = new CuiElementContainer();
+                    c.Add(new CuiPanel {
+                        Image = { Color = _config.Ui.Main.Background },
+                        RectTransform = { AnchorMin = "0.5 0.5", AnchorMax = "0.5 0.5", OffsetMin = "-100 -100", OffsetMax = "100 100" }
+                    }, "Overlay", "Main");
+                }
+            }
+            """;
+
+        var json = CSharpCuiImporter.Import(src);
+        using var doc = JsonDocument.Parse(json);
+        var elements = doc.RootElement.GetProperty("elements");
+        Assert.Equal(1, elements.GetArrayLength());
+        var el = elements[0];
+        Assert.Equal("Main", el.GetProperty("name").GetString());
+        var img = el.GetProperty("components").EnumerateArray()
+            .First(c => c.GetProperty("type").GetString() == "UnityEngine.UI.Image");
+        Assert.Equal("0.12 0.13 0.15 0.96", img.GetProperty("color").GetString());
+    }
+
+    [Fact]
     public void Import_extracts_plugin_name_and_command()
     {
         const string src = """
