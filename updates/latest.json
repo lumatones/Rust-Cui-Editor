@@ -1,12 +1,12 @@
 {
-    "appSha256":  "da1ae9fab90fcfdc4e48074fb08186e90df282d6d046025f7c4a523e9320cf16",
-    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.3.1.zip",
-    "launcherDownloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
-    "size":  21699360,
-    "version":  "1.3.1",
-    "notes":  "Rust CUI Studio v1.3.1 — срочное исправление.\n\n- Исправлен критический сбой запуска студии: Icon.ico не был встроен как WPF-ресурс, из-за чего окно падало при старте (TypeConverterMarkupExtension / ресурс icon.ico не найден).\n- Теперь StudioWindow загружается корректно (встроенный WebView2 с кастомным тайтлбаром).\n- Инкрементальный рендер дерева слоёв (S2): повторное использование DOM-узлов по node.id + делегирование событий.",
-    "assetName":  "RustCuiStudio-Portable-v1.3.1.zip",
-    "updatedAt":  "2026-12-07T15:05:44.0661387Z",
-    "zipSha256":  "e1194885479020288ad591c5776301a67d67170d8f66b890067684e74b7f39a4",
-    "launcherSha256":  "898e97fb02c2b41d80f86afcd47ad0e210d7b4e7a5577d959c9d52fcfffa127a"
+  "zipSha256": "24659e4847c857ce12d66b0462053070d7310b5b6777377cfcf7543dc5a0ba6b",
+  "launcherDownloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
+  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.3.1.zip",
+  "assetName": "RustCuiStudio-Portable-v1.3.1.zip",
+  "version": "1.3.1",
+  "launcherSha256": "e8cbd2ab5ff76620609d85a4192067424a59b7e428eddab8400ba7b436c02bda",
+  "size": 22610801,
+  "updatedAt": "2026-12-07T15:46:55.1364825Z",
+  "appSha256": "a7d3a57bca55597016510140fbc3e79c8e0413d4a6605e26f34c9b592e629d8d",
+  "notes": "Rust CUI Studio v1.3.1 — срочное исправление.\n\n- Исправлен критический сбой запуска студии: Icon.ico не был встроен как WPF-ресурс, из-за чего окно падало при старте (TypeConverterMarkupExtension / ресурс icon.ico не найден).\n- Теперь StudioWindow загружается корректно (встроенный WebView2 с кастомным тайтлбаром).\n- Инкрементальный рендер дерева слоёв (S2): повторное использование DOM-узлов по node.id + делегирование событий."
 }
