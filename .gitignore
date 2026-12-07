@@ -37,6 +37,7 @@ RustCuiStudio/obj/
 RustCuiStudio/dist/
 RustCuiStudio/.vs/
 RustCuiStudio/tests/node_modules/
+RustCuiStudio/tests/test-results/
 RustCuiStudio.Tests/bin/
 RustCuiStudio.Tests/obj/
 RustCuiLauncher/bin/
