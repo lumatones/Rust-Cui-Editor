@@ -201,6 +201,37 @@ public class CSharpCuiImporterTests
     }
 
     [Fact]
+    public void Import_unrolls_numeric_for_loops()
+    {
+        const string src = """
+            class Demo {
+                void Draw() {
+                    var c = new CuiElementContainer();
+                    for (int i = 0; i < 3; i++) {
+                        c.Add(new CuiPanel {
+                            Image = { Color = "0 0 0 0" },
+                            RectTransform = { AnchorMin = "0 0", AnchorMax = "0 0", OffsetMin = $"0 {i * 50}", OffsetMax = $"100 {i * 50 + 40}" }
+                        }, "Overlay", $"Item_{i}");
+                    }
+                }
+            }
+            """;
+
+        var json = CSharpCuiImporter.Import(src);
+        using var doc = JsonDocument.Parse(json);
+        var elements = doc.RootElement.GetProperty("elements");
+        Assert.Equal(3, elements.GetArrayLength());
+
+        var names = elements.EnumerateArray().Select(e => e.GetProperty("name").GetString()).ToArray();
+        Assert.Equal(new[] { "Item_0", "Item_1", "Item_2" }, names);
+
+        var firstOffset = elements[0].GetProperty("components").EnumerateArray()
+            .First(c => c.GetProperty("type").GetString() == "RectTransform")
+            .GetProperty("offsetmin").GetString();
+        Assert.Equal("0 0", firstOffset);
+    }
+
+    [Fact]
     public void Import_extracts_plugin_name_and_command()
     {
         const string src = """

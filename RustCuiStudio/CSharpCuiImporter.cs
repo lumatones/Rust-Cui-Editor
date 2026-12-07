@@ -89,6 +89,7 @@ public static class CSharpCuiImporter
 
         foreach (var creation in root.DescendantNodes().OfType<ObjectCreationExpressionSyntax>())
         {
+            if (IsInsideLoop(creation)) continue;
             if (creation.Type is not IdentifierNameSyntax idn || !CuiTypes.Contains(idn.Identifier.ValueText))
                 continue;
 
@@ -96,6 +97,32 @@ public static class CSharpCuiImporter
             var scope = BuildLocalScope(method, fieldConstants);
             var el = ExtractElement(creation, scope);
             if (el != null) elements.Add(el);
+        }
+
+        // Unroll simple numeric `for` loops that build CUI elements (e.g. shop item lists).
+        foreach (var loop in root.DescendantNodes().OfType<ForStatementSyntax>())
+        {
+            var method = loop.Ancestors().OfType<MethodDeclarationSyntax>().FirstOrDefault();
+            var scope = BuildLocalScope(method, fieldConstants);
+            var bounds = ResolveForBounds(loop, scope);
+            if (bounds is null) continue;
+
+            var (varName, start, end, step, inclusive) = bounds.Value;
+            var creations = loop.DescendantNodes().OfType<ObjectCreationExpressionSyntax>()
+                .Where(c => c.Ancestors().OfType<ForStatementSyntax>().FirstOrDefault() == loop)
+                .ToList();
+
+            for (double v = start; inclusive ? v <= end : v < end; v += step)
+            {
+                var iterScope = new Dictionary<string, object?>(scope) { [varName] = v };
+                foreach (var creation in creations)
+                {
+                    if (creation.Type is not IdentifierNameSyntax cidn || !CuiTypes.Contains(cidn.Identifier.ValueText))
+                        continue;
+                    var el = ExtractElement(creation, iterScope);
+                    if (el != null) elements.Add(el);
+                }
+            }
         }
 
         string pluginName = ExtractAttributeValue(root, "Info");
@@ -548,6 +575,45 @@ public static class CSharpCuiImporter
             }
         }
         return null;
+    }
+
+    private static bool IsInsideLoop(SyntaxNode node) =>
+        node.Ancestors().Any(a => a is ForStatementSyntax or ForEachStatementSyntax);
+
+    /// <summary>
+    /// Resolves a simple numeric `for` loop into (varName, start, end, step, inclusive).
+    /// Supports `for (int i = start; i &lt; end; i++)`, `&lt;=` and `i += step`.
+    /// </summary>
+    private static (string name, double start, double end, double step, bool inclusive)? ResolveForBounds(
+        ForStatementSyntax loop, Dictionary<string, object?> scope)
+    {
+        if (loop.Declaration?.Variables.Count != 1) return null;
+        var variable = loop.Declaration.Variables[0];
+        if (variable.Initializer?.Value == null) return null;
+        var name = variable.Identifier.ValueText;
+        double start = ToDouble(EvalLiteral(variable.Initializer.Value, scope));
+
+        if (loop.Condition is not BinaryExpressionSyntax cond) return null;
+        bool inclusive;
+        if (cond.OperatorToken.IsKind(SyntaxKind.LessThanToken)) inclusive = false;
+        else if (cond.OperatorToken.IsKind(SyntaxKind.LessThanEqualsToken)) inclusive = true;
+        else return null; // descending loops (i > n) are unsupported
+        double end = ToDouble(EvalLiteral(cond.Right, scope));
+
+        double step = 1;
+        if (loop.Incrementors.Count > 0)
+        {
+            var inc = loop.Incrementors[0];
+            if (inc is PostfixUnaryExpressionSyntax or PrefixUnaryExpressionSyntax)
+                step = 1;
+            else if (inc is AssignmentExpressionSyntax a && a.OperatorToken.IsKind(SyntaxKind.AddAssignmentExpression))
+                step = ToDouble(EvalLiteral(a.Right, scope));
+            else
+                return null;
+        }
+        if (step <= 0) return null;
+
+        return (name, start, end, step, inclusive);
     }
 
     private static string ExtractAttributeValue(SyntaxNode root, string attrName)
