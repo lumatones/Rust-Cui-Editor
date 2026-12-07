@@ -2020,6 +2020,7 @@
         if (state.codeFormat === 'json') return CG.generateJson(state.roots, true);
         if (state.codeFormat === 'rawcs') return CG.generateRawCSharp(state.roots, 0, { useImageLibrary: state.useImageLibrary, smartLoops: state.smartLoops });
         if (state.codeFormat === 'cuibuilder') return CG.generateCuiBuilder(state.roots, 0, { useImageLibrary: state.useImageLibrary });
+        if (state.codeFormat === 'carbon') return CG.generateCarbon(state.roots, { pluginName: state.pluginName, chatCommand: state.chatCommand });
         return CG.generateFullPlugin(state.roots, {
             pluginName: state.pluginName,
             chatCommand: state.chatCommand,

@@ -51,3 +51,17 @@ test('generateFullPlugin keeps the plugin name and chat command', () => {
     assert.match(code, /"shop"/);
     assert.match(code, /CuiHelper\.AddUi/);
 });
+
+test('generateCarbon emits a CarbonPlugin with LUI fluent calls', () => {
+    const code = CuiCodegen.generateCarbon(sampleRoots(), {
+        pluginName: 'TestPlugin',
+        chatCommand: 'shop'
+    });
+
+    assert.match(code, /class TestPlugin : CarbonPlugin/);
+    assert.match(code, /using CUI cui = new CUI\(CuiHandler\)/);
+    assert.match(code, /cui\.v2\.CreateParent\(CUI\.ClientPanels\./);
+    assert.match(code, /cui\.v2\.CreateButton\(/);
+    assert.match(code, /cui\.v2\.SendUi\(player\)/);
+    assert.match(code, /"shop"/);
+});

@@ -1159,10 +1159,120 @@ ${helperMethodsCode ? '\n' + helperMethodsCode + '\n' : ''}
 ` + '\n/* RUST_CUI_STUDIO_JSON\n' + generateJson(roots).replace(/\*\//g, '*\\/') + '\n*/\n';
     }
 
+    // ── Carbon LUI Export (Carbon.Components.LUI fluent API) ─────────
+    function generateCarbon(roots, options = {}) {
+        const pluginName = sanitizeIdentifier(options.pluginName || 'CustomMenuUI', 'CustomMenuUI');
+        const chatCmd = (options.chatCommand || 'menu').replace(/^\//, '').trim() || 'menu';
+        const num = (n) => { const v = Number(n); return (Number.isFinite(v) ? Math.round(v * 1000) / 1000 : 0).toString(); };
+        const v2 = (s, dx = 0, dy = 0) => {
+            if (!s || typeof s !== 'string') return [dx, dy];
+            const p = s.trim().split(/\s+/).map(Number);
+            return [Number.isFinite(p[0]) ? p[0] : dx, Number.isFinite(p[1]) ? p[1] : dy];
+        };
+
+        const lines = [];
+        const push = (indent, text) => lines.push('        '.repeat(indent) + text);
+
+        const pos = (n) => {
+            const [ax, ay] = v2(n.rect.anchorMin, 0, 0);
+            const [ax2, ay2] = v2(n.rect.anchorMax, 1, 1);
+            return `new LuiPosition(${num(ax)}, ${num(ay)}, ${num(ax2)}, ${num(ay2)})`;
+        };
+        const off = (n) => {
+            const [ox, oy] = v2(n.rect.offsetMin, 0, 0);
+            const [ox2, oy2] = v2(n.rect.offsetMax, 0, 0);
+            return `new LuiOffset(${num(ox)}, ${num(oy)}, ${num(ox2)}, ${num(oy2)})`;
+        };
+
+        function renderNode(node, parentName, indent, isRoot) {
+            const name = node.name;
+            const posExpr = pos(node);
+            const offExpr = off(node);
+            // Roots get an auto-generated name (their container already owns the name).
+            const nameArg = isRoot ? '' : ', ' + csStr(name);
+
+            if (isRoot) {
+                const layer = sanitizeIdentifier(node.layer || 'Overlay', 'Overlay');
+                push(indent, `cui.v2.CreateParent(CUI.ClientPanels.${layer}, new LuiPosition(0, 0, 1, 1), ${csStr(name)});`);
+                parentName = name;
+                indent += 1;
+            }
+
+            if (node.image?.enabled) {
+                const color = node.image.color || '1 1 1 1';
+                if (node.image.sprite) {
+                    push(indent, `cui.v2.CreateSprite(${csStr(parentName)}, ${posExpr}, ${offExpr}, ${csStr(node.image.sprite)}, ${csStr(color)}${nameArg});`);
+                } else {
+                    push(indent, `cui.v2.CreatePanel(${csStr(parentName)}, ${posExpr}, ${offExpr}, ${csStr(color)}${nameArg});`);
+                }
+            } else if (node.panel?.enabled && !isRoot) {
+                push(indent, `cui.v2.CreatePanel(${csStr(parentName)}, ${posExpr}, ${offExpr}, ${csStr(node.panel.color || '0 0 0 0')}, ${csStr(name)});`);
+            }
+
+            if (node.text?.enabled) {
+                push(indent, `cui.v2.CreateText(${csStr(parentName)}, ${posExpr}, ${offExpr}, ${Math.round(node.text.fontSize) || 14}, ${csStr(node.text.color || '1 1 1 1')}, ${csStr(node.text.text ?? '')}, TextAnchor.${node.text.align || 'MiddleCenter'}${nameArg});`);
+            }
+            if (node.button?.enabled) {
+                push(indent, `cui.v2.CreateButton(${csStr(parentName)}, ${posExpr}, ${offExpr}, ${csStr(node.button.command || '')}, ${csStr(node.button.color || '1 1 1 1')}, true${nameArg});`);
+            }
+            if (node.input?.enabled) {
+                push(indent, `cui.v2.CreateInput(${csStr(parentName)}, ${posExpr}, ${offExpr}, ${csStr(node.input.color || '1 1 1 1')}, ${csStr(node.input.text ?? '')}, ${Math.round(node.input.fontSize) || 14}, ${csStr(node.input.command || '')}, ${Math.round(node.input.charsLimit) || 0}, true, CUI.Handler.FontTypes.RobotoCondensedBold, TextAnchor.${node.input.align || 'MiddleCenter'}${nameArg});`);
+            }
+            if (node.itemIcon?.enabled) {
+                push(indent, `cui.v2.CreateItemIcon(${csStr(parentName)}, ${posExpr}, ${offExpr}, ${csStr(String(node.itemIcon.shortname || node.itemIcon.itemId || ''))}, ${Math.round(node.itemIcon.skinId) || 0}UL${nameArg});`);
+            }
+            if (node.rawImage?.enabled) {
+                if (node.rawImage.url) {
+                    push(indent, `cui.v2.CreateUrlImage(${csStr(parentName)}, ${posExpr}, ${offExpr}, ${csStr(node.rawImage.url)}, ${csStr(node.rawImage.color || '1 1 1 1')}${nameArg});`);
+                } else if (node.rawImage.imageLibKey) {
+                    push(indent, `cui.v2.CreateImageFromDb(${csStr(parentName)}, ${posExpr}, ${offExpr}, ${csStr(node.rawImage.imageLibKey)}, ${csStr(node.rawImage.color || '1 1 1 1')}${nameArg});`);
+                }
+            }
+            if (node.countdown?.enabled) {
+                push(indent, `cui.v2.CreateCountdown(${csStr(parentName)}, ${posExpr}, ${offExpr}, ${Math.round(node.countdown.fontSize) || 14}, ${csStr(node.countdown.color || '1 1 1 1')}, ${csStr(node.countdown.text ?? '')}, TextAnchor.${node.countdown.align || 'MiddleCenter'}, ${csFloat(node.countdown.startTime)}, ${csFloat(node.countdown.endTime)}, ${csFloat(node.countdown.step || 1)}, ${csFloat(node.countdown.interval || 1)}, ${node.countdown.command ? csStr(node.countdown.command) : 'null'}, true${nameArg});`);
+            }
+            if (node.scrollView?.enabled) {
+                const sv = node.scrollView;
+                push(indent, `cui.v2.CreateScrollView(${csStr(parentName)}, ${posExpr}, ${offExpr}, ${Boolean(sv.vertical)}, ${Boolean(sv.horizontal)}, ScrollRect.MovementType.${sv.movementType || 'Clamped'}, ${csFloat(sv.elasticity || 0)}, ${Boolean(sv.inertia)}, ${csFloat(sv.decelerationRate || 0)}, ${csFloat(sv.scrollSensitivity || 0)}, default, default${nameArg});`);
+            }
+
+            for (const child of (node.children || [])) renderNode(child, name, indent + 1, false);
+        }
+
+        for (const root of roots) renderNode(root, '', 1, true);
+
+        return `using System;
+using Oxide.Plugins;
+using Carbon.Components;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace Carbon.Plugins;
+
+[Info(${csStr(pluginName)}, "RustCuiStudio", "1.0.0")]
+[Description("Generated by Rust CUI Studio")]
+public class ${pluginName} : CarbonPlugin
+{
+    [ChatCommand(${csStr(chatCmd)})]
+    private void CmdOpenUI(BasePlayer player, string command, string[] args)
+    {
+        if (player == null || !player.IsConnected) return;
+
+        using CUI cui = new CUI(CuiHandler);
+
+${lines.join('\n')}
+
+        cui.v2.SendUi(player);
+    }
+}
+`;
+    }
+
     return {
         generateJson,
         generateRawCSharp,
         generateCuiBuilder,
-        generateFullPlugin
+        generateFullPlugin,
+        generateCarbon
     };
 })();
