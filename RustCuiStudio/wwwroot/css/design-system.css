@@ -400,6 +400,8 @@ input, textarea, select, pre, code { user-select: text; }
     border-color: rgba(212, 85, 63, 0.28);
 }
 .layer-item.drag-over { border-color: var(--success); background: rgba(76, 175, 99, 0.12); }
+.layer-item.drag-over-before { box-shadow: 0 -2px 0 0 var(--accent); }
+.layer-item.drag-over-after { box-shadow: 0 2px 0 0 var(--accent); }
 .layer-item.is-hidden-node { opacity: 0.45; }
 
 .layer-name {

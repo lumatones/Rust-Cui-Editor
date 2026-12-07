@@ -1,12 +1,14 @@
 {
   "name": "rust-cui-studio-tests",
   "private": true,
-  "description": "Node-based tests + TypeScript checkJs for the Rust CUI Studio browser modules",
+  "description": "Node tests, TypeScript checkJs and Playwright E2E for the Rust CUI Studio editor",
   "scripts": {
     "test": "node --test tests/model.test.js tests/codegen.test.js tests/importer.test.js",
-    "check": "tsc -p ../tsconfig.json"
+    "check": "tsc -p ../tsconfig.json",
+    "e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.47.0",
     "typescript": "^5.5.4"
   }
 }

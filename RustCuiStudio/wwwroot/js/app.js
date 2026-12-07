@@ -752,7 +752,8 @@
             `;
 
             row.addEventListener('click', (ev) => {
-                const act = ev.target.dataset?.act;
+                const actBtn = ev.target.closest?.('[data-act]');
+                const act = actBtn?.dataset?.act;
                 if (act === 'vis') {
                     pushHistory();
                     node.visible = node.visible === false ? true : false;
@@ -773,34 +774,62 @@
                 openContextMenu(ev.clientX, ev.clientY, node.id);
             });
 
-            // Drag & drop reparenting
+            // Drag & drop: reorder (top/bottom third) or reparent (middle third).
             row.addEventListener('dragstart', (ev) => {
                 draggedLayerId = node.id;
                 ev.dataTransfer.effectAllowed = 'move';
+                try { ev.dataTransfer.setData('text/plain', node.id); } catch {}
             });
             row.addEventListener('dragend', () => {
                 draggedLayerId = null;
                 el.layersTree.querySelectorAll('.drag-over').forEach(r => r.classList.remove('drag-over'));
             });
             row.addEventListener('dragover', (ev) => {
-                if (draggedLayerId && draggedLayerId !== node.id) {
-                    ev.preventDefault();
-                    row.classList.add('drag-over');
-                }
+                if (!draggedLayerId || draggedLayerId === node.id) return;
+                ev.preventDefault();
+                ev.dataTransfer.dropEffect = 'move';
+                const rect = row.getBoundingClientRect();
+                const ratio = (ev.clientY - rect.top) / rect.height;
+                row._dropPos = ratio < 0.33 ? 'before' : ratio > 0.66 ? 'after' : 'into';
+                row.classList.remove('drag-over-before', 'drag-over-after', 'drag-over');
+                if (row._dropPos === 'into') row.classList.add('drag-over');
+                else row.classList.add(row._dropPos === 'before' ? 'drag-over-before' : 'drag-over-after');
             });
-            row.addEventListener('dragleave', () => row.classList.remove('drag-over'));
+            row.addEventListener('dragleave', () => {
+                row.classList.remove('drag-over', 'drag-over-before', 'drag-over-after');
+            });
             row.addEventListener('drop', (ev) => {
                 ev.preventDefault();
-                row.classList.remove('drag-over');
+                row.classList.remove('drag-over', 'drag-over-before', 'drag-over-after');
                 if (!draggedLayerId || draggedLayerId === node.id) return;
                 const dragged = M.findNode(state.roots, draggedLayerId);
-                if (!dragged || M.findNode(dragged.children || [], node.id)) return; // prevent cycle
+                if (!dragged) return;
+                const pos = row._dropPos || 'into';
+                const draggedParent = M.findParent(state.roots, draggedLayerId);
+                const targetParent = M.findParent(state.roots, node.id);
+
                 pushHistory();
                 M.removeNode(state.roots, draggedLayerId);
-                node.children.push(dragged);
+
+                if (pos === 'into') {
+                    if (M.findNode(dragged.children || [], node.id)) { // cycle guard
+                        // undo the removal by re-adding to its old parent
+                        (draggedParent ? draggedParent.children : state.roots).push(dragged);
+                    } else {
+                        node.children.push(dragged);
+                        toast(`Слой "${dragged.name}" → внутри "${node.name}"`);
+                    }
+                } else {
+                    const targetList = targetParent ? targetParent.children : state.roots;
+                    let idx = targetList.indexOf(node);
+                    if (idx === -1) idx = targetList.length;
+                    if (pos === 'after') idx += 1;
+                    targetList.splice(idx, 0, dragged);
+                    toast(pos === 'before' ? `Слой "${dragged.name}" выше "${node.name}"` : `Слой "${dragged.name}" ниже "${node.name}"`);
+                }
+
                 draggedLayerId = null;
                 renderAll();
-                toast(`Слой перемещён внутрь "${node.name}"`);
             });
 
             el.layersTree.appendChild(row);
@@ -1765,16 +1794,39 @@
             });
         });
 
-        // Figma Constraint Pins (keep visual position, change anchors & recalculate offsets!)
+        // Figma Constraint Pins — move/stretch the element to the chosen anchor.
         c.querySelectorAll('[data-pin]').forEach(btn => {
             btn.addEventListener('click', () => {
                 pushHistory();
                 const pBox = getParentCanvasBox(node.id);
                 const curBox = M.rectToPixels(node.rect, pBox.w, pBox.h);
                 const pr = M.CONSTRAINT_PRESETS[btn.dataset.pin];
+                const w = curBox.w, h = curBox.h, W = pBox.w, H = pBox.h;
+                const key = btn.dataset.pin;
+
+                let target;
+                switch (key) {
+                    case 'topLeft': target = { x: 0, y: 0, w, h }; break;
+                    case 'topCenter': target = { x: (W - w) / 2, y: 0, w, h }; break;
+                    case 'topRight': target = { x: W - w, y: 0, w, h }; break;
+                    case 'middleLeft': target = { x: 0, y: (H - h) / 2, w, h }; break;
+                    case 'center': target = { x: (W - w) / 2, y: (H - h) / 2, w, h }; break;
+                    case 'middleRight': target = { x: W - w, y: (H - h) / 2, w, h }; break;
+                    case 'bottomLeft': target = { x: 0, y: H - h, w, h }; break;
+                    case 'bottomCenter': target = { x: (W - w) / 2, y: H - h, w, h }; break;
+                    case 'bottomRight': target = { x: W - w, y: H - h, w, h }; break;
+                    case 'stretchTop': target = { x: 0, y: 0, w: W, h }; break;
+                    case 'stretchMidH': target = { x: 0, y: (H - h) / 2, w: W, h }; break;
+                    case 'stretchBot': target = { x: 0, y: H - h, w: W, h }; break;
+                    case 'stretchLeft': target = { x: 0, y: 0, w, h: H }; break;
+                    case 'stretchMidV': target = { x: (W - w) / 2, y: 0, w, h: H }; break;
+                    case 'stretchRight': target = { x: W - w, y: 0, w, h: H }; break;
+                    default: target = { x: 0, y: 0, w: W, h: H }; break; // stretchAll
+                }
+
                 node.rect.anchorMin = pr.anchorMin;
                 node.rect.anchorMax = pr.anchorMax;
-                const offs = M.pixelsToOffsets(curBox, pr.anchorMin, pr.anchorMax, pBox.w, pBox.h);
+                const offs = M.pixelsToOffsets(target, pr.anchorMin, pr.anchorMax, W, H);
                 node.rect.offsetMin = offs.offsetMin;
                 node.rect.offsetMax = offs.offsetMax;
                 renderAll();
@@ -3002,6 +3054,23 @@
         toast(fixed > 0 ? `Слои распознаны и применено авто-исправлений: ${fixed}` : 'Слои распознаны — код готов!');
     });
 
+    // Quick-save: export the full Oxide plugin (.cs) straight to disk.
+    document.getElementById('btnQuickSave').addEventListener('click', () => {
+        const src = CG.generateFullPlugin(state.roots, {
+            pluginName: state.pluginName,
+            chatCommand: state.chatCommand,
+            useCuiBuilder: state.useCuiBuilder,
+            useImageLibrary: state.useImageLibrary,
+            smartLoops: state.smartLoops,
+            customImages: state.customImages,
+            viewportW: state.viewportW,
+            viewportH: state.viewportH
+        });
+        nativeSaveFile(`${state.pluginName}.cs`, 'Oxide C# Plugin (*.cs)|*.cs', 'Сохранить плагин Rust', src).then(saved => {
+            if (saved !== false) toast(`Плагин ${state.pluginName}.cs сохранён`);
+        });
+    });
+
     el.lblWarnBadge.addEventListener('click', () => setMode('code'));
 
     document.getElementById('btnApplyAllFixes').addEventListener('click', () => {
@@ -3106,7 +3175,10 @@
             if (!resp.ok) return;
             const data = await resp.json();
             if (data && data.updateAvailable) {
+                // Only notify once per version (persist across sessions).
+                if (localStorage.getItem('rcs_update_seen') === data.latestVersion) return;
                 updatePromptShown = true;
+                localStorage.setItem('rcs_update_seen', data.latestVersion);
                 showUpdatePrompt(data);
             }
         } catch {}
