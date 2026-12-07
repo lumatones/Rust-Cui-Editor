@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rust CUI Studio — 3D-витрина возможностей (адаптация Варианта 3)</title>
+<style>
+  :root {
+    --rust: #D4553F;
+    --rust-hi: #E06650;
+    --green: #8CC83C;
+    --bg1: #120d0a;
+    --bg2: #1c1410;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: radial-gradient(120% 100% at 50% 0%, var(--bg2) 0%, var(--bg1) 60%, #06040a 100%);
+    color: #fff; overflow: hidden; -webkit-font-smoothing: antialiased; user-select: none;
+  }
+  .bg-glow { position: fixed; inset: 0; pointer-events: none; }
+  .bg-glow span { position: absolute; border-radius: 50%; filter: blur(110px); opacity: .5; mix-blend-mode: screen; }
+  .bg-glow .g1 { width: 46vw; height: 46vw; left: 4%; top: 8%; background: radial-gradient(circle, #D4553F, transparent 60%); }
+  .bg-glow .g2 { width: 40vw; height: 40vw; right: 2%; top: 30%; background: radial-gradient(circle, #E0863C, transparent 60%); }
+  .bg-glow .g3 { width: 42vw; height: 42vw; left: 34%; bottom: -14%; background: radial-gradient(circle, #8CC83C, transparent 60%); }
+
+  header { position: relative; z-index: 5; text-align: center; padding-top: 52px; }
+  header .logo { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: 1px; color: rgba(255,255,255,.6); }
+  header .logo b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(140deg, var(--rust-hi), var(--rust)); font-size: 13px; box-shadow: 0 6px 16px -4px rgba(212,85,63,.7); }
+  header h1 { margin-top: 10px; font-size: clamp(30px, 5vw, 52px); font-weight: 800; letter-spacing: -1px; }
+  header h1 span { background: linear-gradient(90deg, var(--rust-hi), #f4a261); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header p { margin-top: 10px; font-size: 14px; color: rgba(255,255,255,.55); }
+
+  .stage { position: fixed; inset: 0; perspective: 1600px; perspective-origin: 50% 44%; }
+
+  .carousel {
+    position: absolute; left: 50%; top: 50%; width: 0; height: 0;
+    transform-style: preserve-3d;
+    transform: translateZ(-420px) rotateY(var(--ry, 0deg));
+    transition: transform .7s cubic-bezier(.22,1,.36,1);
+  }
+
+  .slot {
+    position: absolute; left: 0; top: 0; width: 300px; height: 400px; margin-left: -150px; margin-top: -200px;
+    transform-style: preserve-3d; opacity: .42; filter: blur(2px) saturate(.8); transition: opacity .5s, filter .5s;
+  }
+  .slot.active { opacity: 1; filter: blur(0) saturate(1); }
+
+  .card {
+    width: 100%; height: 100%; border-radius: 22px; padding: 28px;
+    border: 1px solid rgba(255,255,255,.13);
+    background: linear-gradient(165deg, #221d24, #151217);
+    box-shadow: 0 30px 70px -20px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.03) inset;
+    display: flex; flex-direction: column; transform-style: preserve-3d;
+  }
+  .card .ico {
+    width: 62px; height: 62px; border-radius: 17px; display: grid; place-items: center; font-size: 28px; margin-bottom: 20px;
+    transform: translateZ(30px); box-shadow: 0 14px 30px -10px var(--c);
+    background: var(--c);
+    border: 1px solid rgba(255,255,255,.24);
+  }
+  .card h3 { font-size: 21px; font-weight: 700; margin-bottom: 10px; transform: translateZ(24px); }
+  .card p { font-size: 13.5px; line-height: 1.6; color: rgba(255,255,255,.66); transform: translateZ(16px); }
+  .card .tag { margin-top: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+  .card .tag i { font-size: 11px; font-style: normal; padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); color: rgba(255,255,255,.72); }
+
+  .nav { position: fixed; bottom: 34px; left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 14px; }
+  .nav button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: #fff; font-size: 20px; cursor: pointer; backdrop-filter: blur(10px); transition: transform .2s, background .2s; }
+  .nav button:hover { transform: scale(1.1); background: rgba(255,255,255,.14); }
+  .dots { display: flex; gap: 8px; }
+  .dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.25); transition: .3s; }
+  .dots i.on { background: #fff; box-shadow: 0 0 12px rgba(255,255,255,.8); width: 24px; border-radius: 99px; }
+  .hint { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); z-index: 6; font-size: 12px; color: rgba(255,255,255,.4); }
+</style>
+</head>
+<body>
+  <div class="bg-glow"><span class="g1"></span><span class="g2"></span><span class="g3"></span></div>
+
+  <header>
+    <div class="logo"><b>R</b> RUST CUI STUDIO</div>
+    <h1>Что умеет <span>студия</span></h1>
+    <p>Шесть возможностей — в 3D-карусели</p>
+  </header>
+
+  <section class="stage"><div class="carousel" id="carousel"></div></section>
+
+  <div class="hint">← → стрелки · перетаскивание · автоповорот</div>
+  <div class="nav">
+    <button id="prev">←</button>
+    <div class="dots" id="dots"></div>
+    <button id="next">→</button>
+  </div>
+
+<script>
+  const items = [
+    { ico:'◈', c:'#D4553F', title:'Визуальный редактор', text:'Figma-style холст 1280×720: слои, инспектор, снапы, выравнивание и мультивыбор.', tags:['Canvas','Layers'] },
+    { ico:'◆', c:'#E0863C', title:'Импорт Oxide .cs', text:'Roslyn-парсер разбирает чужие плагины: CuiElement, конфиги, циклы и хелперы.', tags:['Roslyn','.cs'] },
+    { ico:'✦', c:'#8CC83C', title:'Экспорт в 1 клик', text:'Готовый код: Oxide-плагин, Carbon LUI и CUI JSON — с компиляционной проверкой.', tags:['Oxide','Carbon','JSON'] },
+    { ico:'◉', c:'#38b2ac', title:'Live Preview', text:'Предпросмотр интерфейса прямо на холсте: состояния кнопок, вкладки, fade-in.', tags:['Preview','60fps'] },
+    { ico:'▲', c:'#f4a261', title:'Компоненты / Префабы', text:'Переиспользуемые группы слоёв: сохраняйте, вставляйте и делитесь компонентами.', tags:['Reusable','Prefab'] },
+    { ico:'☰', c:'#8b5cf6', title:'Публикации', text:'Галерея сообщества: публикуйте дизайны и подключайте чужие за один клик.', tags:['Community','Gallery'] },
+  ];
+
+  const carousel = document.getElementById('carousel');
+  const dotsBox = document.getElementById('dots');
+  const N = items.length, radius = 380;
+
+  items.forEach((it, i) => {
+    const angle = (360 / N) * i;
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    slot.style.transform = `rotateY(${angle}deg) translateZ(${radius}px)`;
+    slot.innerHTML = `<div class="card" style="--c:${it.c}">
+        <div class="ico">${it.ico}</div><h3>${it.title}</h3><p>${it.text}</p>
+        <div class="tag">${it.tags.map(t=>`<i>${t}</i>`).join('')}</div></div>`;
+    carousel.appendChild(slot);
+    const d = document.createElement('i'); dotsBox.appendChild(d);
+  });
+
+  let angle = 0, target = 0, auto = true;
+  function update() {
+    angle += (target - angle) * 0.12;
+    carousel.style.transform = `translateZ(-420px) rotateY(${angle.toFixed(2)}deg)`;
+    const step = 360 / N;
+    const nearest = Math.round((((angle % 360) + 360) % 360) / step) % N;
+    [...carousel.children].forEach((s, i) => s.classList.toggle('active', i === nearest));
+    [...dotsBox.children].forEach((d, i) => d.classList.toggle('on', i === nearest));
+  }
+  const next = () => { target -= 360 / N; auto = false; };
+  const prev = () => { target += 360 / N; auto = false; };
+  document.getElementById('next').addEventListener('click', next);
+  document.getElementById('prev').addEventListener('click', prev);
+  document.addEventListener('keydown', e => { if (e.key==='ArrowRight') next(); if (e.key==='ArrowLeft') prev(); });
+
+  let dragging = false, lastX = 0;
+  document.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; auto = false; });
+  document.addEventListener('pointermove', e => { if (!dragging) return; const dx = e.clientX - lastX; lastX = e.clientX; target += dx * 0.3; });
+  document.addEventListener('pointerup', () => dragging = false);
+
+  setInterval(() => { if (auto) target -= 360 / N; }, 3200);
+  let idleTimer;
+  const resetAuto = () => { clearTimeout(idleTimer); idleTimer = setTimeout(() => auto = true, 6000); };
+  ['click','keydown','pointerdown'].forEach(ev => document.addEventListener(ev, resetAuto));
+
+  (function loop(){ update(); requestAnimationFrame(loop); })();
+</script>
+</body>
+</html>

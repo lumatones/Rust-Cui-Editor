@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Motion 3D — три варианта</title>
+<style>
+  :root { --a1:#6ea8ff; --a2:#22d3ee; --a3:#ff6ad5; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    min-height: 100vh;
+    background: radial-gradient(1200px 700px at 50% -10%, #151b33 0%, #0a0d1a 55%, #04050c 100%);
+    color: #eaf0ff; padding: 56px 24px;
+  }
+  header { text-align: center; max-width: 720px; margin: 0 auto 44px; }
+  header .kicker { font-size: 12px; letter-spacing: 5px; text-transform: uppercase; color: rgba(255,255,255,.5); }
+  header h1 { margin: 10px 0 14px; font-size: clamp(32px, 6vw, 56px); font-weight: 800; letter-spacing: -1px; }
+  header h1 span { background: linear-gradient(90deg, var(--a1), var(--a2), var(--a3)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  header p { color: rgba(234,240,255,.6); line-height: 1.7; font-size: 15px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; max-width: 1080px; margin: 0 auto; }
+  .tile {
+    position: relative; display: block; text-decoration: none; color: inherit;
+    border-radius: 20px; padding: 26px;
+    border: 1px solid rgba(255,255,255,.12);
+    background: linear-gradient(160deg, rgba(255,255,255,.07), rgba(255,255,255,.02));
+    backdrop-filter: blur(10px);
+    overflow: hidden;
+    transition: transform .35s cubic-bezier(.22,1,.36,1), box-shadow .35s, border-color .35s;
+  }
+  .tile:hover { transform: translateY(-6px); border-color: rgba(255,255,255,.3); box-shadow: 0 30px 60px -24px rgba(0,0,0,.8); }
+  .tile .num { font-size: 12px; letter-spacing: 2px; color: rgba(255,255,255,.45); }
+  .tile h2 { margin: 8px 0 8px; font-size: 22px; font-weight: 700; }
+  .tile p { font-size: 13.5px; line-height: 1.6; color: rgba(234,240,255,.6); }
+  .tile .tag { margin-top: 16px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .tile .tag i { font-size: 11px; font-style: normal; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,.16); color: rgba(234,240,255,.7); }
+  .tile .go { margin-top: 20px; font-weight: 600; font-size: 14px; color: var(--c); }
+  .t1 { --c: var(--a1); } .t2 { --c: var(--a2); } .t3 { --c: var(--a3); }
+</style>
+</head>
+<body>
+  <header>
+    <div class="kicker">Motion 3D Showcase</div>
+    <h1>Три варианта <span>профессионального 3D-дизайна</span></h1>
+    <p>Каждый вариант — самодостаточная страница с настоящей глубиной, движением и параллаксом от мыши. Открой и подвигай курсором.</p>
+  </header>
+
+  <div class="grid">
+    <a class="tile t1" href="variant-1-app.html">
+      <div class="num">ВАРИАНТ 01</div>
+      <h2>Rust CUI Studio · 3D-окно редактора</h2>
+      <p>Стеклянное окно редактора (слои / холст / инспектор) с rust-акцентом, наклоняющееся за курсором, аврора-фоном и частицами.</p>
+      <div class="tag"><i>Desktop EXE</i><i>Glass</i><i>Parallax</i></div>
+      <div class="go">Открыть →</div>
+    </a>
+
+    <a class="tile t2" href="variant-2-web.html">
+      <div class="num">ВАРИАНТ 02</div>
+      <h2>SYNTH · неоновый hero</h2>
+      <p>Лендинг с перспективной сеткой, вращающимся 3D-ядром, объёмной типографикой и камерой, следящей за мышью.</p>
+      <div class="tag"><i>Web Hero</i><i>Neon</i><i>Synthwave</i></div>
+      <div class="go">Открыть →</div>
+    </a>
+
+    <a class="tile t3" href="variant-3-showcase.html">
+      <div class="num">ВАРИАНТ 03</div>
+      <h2>Rust CUI Studio · 3D-витрина возможностей</h2>
+      <p>Карусель шести возможностей студии в 3D-кольце: автоповорот, перетаскивание, глубина резкости и стеклянные панели.</p>
+      <div class="tag"><i>Product</i><i>Carousel</i><i>Depth</i></div>
+      <div class="go">Открыть →</div>
+    </a>
+  </div>
+</body>
+</html>

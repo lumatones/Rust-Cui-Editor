@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rust CUI Studio — 3D-окно редактора (адаптация Варианта 1)</title>
+<style>
+  :root {
+    --rust: #D4553F;
+    --rust-hi: #E06650;
+    --green: #8CC83C;
+    --bg: #0B0C0F;
+    --panel: #131518;
+    --panel2: #1A1D22;
+    --stroke: rgba(255,255,255,.10);
+    --text: #E7EAEE;
+    --muted: #9AA1AC;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, "Roboto", sans-serif;
+    background: radial-gradient(1200px 800px at 72% 12%, #24120d 0%, #0e0f13 52%, #05060a 100%);
+    color: var(--text);
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    -webkit-font-smoothing: antialiased;
+    cursor: crosshair;
+  }
+
+  /* ── rust-ember aurora ───────────────────────────────────── */
+  .aurora { position: fixed; inset: -30%; pointer-events: none; filter: blur(95px); opacity: .5; z-index: 0; }
+  .aurora span { position: absolute; border-radius: 50%; mix-blend-mode: screen; }
+  .aurora .a1 { width: 42vw; height: 42vw; left: 10%; top: 4%; background: radial-gradient(circle, #7a2c1e 0%, transparent 60%); animation: d1 17s ease-in-out infinite; }
+  .aurora .a2 { width: 36vw; height: 36vw; right: 2%; top: 22%; background: radial-gradient(circle, #8c3d1c 0%, transparent 62%); animation: d2 21s ease-in-out infinite; }
+  .aurora .a3 { width: 44vw; height: 44vw; left: 32%; bottom: -12%; background: radial-gradient(circle, #3d4a2a 0%, transparent 60%); animation: d3 25s ease-in-out infinite; }
+  @keyframes d1 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(9vw,7vh) scale(1.15); } }
+  @keyframes d2 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(-7vw,6vh) scale(1.1); } }
+  @keyframes d3 { 0%,100% { transform: translate(0,0) scale(1); } 50% { transform: translate(6vw,-8vh) scale(1.2); } }
+
+  .particles { position: fixed; inset: 0; perspective: 900px; z-index: 1; pointer-events: none; }
+  .particles i {
+    position: absolute; left: 50%; top: 50%;
+    width: 5px; height: 5px; border-radius: 50%;
+    background: radial-gradient(circle, #fff, transparent);
+    box-shadow: 0 0 12px rgba(255,180,140,.8);
+    opacity: 0; animation: rise linear infinite;
+  }
+  @keyframes rise {
+    0% { transform: translate3d(0,0,0) scale(.4); opacity: 0; }
+    12% { opacity: .85; }
+    100% { transform: translate3d(var(--dx), -110vh, var(--dz)) scale(1.1); opacity: 0; }
+  }
+
+  .stage { position: relative; z-index: 2; perspective: 1600px; transform-style: preserve-3d; }
+
+  .window3d {
+    position: relative; transform-style: preserve-3d;
+    transform: rotateX(var(--rx, -5deg)) rotateY(var(--ry, 8deg));
+    transition: transform .18s cubic-bezier(.22,1,.36,1);
+    animation: breathe 6s ease-in-out infinite;
+  }
+  @keyframes breathe { 0%,100% { translate: 0 0; } 50% { translate: 0 -9px; } }
+
+  .glass {
+    position: relative; width: min(92vw, 860px);
+    border-radius: 22px;
+    background: linear-gradient(160deg, rgba(30,34,40,.72), rgba(16,18,22,.82) 45%, rgba(26,29,34,.75));
+    border: 1px solid var(--stroke);
+    box-shadow: 0 46px 90px -32px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.03) inset, 0 1px 0 rgba(255,255,255,.10) inset;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    overflow: hidden;
+  }
+  .glass::after {
+    content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+    background: linear-gradient(120deg, transparent 22%, rgba(255,255,255,.05) 42%, transparent 62%);
+    transform: translateX(-130%); animation: shine 8s ease-in-out infinite;
+  }
+  @keyframes shine { 0% { transform: translateX(-130%); } 55%,100% { transform: translateX(130%); } }
+
+  .ground { position:absolute; left:50%; bottom:-74px; width:72%; height:64px; transform:translateX(-50%); background:radial-gradient(ellipse, rgba(0,0,0,.6), transparent 70%); filter: blur(20px); }
+
+  /* ── titlebar + toolbar ──────────────────────────────────── */
+  .titlebar { display:flex; align-items:center; gap:9px; padding:13px 18px; border-bottom:1px solid var(--stroke); }
+  .dots { display:flex; gap:7px; }
+  .dots i { width:11px; height:11px; border-radius:50%; }
+  .dots i:nth-child(1){ background:#ff5f57; box-shadow:0 0 8px #ff5f57; }
+  .dots i:nth-child(2){ background:#febc2e; box-shadow:0 0 8px #febc2e; }
+  .dots i:nth-child(3){ background:#28c840; box-shadow:0 0 8px #28c840; }
+  .logo { width:20px; height:20px; border-radius:5px; background:linear-gradient(140deg, var(--rust-hi), var(--rust)); display:grid; place-items:center; font-size:12px; font-weight:800; color:#fff; box-shadow:0 4px 12px -2px rgba(212,85,63,.7); }
+  .title { font-weight:600; letter-spacing:.3px; }
+  .title small { color: var(--muted); font-weight:400; }
+  .badge { margin-left:auto; font-size:11px; padding:4px 11px; border-radius:999px; border:1px solid rgba(140,200,60,.35); background:rgba(140,200,60,.10); color:#a9e55f; }
+
+  .toolbar { display:flex; align-items:center; gap:6px; padding:9px 14px; border-bottom:1px solid var(--stroke); }
+  .tab { font-size:12px; padding:6px 12px; border-radius:8px; color:var(--muted); border:1px solid transparent; }
+  .tab.on { background:rgba(212,85,63,.16); color:#ffb09d; border-color:rgba(212,85,63,.4); }
+  .toolbar .save { margin-left:auto; font-size:12px; font-weight:600; padding:7px 14px; border-radius:8px; background:linear-gradient(180deg, var(--rust-hi), var(--rust)); color:#fff; box-shadow:0 8px 20px -8px rgba(212,85,63,.8); }
+
+  /* ── body: layers / canvas / inspector ───────────────────── */
+  .body { display:grid; grid-template-columns: 158px 1fr 150px; gap:12px; padding:14px; transform-style: preserve-3d; }
+
+  .panel { border:1px solid var(--stroke); background:rgba(9,10,13,.55); border-radius:12px; padding:11px; }
+  .panel h4 { font-size:11px; font-weight:600; letter-spacing:.6px; text-transform:uppercase; color:var(--muted); margin-bottom:9px; }
+
+  .layer { display:flex; align-items:center; gap:7px; font-size:11.5px; padding:5px 7px; border-radius:6px; color:#cbd2da; }
+  .layer.sel { background:rgba(212,85,63,.18); color:#fff; border:1px solid rgba(212,85,63,.45); }
+  .layer .eye { opacity:.6; }
+  .layer .k { width:5px; height:5px; border-radius:2px; background:var(--muted); }
+  .layer.sel .k { background:var(--rust-hi); }
+
+  /* canvas mock */
+  .canvas { position:relative; min-height:250px; border-radius:12px; overflow:hidden; border:1px solid var(--stroke); background: linear-gradient(180deg, #16181d, #101216); transform: translateZ(20px); }
+  .canvas .ctitle { position:absolute; top:8px; left:10px; font-size:10px; color:var(--muted); letter-spacing:.5px; }
+  .screen { position:absolute; inset:20px 20px 20px; border-radius:10px; background: radial-gradient(120% 120% at 50% 0%, #1d2320, #14171a 70%); border:1px solid rgba(255,255,255,.06); box-shadow: inset 0 0 40px rgba(0,0,0,.5); }
+  .screen .head { position:absolute; top:0; left:0; right:0; height:34px; background:linear-gradient(180deg, rgba(212,85,63,.9), rgba(180,64,42,.9)); border-radius:9px 9px 0 0; display:flex; align-items:center; padding:0 12px; font-size:11px; font-weight:700; letter-spacing:.5px; }
+  .screen .lbl { position:absolute; top:64px; left:0; right:0; text-align:center; font-size:13px; font-weight:600; color:#e8ede4; }
+  .screen .btn { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); padding:12px 30px; border-radius:8px; font-size:13px; font-weight:800; letter-spacing:.5px; color:#fff; background:linear-gradient(180deg, #8CC83C, #6f9f2f); box-shadow:0 10px 26px -6px rgba(140,200,60,.55); }
+  .screen .price { position:absolute; bottom:26px; left:0; right:0; text-align:center; font-size:11px; color:var(--muted); }
+  .selbox { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:210px; height:56px; border:1px dashed rgba(110,180,255,.9); border-radius:9px; pointer-events:none; }
+  .selbox::after { content:""; position:absolute; right:-5px; bottom:-5px; width:9px; height:9px; background:#6eb4ff; border:2px solid #0b0c0f; border-radius:2px; }
+
+  /* inspector */
+  .field { margin-bottom:9px; }
+  .field label { display:block; font-size:10px; color:var(--muted); margin-bottom:3px; }
+  .field input { width:100%; font-size:11px; padding:6px 8px; border-radius:6px; border:1px solid var(--stroke); background:rgba(255,255,255,.04); color:var(--text); font-family:inherit; }
+  .chip { display:inline-block; font-size:10px; padding:4px 8px; border-radius:6px; border:1px solid rgba(212,85,63,.4); color:#ffb09d; background:rgba(212,85,63,.12); margin-top:2px; }
+
+  .footer { display:flex; justify-content:space-between; align-items:center; padding:12px 18px; border-top:1px solid var(--stroke); font-size:11px; color:var(--muted); }
+  .pulse { display:inline-flex; align-items:center; gap:6px; }
+  .pulse::before { content:""; width:7px; height:7px; border-radius:50%; background:#39d98a; box-shadow:0 0 0 0 rgba(57,217,138,.6); animation: pulse 2s infinite; }
+  @keyframes pulse { 70% { box-shadow:0 0 0 9px rgba(57,217,138,0);} 100% { box-shadow:0 0 0 0 rgba(57,217,138,0);} }
+
+  .hint { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); z-index:3; font-size:12px; letter-spacing:.5px; color:rgba(234,240,255,.4); }
+</style>
+</head>
+<body>
+
+  <div class="aurora"><span class="a1"></span><span class="a2"></span><span class="a3"></span></div>
+  <div class="particles" id="particles"></div>
+
+  <section class="stage">
+    <div class="window3d" id="window3d">
+      <div class="glass">
+        <div class="titlebar">
+          <div class="dots"><i></i><i></i><i></i></div>
+          <div class="logo">R</div>
+          <span class="title">Rust CUI Studio <small>· визуальный редактор</small></span>
+          <span class="badge">● Live</span>
+        </div>
+
+        <div class="toolbar">
+          <span class="tab on">Редактор</span>
+          <span class="tab">Превью</span>
+          <span class="tab">Код C# / JSON</span>
+          <span class="save">Сохранить .cs</span>
+        </div>
+
+        <div class="body">
+          <!-- layers -->
+          <div class="panel">
+            <h4>Слои</h4>
+            <div class="layer"><span class="eye">👁</span> ShopMain</div>
+            <div class="layer" style="padding-left:16px"><span class="eye">👁</span> Header</div>
+            <div class="layer sel" style="padding-left:16px"><span class="eye">👁</span> <span class="k"></span> BuyButton</div>
+            <div class="layer" style="padding-left:16px"><span class="eye">👁</span> PriceLabel</div>
+            <div class="layer"><span class="eye">👁</span> CloseBtn</div>
+          </div>
+
+          <!-- canvas -->
+          <div class="canvas">
+            <span class="ctitle">ХОЛСТ · 1280×720 · 1.5×</span>
+            <div class="screen">
+              <div class="head">МАГАЗИН</div>
+              <div class="lbl">Добро пожаловать</div>
+              <div class="btn">КУПИТЬ</div>
+              <div class="selbox"></div>
+              <div class="price">Стоимость · 100 wood</div>
+            </div>
+          </div>
+
+          <!-- inspector -->
+          <div class="panel">
+            <h4>Инспектор</h4>
+            <div class="field"><label>Anchor Min</label><input value="0.5 0.5"></div>
+            <div class="field"><label>Anchor Max</label><input value="0.5 0.5"></div>
+            <div class="field"><label>Offset Min</label><input value="-105 -28"></div>
+            <div class="field"><label>Offset Max</label><input value="105 28"></div>
+            <span class="chip">◉ Figma Привязка</span>
+          </div>
+        </div>
+
+        <div class="footer">
+          <span class="pulse">Движок активен</span>
+          <span>Слоёв: 42 · Oxide · Carbon · JSON</span>
+        </div>
+      </div>
+      <div class="ground"></div>
+    </div>
+  </section>
+
+  <div class="hint">Двигайте мышью — окно наклоняется в 3D</div>
+
+<script>
+  const win = document.getElementById('window3d');
+  let target = { rx: -5, ry: 8 }, current = { rx: -5, ry: 8 };
+  window.addEventListener('pointermove', (e) => {
+    target.ry = (e.clientX / innerWidth - .5) * 22;
+    target.rx = -5 - (e.clientY / innerHeight - .5) * 15;
+  });
+  (function tick(){
+    current.rx += (target.rx - current.rx) * .10;
+    current.ry += (target.ry - current.ry) * .10;
+    win.style.setProperty('--rx', current.rx.toFixed(2)+'deg');
+    win.style.setProperty('--ry', current.ry.toFixed(2)+'deg');
+    requestAnimationFrame(tick);
+  })();
+
+  const pc = document.getElementById('particles');
+  for (let i=0;i<24;i++){
+    const p = document.createElement('i');
+    const dur = 8 + Math.random()*10;
+    p.style.setProperty('--dx', ((Math.random()*2-1)*45)+'vw');
+    p.style.setProperty('--dz', ((Math.random()*2-1)*60)+'px');
+    p.style.animationDuration = dur+'s';
+    p.style.animationDelay = -(Math.random()*dur)+'s';
+    p.style.left = (20+Math.random()*60)+'%';
+    p.style.top = (40+Math.random()*50)+'%';
+    pc.appendChild(p);
+  }
+</script>
+</body>
+</html>

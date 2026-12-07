@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Вариант 2 — SYNTH · 3D неоновый hero веб-страницы</title>
+<style>
+  :root {
+    --neon: #00e5ff;
+    --magenta: #ff3d9a;
+    --violet: #7b2fff;
+    --bg: #06030f;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: #fff;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── 3D perspective grid floor (synthwave) ───────────────── */
+  .scene { position: fixed; inset: 0; perspective: 900px; perspective-origin: 50% 30%; overflow: hidden; }
+
+  .horizon {
+    position: absolute; left: 0; right: 0; top: 46%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--neon), var(--magenta), transparent);
+    box-shadow: 0 0 18px 2px rgba(0,229,255,.6), 0 0 40px 6px rgba(255,61,154,.25);
+    opacity: .7;
+  }
+
+  .grid {
+    position: absolute; left: -50%; right: -50%; bottom: -45%; height: 95%;
+    background-image:
+      linear-gradient(rgba(0,229,255,.35) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(123,47,255,.35) 1px, transparent 1px);
+    background-size: 56px 56px;
+    transform: rotateX(72deg);
+    transform-origin: 50% 0%;
+    animation: gridMove 1.6s linear infinite;
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 100%);
+    mask-image: linear-gradient(to bottom, transparent 0%, #000 22%, #000 100%);
+  }
+  @keyframes gridMove { from { background-position-y: 0; } to { background-position-y: 56px; } }
+
+  /* ── 3D rotating core (CSS icosahedron-ish prism) ────────── */
+  .core-wrap { position: absolute; left: 50%; top: 34%; transform-style: preserve-3d; animation: coreFloat 7s ease-in-out infinite; }
+  @keyframes coreFloat { 0%,100% { translate: -50% 0; } 50% { translate: -50% -26px; } }
+
+  .core {
+    position: relative; width: 150px; height: 150px;
+    transform-style: preserve-3d;
+    animation: spin 14s linear infinite;
+  }
+  @keyframes spin { from { transform: rotateX(-18deg) rotateY(0deg); } to { transform: rotateX(-18deg) rotateY(360deg); } }
+
+  .ring {
+    position: absolute; inset: 0;
+    border: 2px solid;
+    border-radius: 50%;
+    border-color: rgba(0,229,255,.9);
+    box-shadow: 0 0 24px rgba(0,229,255,.5), 0 0 0 1px rgba(0,229,255,.2) inset;
+  }
+  .ring.r1 { transform: rotateY(0deg); }
+  .ring.r2 { transform: rotateY(60deg); border-color: rgba(255,61,154,.85); box-shadow: 0 0 24px rgba(255,61,154,.5); }
+  .ring.r3 { transform: rotateY(120deg); border-color: rgba(123,47,255,.85); box-shadow: 0 0 24px rgba(123,47,255,.5); }
+  .ring.r4 { transform: rotateX(90deg); border-color: rgba(0,229,255,.6); }
+  .ring.r5 { transform: rotateX(90deg) rotateY(60deg); border-color: rgba(255,61,154,.6); }
+
+  .glow {
+    position: absolute; left: 50%; top: 50%;
+    width: 320px; height: 320px; transform: translate(-50%,-50%);
+    background: radial-gradient(circle, rgba(0,229,255,.32), rgba(255,61,154,.18) 40%, transparent 70%);
+    filter: blur(30px);
+  }
+
+  /* ── 3D headline text ────────────────────────────────────── */
+  .content { position: relative; z-index: 5; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; pointer-events: none; }
+  .kicker { font-size: 13px; letter-spacing: 6px; text-transform: uppercase; color: var(--neon); text-shadow: 0 0 14px rgba(0,229,255,.8); margin-bottom: 18px; }
+  .title3d {
+    font-size: clamp(46px, 9vw, 120px);
+    font-weight: 800;
+    line-height: .98;
+    letter-spacing: -2px;
+    text-shadow:
+      0 1px 0 #c9c9c9, 0 2px 0 #a0a0a0, 0 3px 0 #7c7c7c,
+      0 4px 0 #5a5a5a, 0 6px 10px rgba(0,0,0,.6),
+      0 18px 40px rgba(0,0,0,.55);
+    background: linear-gradient(180deg, #fff 20%, #cfe9ff 55%, #9fd0ff 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: titleFloat 5.5s ease-in-out infinite;
+  }
+  .title3d em { font-style: normal; background: linear-gradient(90deg, var(--neon), var(--magenta)); -webkit-background-clip: text; background-clip: text; }
+  @keyframes titleFloat { 0%,100% { transform: translateZ(0) translateY(0); } 50% { transform: translateZ(40px) translateY(-8px); } }
+
+  .sub { margin-top: 20px; max-width: 560px; font-size: 15px; line-height: 1.7; color: rgba(255,255,255,.68); }
+
+  .cta {
+    pointer-events: auto; margin-top: 34px;
+    display: inline-flex; align-items: center; gap: 10px;
+    padding: 14px 30px; border-radius: 999px;
+    font-weight: 600; letter-spacing: .4px; cursor: pointer;
+    color: #04111a;
+    background: linear-gradient(90deg, var(--neon), #7bd7ff);
+    box-shadow: 0 0 0 1px rgba(255,255,255,.15) inset, 0 12px 40px -8px rgba(0,229,255,.7);
+    text-decoration: none;
+    transition: transform .25s cubic-bezier(.22,1,.36,1), box-shadow .25s;
+  }
+  .cta:hover { transform: translateY(-3px) scale(1.03); box-shadow: 0 0 0 1px rgba(255,255,255,.2) inset, 0 18px 50px -8px rgba(0,229,255,.9); }
+
+  /* ── depth particles ─────────────────────────────────────── */
+  .p { position: absolute; border-radius: 50%; background: #fff; pointer-events: none; animation: fall linear infinite; }
+  @keyframes fall {
+    0% { transform: translate3d(0,-10vh,0) scale(var(--s)); opacity: 0; }
+    10% { opacity: var(--o); }
+    100% { transform: translate3d(var(--x), 110vh, 0) scale(var(--s)); opacity: 0; }
+  }
+
+  /* mouse-follow camera shift */
+  .camera { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(var(--cx,0)) rotateY(var(--cy,0)); transition: transform .5s cubic-bezier(.22,1,.36,1); }
+</style>
+</head>
+<body>
+  <section class="scene">
+    <div class="camera" id="camera">
+      <div class="horizon"></div>
+      <div class="grid"></div>
+      <div class="core-wrap">
+        <div class="glow"></div>
+        <div class="core">
+          <div class="ring r1"></div>
+          <div class="ring r2"></div>
+          <div class="ring r3"></div>
+          <div class="ring r4"></div>
+          <div class="ring r5"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="content">
+    <div class="kicker">Immersive · Motion · 3D</div>
+    <h1 class="title3d">ВХОДИ<br>В <em>БУДУЩЕЕ</em></h1>
+    <p class="sub">Глубина, свет и движение — интерфейс, который дышит. Перспективная сетка, вращающееся ядро и объёмная типографика в одном кадре.</p>
+    <a class="cta" href="#">Запустить демо →</a>
+  </div>
+
+<script>
+  // Mouse-follow camera.
+  const cam = document.getElementById('camera');
+  let t = { x: 0, y: 0 }, c = { x: 0, y: 0 };
+  window.addEventListener('pointermove', (e) => {
+    t.y = (e.clientX / innerWidth - 0.5) * 6;
+    t.x = -(e.clientY / innerHeight - 0.5) * 6;
+  });
+  (function loop() {
+    c.x += (t.x - c.x) * 0.06;
+    c.y += (t.y - c.y) * 0.06;
+    cam.style.setProperty('--cx', c.x.toFixed(2) + 'deg');
+    cam.style.setProperty('--cy', c.y.toFixed(2) + 'deg');
+    requestAnimationFrame(loop);
+  })();
+
+  // Spawn depth particles.
+  const scene = document.querySelector('.scene');
+  for (let i = 0; i < 34; i++) {
+    const p = document.createElement('span');
+    p.className = 'p';
+    const s = (0.4 + Math.random() * 1.2).toFixed(2);
+    const x = (Math.random() * 2 - 1) * 60;
+    const dur = 7 + Math.random() * 9;
+    p.style.cssText = `--s:${s}; --x:${x}vw; --o:${(0.2 + Math.random()*0.6).toFixed(2)}; width:${(2+Math.random()*4).toFixed(1)}px; height:${(2+Math.random()*4).toFixed(1)}px; left:${(10+Math.random()*80).toFixed(1)}%; animation-duration:${dur}s; animation-delay:${-(Math.random()*dur)}s;`;
+    scene.appendChild(p);
+  }
+</script>
+</body>
+</html>

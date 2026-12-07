@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rust CUI Studio — Лаунчер (3D)</title>
+<style>
+  :root {
+    --rust: #D4553F;
+    --rust-hi: #E06650;
+    --rust-lo: #a83f2c;
+    --green: #8CC83C;
+    --bg0: #06050a;
+    --bg1: #0e0c10;
+    --bg2: #171318;
+    --card-a: #201c22;
+    --card-b: #151218;
+    --stroke: rgba(255,255,255,.09);
+    --text: #EDEEF2;
+    --muted: #979ba6;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, "Roboto", sans-serif;
+    color: var(--text);
+    background: radial-gradient(140% 110% at 50% -10%, #1c1210 0%, var(--bg1) 46%, var(--bg0) 100%);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  /* ── ember glow background ───────────────────────────────── */
+  .bg { position: fixed; inset: 0; pointer-events: none; }
+  .bg span { position: absolute; border-radius: 50%; filter: blur(110px); opacity: .5; mix-blend-mode: screen; }
+  .bg .b1 { width: 50vw; height: 50vw; left: -6%; top: -12%; background: radial-gradient(circle, #8a2f1c, transparent 60%); }
+  .bg .b2 { width: 44vw; height: 44vw; right: -8%; top: 8%; background: radial-gradient(circle, #a04a1e, transparent 60%); }
+  .bg .b3 { width: 48vw; height: 48vw; left: 28%; bottom: -18%; background: radial-gradient(circle, #3a4a28, transparent 60%); }
+
+  /* ── 3D stage + parallax ─────────────────────────────────── */
+  .scene { position: fixed; inset: 0; perspective: 1700px; perspective-origin: 50% 40%; }
+
+  /* header */
+  .topbar {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 6;
+    display: flex; align-items: center; gap: 12px;
+    padding: 20px 28px;
+    transform: translateZ(60px);
+  }
+  .logo { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: linear-gradient(140deg, var(--rust-hi), var(--rust)); font-size: 18px; font-weight: 800; color: #fff; box-shadow: 0 8px 22px -6px rgba(212,85,63,.75); }
+  .brand { display: flex; flex-direction: column; line-height: 1.1; }
+  .brand b { font-size: 16px; font-weight: 700; letter-spacing: .2px; }
+  .brand small { font-size: 11px; color: var(--muted); }
+  .top-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .ver { font-size: 12px; color: var(--muted); padding: 6px 12px; border-radius: 8px; border: 1px solid var(--stroke); background: rgba(255,255,255,.03); }
+  .ver b { color: #c7f09a; font-weight: 600; }
+  .channel { display: flex; border: 1px solid var(--stroke); border-radius: 9px; overflow: hidden; }
+  .channel span { font-size: 12px; padding: 6px 13px; color: var(--muted); cursor: pointer; }
+  .channel span.on { background: rgba(212,85,63,.18); color: #ffb09d; }
+  .gear { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--stroke); background: rgba(255,255,255,.03); cursor: pointer; color: var(--muted); font-size: 16px; }
+  .gear:hover { color: #fff; background: rgba(255,255,255,.08); }
+
+  /* title */
+  .hero { position: absolute; top: 16%; left: 0; right: 0; text-align: center; z-index: 5; transform: translateZ(30px); }
+  .hero h1 { font-size: clamp(30px, 4.6vw, 50px); font-weight: 800; letter-spacing: -1px; }
+  .hero h1 span { background: linear-gradient(90deg, var(--rust-hi), #f4a261); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero p { margin-top: 8px; font-size: 14px; color: var(--muted); }
+
+  /* carousel ring */
+  .carousel {
+    position: absolute; left: 50%; top: 53%; width: 0; height: 0;
+    transform-style: preserve-3d;
+    transform: translateZ(-430px) rotateX(var(--cx,0)) rotateY(var(--ry,0));
+    transition: transform .75s cubic-bezier(.22,1,.36,1);
+  }
+
+  .slot {
+    position: absolute; left: 0; top: 0; width: 300px; height: 420px; margin-left: -150px; margin-top: -210px;
+    transform-style: preserve-3d;
+    opacity: .78; filter: brightness(.82);
+    transition: opacity .45s, filter .45s;
+  }
+  .slot.active { opacity: 1; filter: brightness(1); }
+
+  .card {
+    width: 100%; height: 100%; border-radius: 20px; padding: 14px;
+    background: linear-gradient(165deg, var(--card-a), var(--card-b));
+    border: 1px solid var(--stroke);
+    box-shadow: 0 34px 70px -22px rgba(0,0,0,.85), 0 0 0 1px rgba(255,255,255,.02) inset, 0 1px 0 rgba(255,255,255,.08) inset;
+    display: flex; flex-direction: column;
+    transform-style: preserve-3d;
+  }
+  .slot.active .card { border-color: rgba(212,85,63,.55); box-shadow: 0 40px 80px -20px rgba(0,0,0,.9), 0 0 0 1px rgba(212,85,63,.35) inset, 0 0 40px -8px rgba(212,85,63,.35); }
+
+  /* project thumbnail preview */
+  .thumb { position: relative; height: 150px; border-radius: 13px; overflow: hidden; border: 1px solid rgba(255,255,255,.08); margin-bottom: 14px; background: var(--c); transform: translateZ(22px); }
+  .thumb .t-panel { position: absolute; border-radius: 5px; }
+  .thumb .t-head { top: 10px; left: 10px; right: 10px; height: 20px; background: rgba(255,255,255,.14); }
+  .thumb .t-btn { bottom: 12px; left: 50%; transform: translateX(-50%); width: 90px; height: 22px; border-radius: 5px; background: rgba(255,255,255,.22); }
+  .thumb .t-grid { position: absolute; inset: 40px 12px 44px; display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; }
+  .thumb .t-grid i { border-radius: 4px; background: rgba(255,255,255,.12); }
+  .thumb .t-rows { position: absolute; inset: 42px 14px 46px; display: flex; flex-direction: column; gap: 6px; }
+  .thumb .t-rows i { height: 14px; border-radius: 4px; background: rgba(255,255,255,.12); }
+
+  .card h3 { font-size: 17px; font-weight: 700; margin-bottom: 5px; transform: translateZ(18px); }
+  .card .meta { font-size: 12px; color: var(--muted); transform: translateZ(14px); }
+  .card .meta b { color: #cdd3dd; font-weight: 600; }
+
+  .card .foot { margin-top: auto; display: flex; align-items: center; gap: 8px; transform: translateZ(16px); }
+  .fmt { font-size: 10.5px; padding: 4px 9px; border-radius: 6px; font-weight: 600; letter-spacing: .4px; }
+  .fmt.oxide { background: rgba(212,85,63,.16); color: #ffab98; }
+  .fmt.carbon { background: rgba(140,200,60,.14); color: #c7f09a; }
+  .open { margin-left: auto; font-size: 12px; font-weight: 600; padding: 7px 14px; border-radius: 8px; background: linear-gradient(180deg, var(--rust-hi), var(--rust)); color: #fff; border: none; cursor: pointer; box-shadow: 0 8px 20px -8px rgba(212,85,63,.8); }
+  .open:hover { filter: brightness(1.08); }
+
+  /* actions */
+  .actions { position: absolute; bottom: 78px; left: 0; right: 0; display: flex; justify-content: center; gap: 14px; z-index: 6; }
+  .btn { display: inline-flex; align-items: center; gap: 9px; padding: 14px 26px; border-radius: 13px; font-size: 14px; font-weight: 700; cursor: pointer; border: 1px solid var(--stroke); transition: transform .2s cubic-bezier(.22,1,.36,1), box-shadow .2s; }
+  .btn.ghost { background: rgba(255,255,255,.05); color: var(--text); }
+  .btn.ghost:hover { transform: translateY(-3px); background: rgba(255,255,255,.1); }
+  .btn.play { background: linear-gradient(180deg, var(--rust-hi), var(--rust)); color: #fff; border: none; box-shadow: 0 14px 34px -10px rgba(212,85,63,.85); }
+  .btn.play:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 20px 44px -10px rgba(212,85,63,.95); }
+
+  /* footer status */
+  .status { position: absolute; bottom: 0; left: 0; right: 0; z-index: 6; display: flex; align-items: center; gap: 12px; padding: 14px 28px; border-top: 1px solid var(--stroke); background: rgba(6,5,10,.6); font-size: 12px; color: var(--muted); }
+  .status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(140,200,60,.6); animation: pulse 2s infinite; }
+  @keyframes pulse { 70% { box-shadow: 0 0 0 9px rgba(140,200,60,0);} 100% { box-shadow: 0 0 0 0 rgba(140,200,60,0);} }
+  .status .bar { margin-left: auto; display: flex; gap: 16px; }
+  .status .bar span { color: var(--muted); }
+
+  /* nav arrows */
+  .arrows { position: absolute; left: 0; right: 0; top: 53%; display: flex; justify-content: space-between; padding: 0 22px; z-index: 6; pointer-events: none; }
+  .arrows button { pointer-events: auto; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--stroke); background: rgba(255,255,255,.05); color: #fff; font-size: 20px; cursor: pointer; transition: transform .2s, background .2s; }
+  .arrows button:hover { transform: scale(1.12); background: rgba(212,85,63,.25); }
+</style>
+</head>
+<body>
+
+  <div class="bg"><span class="b1"></span><span class="b2"></span><span class="b3"></span></div>
+
+  <section class="scene">
+    <div class="topbar">
+      <div class="logo">R</div>
+      <div class="brand"><b>Rust CUI Studio</b><small>Лаунчер · визуальный редактор интерфейсов</small></div>
+      <div class="top-right">
+        <span class="ver">Сборка <b>v2.0.1</b> · актуальна</span>
+        <div class="channel"><span class="on">Stable</span><span>Beta</span></div>
+        <div class="gear">⚙</div>
+      </div>
+    </div>
+
+    <div class="hero">
+      <h1>Недавние <span>проекты</span></h1>
+      <p>Прокрути карусель и запусти проект в один клик</p>
+    </div>
+
+    <div class="carousel" id="carousel"></div>
+
+    <div class="arrows">
+      <button id="prev">←</button>
+      <button id="next">→</button>
+    </div>
+
+    <div class="actions">
+      <button class="btn ghost">＋ Новый проект</button>
+      <button class="btn play">▶ Запустить студию</button>
+    </div>
+
+    <div class="status">
+      <span class="dot"></span> Обновления проверены · вы используете последнюю версию
+      <span class="bar">
+        <span>Канал: <b style="color:#c7f09a">Stable</b></span>
+        <span>Проектов: 6</span>
+        <span>Онлайн</span>
+      </span>
+    </div>
+  </section>
+
+<script>
+  const projects = [
+    { name:'Магазин',   time:'2 ч назад',   fmt:'Oxide',  color:'linear-gradient(160deg,#2a241c,#1a1610)', kind:'grid' },
+    { name:'Инвентарь', time:'вчера',        fmt:'Carbon', color:'linear-gradient(160deg,#1d2620,#121712)', kind:'slots' },
+    { name:'VIP-баннер',time:'3 дн назад',   fmt:'Oxide',  color:'linear-gradient(160deg,#262033,#16111e)', kind:'banner' },
+    { name:'Кит-меню',  time:'неделю назад', fmt:'Oxide',  color:'linear-gradient(160deg,#20202a,#131319)', kind:'rows' },
+    { name:'Тех-дерево',time:'12 мая',       fmt:'Carbon', color:'linear-gradient(160deg,#1c252a,#101619)', kind:'rows' },
+    { name:'ХАД',       time:'3 мая',        fmt:'Oxide',  color:'linear-gradient(160deg,#26201a,#171310)', kind:'grid' },
+  ];
+
+  function thumb(kind) {
+    if (kind === 'grid')  return '<div class="t-head"></div><div class="t-grid">'+'<i></i>'.repeat(12)+'</div>';
+    if (kind === 'slots') return '<div class="t-head"></div><div class="t-grid">'+'<i></i>'.repeat(8)+'</div>';
+    if (kind === 'banner') return '<div class="t-head"></div><div class="t-rows"><i style="width:70%"></i><i style="width:55%"></i><i style="width:60%"></i></div>';
+    return '<div class="t-head"></div><div class="t-rows">'+'<i></i><i style="width:82%"></i><i style="width:66%"></i><i style="width:90%"></i></div>';
+  }
+
+  const carousel = document.getElementById('carousel');
+  const N = projects.length, radius = 400;
+
+  projects.forEach((p, i) => {
+    const angle = (360 / N) * i;
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+    slot.style.transform = `rotateY(${angle}deg) translateZ(${radius}px)`;
+    slot.innerHTML = `
+      <div class="card">
+        <div class="thumb" style="--c:${p.color}">${thumb(p.kind)}</div>
+        <h3>${p.name}</h3>
+        <div class="meta">Отредактировано <b>${p.time}</b></div>
+        <div class="foot">
+          <span class="fmt ${p.fmt.toLowerCase()}">${p.fmt}</span>
+          <button class="open">Открыть</button>
+        </div>
+      </div>`;
+    carousel.appendChild(slot);
+  });
+
+  let angle = 0, target = 0, auto = true, dragging = false, lastX = 0;
+
+  function update() {
+    angle += (target - angle) * 0.11;
+    carousel.style.transform = `translateZ(-430px) rotateY(${angle.toFixed(2)}deg)`;
+    const step = 360 / N;
+    const nearest = Math.round((((angle % 360) + 360) % 360) / step) % N;
+    [...carousel.children].forEach((s, i) => s.classList.toggle('active', i === nearest));
+  }
+
+  const next = () => { target -= 360 / N; auto = false; };
+  const prev = () => { target += 360 / N; auto = false; };
+  document.getElementById('next').addEventListener('click', next);
+  document.getElementById('prev').addEventListener('click', prev);
+  document.addEventListener('keydown', e => { if (e.key==='ArrowRight') next(); if (e.key==='ArrowLeft') prev(); });
+
+  document.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; auto = false; });
+  document.addEventListener('pointermove', e => { if (!dragging) return; target += (e.clientX - lastX) * 0.3; lastX = e.clientX; });
+  document.addEventListener('pointerup', () => dragging = false);
+
+  setInterval(() => { if (auto) target -= 360 / N; }, 3600);
+  let idle; const resetAuto = () => { clearTimeout(idle); idle = setTimeout(() => auto = true, 7000); };
+  ['click','keydown','pointerdown'].forEach(ev => document.addEventListener(ev, resetAuto));
+
+  // subtle camera tilt toward mouse
+  let cx = 0, ty = 0;
+  window.addEventListener('pointermove', e => { ty = (e.clientX / innerWidth - .5) * 5; });
+  (function loop(){
+    update();
+    cx += (ty - cx) * 0.05;
+    carousel.style.setProperty('--cx', '0deg');
+    requestAnimationFrame(loop);
+  })();
+</script>
+</body>
+</html>

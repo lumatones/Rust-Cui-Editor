@@ -27,6 +27,10 @@
 !RustCuiHub/
 !RustCuiHub/**
 
+# Motion 3D design showcase (launcher + variants)
+!motion3d-showcase/
+!motion3d-showcase/**
+
 # Release payloads published from the repo (Launcher.exe / Setup.exe / ZIP / latest.json)
 !updates/
 !updates/*
