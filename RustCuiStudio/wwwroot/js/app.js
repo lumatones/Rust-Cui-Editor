@@ -81,6 +81,7 @@
         anchorGuideBox: document.getElementById('anchorGuideBox'),
         selLabel: document.getElementById('selLabel'),
         snapGuides: document.getElementById('snapGuides'),
+        marqueeBox: document.getElementById('marqueeBox'),
         editorFloatingBar: document.getElementById('editorFloatingBar'),
         previewHudBar: document.getElementById('previewHudBar'),
         previewResInfo: document.getElementById('previewResInfo'),
@@ -459,6 +460,7 @@
     // Panning state
     let panSession = null;
     let spacePressed = false;
+    let boxSelectSession = null;
 
     el.canvasViewport.addEventListener('mousedown', (ev) => {
         if (state.mode !== 'editor') return;
@@ -468,11 +470,10 @@
             return;
         }
         if (ev.button === 0 && (ev.target === el.canvasViewport || ev.target === el.rustFrame || ev.target === el.cuiStage)) {
-            state.selectedId = null;
-            state.selectedIds.clear();
-            renderLayersTree();
-            renderCanvasStage();
-            renderInspector();
+            const frameRect = el.rustFrame.getBoundingClientRect();
+            const sx = (ev.clientX - frameRect.left) / state.zoom;
+            const sy = (ev.clientY - frameRect.top) / state.zoom;
+            boxSelectSession = { startX: sx, startY: sy, curX: sx, curY: sy, moved: false };
         }
     });
 
@@ -544,6 +545,26 @@
             }
         }
 
+        // Box-select marquee
+        if (boxSelectSession) {
+            const frameRect = el.rustFrame.getBoundingClientRect();
+            boxSelectSession.curX = (ev.clientX - frameRect.left) / state.zoom;
+            boxSelectSession.curY = (ev.clientY - frameRect.top) / state.zoom;
+            const bdx = boxSelectSession.curX - boxSelectSession.startX;
+            const bdy = boxSelectSession.curY - boxSelectSession.startY;
+            if (!boxSelectSession.moved && (Math.abs(bdx) > 3 || Math.abs(bdy) > 3)) boxSelectSession.moved = true;
+            if (boxSelectSession.moved) {
+                const x = Math.min(boxSelectSession.startX, boxSelectSession.curX);
+                const y = Math.min(boxSelectSession.startY, boxSelectSession.curY);
+                el.marqueeBox.classList.remove('hidden');
+                el.marqueeBox.style.left = `${x}px`;
+                el.marqueeBox.style.top = `${y}px`;
+                el.marqueeBox.style.width = `${Math.abs(bdx)}px`;
+                el.marqueeBox.style.height = `${Math.abs(bdy)}px`;
+            }
+            return;
+        }
+
         if (!dragSession) return;
         const dx = (ev.clientX - dragSession.startMouseX) / state.zoom;
         const dy = (ev.clientY - dragSession.startMouseY) / state.zoom;
@@ -609,6 +630,39 @@
             }
             el.snapGuides.innerHTML = '';
             dragSession = null;
+        }
+        if (boxSelectSession) {
+            el.marqueeBox.classList.add('hidden');
+            if (boxSelectSession.moved) {
+                const x1 = Math.min(boxSelectSession.startX, boxSelectSession.curX);
+                const y1 = Math.min(boxSelectSession.startY, boxSelectSession.curY);
+                const x2 = Math.max(boxSelectSession.startX, boxSelectSession.curX);
+                const y2 = Math.max(boxSelectSession.startY, boxSelectSession.curY);
+                const ids = [];
+                for (const { node } of M.flattenNodes(state.roots)) {
+                    if (node.visible === false || node.locked) continue;
+                    const box = getNodeCanvasBox(node.id);
+                    if (!box) continue;
+                    if (box.x < x2 && box.x + box.w > x1 && box.y < y2 && box.y + box.h > y1) ids.push(node.id);
+                }
+                if (ids.length) {
+                    state.selectedIds = new Set(ids);
+                    state.selectedId = ids[ids.length - 1] || null;
+                } else {
+                    state.selectedIds.clear();
+                    state.selectedId = null;
+                }
+                renderLayersTree();
+                renderCanvasStage();
+                renderInspector();
+            } else {
+                state.selectedId = null;
+                state.selectedIds.clear();
+                renderLayersTree();
+                renderCanvasStage();
+                renderInspector();
+            }
+            boxSelectSession = null;
         }
     });
 
@@ -2637,6 +2691,8 @@
         if (ev.ctrlKey && ev.code === 'KeyZ' && !ev.shiftKey) { ev.preventDefault(); undo(); }
         else if (ev.ctrlKey && (ev.code === 'KeyY' || (ev.code === 'KeyZ' && ev.shiftKey))) { ev.preventDefault(); redo(); }
         else if (ev.ctrlKey && ev.code === 'KeyD') { ev.preventDefault(); duplicateSelected(); }
+        else if (ev.ctrlKey && ev.code === 'BracketLeft' && state.selectedId) { ev.preventDefault(); moveZOrder(state.selectedId, -1); }
+        else if (ev.ctrlKey && ev.code === 'BracketRight' && state.selectedId) { ev.preventDefault(); moveZOrder(state.selectedId, 1); }
         else if (ev.ctrlKey && ev.code === 'KeyC' && state.selectedId) {
             const n = M.findNode(state.roots, state.selectedId);
             if (n) { state.clipboard = M.cloneNode(n, false); toast('Слой скопирован'); }

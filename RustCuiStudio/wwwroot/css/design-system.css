@@ -1000,6 +1000,10 @@ input, textarea, select, pre, code { user-select: text; }
 .cp-item:hover, .cp-item.active { background: var(--accent-soft); color: #e58a74; }
 .cp-item .cp-item-kind { font-size: 9.5px; color: var(--text-dim); padding: 2px 6px; border: 1px solid var(--border); border-radius: 4px; flex: 0 0 auto; }
 .cp-item .cp-item-hint { margin-left: auto; font-size: 10px; color: var(--text-dim); }
+
+/* ── Box-select marquee ───────────────────────────────────────────── */
+.marquee-box { position: absolute; border: 1px solid var(--accent); background: rgba(212, 85, 63, 0.08); pointer-events: none; z-index: 40; }
+.marquee-box.hidden { display: none; }
 .screen-tag { flex: 0 0 auto; padding: 3px 7px; border-radius: var(--radius-xs); background: var(--accent-soft); color: #e58a74; font-size: 9.5px; }
 
 .flex-spacer { flex: 1; }
