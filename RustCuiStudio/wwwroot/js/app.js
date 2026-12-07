@@ -2310,6 +2310,9 @@
             <div class="ctx-item" data-ctx="align-vcenter"><span>По центру ↔</span></div>
             <div class="ctx-item" data-ctx="align-bottom"><span>По низу</span></div>
             <div class="ctx-sep"></div>
+            <div class="ctx-item" data-ctx="dist-h"><span>Распределить по горизонтали</span></div>
+            <div class="ctx-item" data-ctx="dist-v"><span>Распределить по вертикали</span></div>
+            <div class="ctx-sep"></div>
             <div class="ctx-item" data-ctx="front"><span>На передний план</span></div>
             <div class="ctx-item" data-ctx="back"><span>На задний план</span></div>
             <div class="ctx-sep"></div>
@@ -2329,6 +2332,8 @@
                 if (act === 'front' || act === 'back') moveZOrder(nodeId, act === 'front' ? 1 : -1);
                 if (act === 'wrap') wrapInPanel(nodeId);
                 if (act.startsWith('align-')) alignSelected(act.slice(6));
+                if (act === 'dist-h') distributeSelected('h');
+                if (act === 'dist-v') distributeSelected('v');
             });
         });
     }
@@ -2387,6 +2392,55 @@
         node.rect.offsetMin = offs.offsetMin;
         node.rect.offsetMax = offs.offsetMax;
         renderAll();
+    }
+
+    // Evenly distribute selected elements (same parent) horizontally/vertically,
+    // keeping the first and last fixed.
+    function distributeSelected(axis) {
+        const nodes = selectedNodes();
+        if (nodes.length < 3) { toast('Нужно минимум 3 элемента'); return; }
+
+        const byParent = new Map();
+        for (const n of nodes) {
+            const p = M.findParent(state.roots, n.id);
+            const key = p ? p.id : '$$root';
+            if (!byParent.has(key)) byParent.set(key, []);
+            byParent.get(key).push(n);
+        }
+
+        pushHistory();
+        let count = 0;
+        for (const list of byParent.values()) {
+            if (list.length < 3) continue;
+            const pBox = getParentCanvasBox(list[0].id);
+            const boxes = list.map(n => ({ n, box: M.rectToPixels(n.rect, pBox.w, pBox.h) }));
+            boxes.sort((a, b) => axis === 'h' ? (a.box.x - b.box.x) : (a.box.y - b.box.y));
+
+            if (axis === 'h') {
+                const totalW = boxes.reduce((s, b) => s + b.box.w, 0);
+                const left = boxes[0].box.x;
+                const right = boxes[boxes.length - 1].box.x + boxes[boxes.length - 1].box.w;
+                const gap = (right - left - totalW) / (boxes.length - 1);
+                let x = left;
+                for (const b of boxes) { b.box.x = x; x += b.box.w + gap; }
+            } else {
+                const totalH = boxes.reduce((s, b) => s + b.box.h, 0);
+                const top = boxes[0].box.y;
+                const bottom = boxes[boxes.length - 1].box.y + boxes[boxes.length - 1].box.h;
+                const gap = (bottom - top - totalH) / (boxes.length - 1);
+                let y = top;
+                for (const b of boxes) { b.box.y = y; y += b.box.h + gap; }
+            }
+
+            for (const b of boxes) {
+                const offs = M.pixelsToOffsets(b.box, b.n.rect.anchorMin, b.n.rect.anchorMax, pBox.w, pBox.h);
+                b.n.rect.offsetMin = offs.offsetMin;
+                b.n.rect.offsetMax = offs.offsetMax;
+            }
+            count += list.length;
+        }
+        renderAll();
+        toast(`Распределено элементов: ${count}`);
     }
 
     function moveZOrder(id, dir) {
@@ -2935,6 +2989,8 @@
         addAction('Выравнивание', 'Выровнять по верху', '', () => alignSelected('top'));
         addAction('Выравнивание', 'Выровнять по центру (верт.)', '', () => alignSelected('vcenter'));
         addAction('Выравнивание', 'Выровнять по низу', '', () => alignSelected('bottom'));
+        addAction('Выравнивание', 'Распределить по горизонтали', '', () => distributeSelected('h'));
+        addAction('Выравнивание', 'Распределить по вертикали', '', () => distributeSelected('v'));
         addAction('Действия', 'Сохранить проект (.rcui.json)', '', () => document.getElementById('btnSaveFile')?.click());
         addAction('Действия', 'Открыть проект / .cs', '', nativeOpenFile);
         addAction('Действия', 'Импорт CUI JSON…', '', openImportJsonModal);
