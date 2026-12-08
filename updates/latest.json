@@ -1,12 +1,12 @@
 {
-    "appSha256":  "992ee3af1a6e6c16928bc60022d2f27b97b2c2f8c7501ab4ee3274d4f8d3b01a",
-    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.4.2.zip",
-    "launcherDownloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
-    "size":  22266096,
-    "version":  "1.4.2",
-    "notes":  "Rust CUI Studio v1.4.2 — исправление автообновления лаунчера.\n\n- Починен самообновление лаунчера: раньше оно молча пропускалось (кандидат брался из GitHub Releases API, где нет URL лаунчера).\n- В 3D-лаунчер добавлено полноценное обновление: скачивание студии с прогрессом, проверка SHA-256, атомарная установка и самообновление лаунчера.\n- После обновления лаунчер показывает «обновится после перезапуска».",
-    "assetName":  "RustCuiStudio-Portable-v1.4.2.zip",
-    "updatedAt":  "2026-12-08T15:08:26.8973377Z",
-    "zipSha256":  "c058303930c5ec69ed8170c17cd794a1b5b5fabb393b7c0cac03cd48817cf8a2",
-    "launcherSha256":  "0a33f96db16e9a8b4696d06a465d30a2aa4a9a251c53f363203a5f58d7048f5b"
+  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.4.2.zip",
+  "notes": "Rust CUI Studio v1.4.2 — исправление автообновления лаунчера.\n\n- Починен самообновление лаунчера: раньше оно молча пропускалось (кандидат брался из GitHub Releases API, где нет URL лаунчера).\n- В 3D-лаунчер добавлено полноценное обновление: скачивание студии с прогрессом, проверка SHA-256, атомарная установка и самообновление лаунчера.\n- После обновления лаунчер показывает «обновится после перезапуска».",
+  "updatedAt": "2026-12-08T15:10:40.7086432Z",
+  "launcherDownloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
+  "appSha256": "a359ef9bb58baaa754f8632bbc97fe65183925813a09e7e623b517d029920fe3",
+  "zipSha256": "910dc983f602831732f18cd235ec659a1c1ff3b6c3195fbfa926a45784103a1b",
+  "launcherSha256": "b59e18c2b61ce9bbd33e607ba873e6ee2b9e823b41c7a4d51a6034b07216e08f",
+  "version": "1.4.2",
+  "size": 23179631,
+  "assetName": "RustCuiStudio-Portable-v1.4.2.zip"
 }
