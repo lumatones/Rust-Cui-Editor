@@ -1,12 +1,12 @@
 {
-  "assetName": "RustCuiStudio-Portable-v1.4.1.zip",
-  "appSha256": "c017432bd030b3689ed98b5e79c1bf7538550280f6d5a2c3b654bd37b65c6c7a",
-  "zipSha256": "e2c9f2ff890314ff95ee8eea687225cc5bb6e6672e688a6fe27bd50e4f09e835",
-  "notes": "Rust CUI Studio v1.4.1 — новый 3D-лаунчер.\n\n- Полностью переработан лаунчер: WebView2-окно с 3D-каруселью недавних проектов (глубина, автоповорот, перетаскивание).\n- Запуск студии и открытие проекта в один клик (RustCuiStudio.exe / --open).\n- Версия, канал Stable/Beta и фоновая проверка обновлений прямо в лаунчере.",
-  "updatedAt": "2026-12-08T11:58:35.1010035Z",
-  "launcherDownloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
-  "version": "1.4.1",
-  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.4.1.zip",
-  "size": 23176388,
-  "launcherSha256": "483bda4ad969649d5af8950f8036c907a1b1e60a1cb835cb0db27b4a284abc17"
+    "appSha256":  "992ee3af1a6e6c16928bc60022d2f27b97b2c2f8c7501ab4ee3274d4f8d3b01a",
+    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.4.2.zip",
+    "launcherDownloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
+    "size":  22266096,
+    "version":  "1.4.2",
+    "notes":  "Rust CUI Studio v1.4.2 — исправление автообновления лаунчера.\n\n- Починен самообновление лаунчера: раньше оно молча пропускалось (кандидат брался из GitHub Releases API, где нет URL лаунчера).\n- В 3D-лаунчер добавлено полноценное обновление: скачивание студии с прогрессом, проверка SHA-256, атомарная установка и самообновление лаунчера.\n- После обновления лаунчер показывает «обновится после перезапуска».",
+    "assetName":  "RustCuiStudio-Portable-v1.4.2.zip",
+    "updatedAt":  "2026-12-08T15:08:26.8973377Z",
+    "zipSha256":  "c058303930c5ec69ed8170c17cd794a1b5b5fabb393b7c0cac03cd48817cf8a2",
+    "launcherSha256":  "0a33f96db16e9a8b4696d06a465d30a2aa4a9a251c53f363203a5f58d7048f5b"
 }
