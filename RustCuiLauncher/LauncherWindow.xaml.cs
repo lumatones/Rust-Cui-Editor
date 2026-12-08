@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Net.Http;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Windows;
 using RustCuiLauncher.Services;
@@ -9,9 +11,9 @@ using RustCuiLauncher.Services;
 namespace RustCuiLauncher;
 
 /// <summary>
-/// The new WebView2-based launcher window: hosts the 3D motion design (launcher.html)
-/// and bridges real launcher logic (launch Studio, recent projects, version/channel,
-/// update check) to it via <c>window.chrome.webview</c> messaging.
+/// The WebView2 launcher window: hosts the 3D motion design (launcher.html) and bridges
+/// real launcher logic (launch Studio, recent projects, version/channel, update download
+/// and launcher self-update) to it via <c>window.chrome.webview</c> messaging.
 /// </summary>
 public partial class LauncherWindow : Window
 {
@@ -22,6 +24,10 @@ public partial class LauncherWindow : Window
     private LauncherConfig _config;
     private readonly HttpClient _http = new();
     private string? _updateStatus;
+    private ReleaseManifestClient.ReleaseInfo? _latestRelease;
+    private bool _busy;
+
+    private static readonly JsonSerializerOptions PrettyJsonOpts = new() { WriteIndented = true };
 
     public LauncherWindow()
     {
@@ -99,6 +105,9 @@ public partial class LauncherWindow : Window
                 case "setChannel":
                     SetChannel(root.TryGetProperty("channel", out var c) ? (c.GetString() ?? "stable") : "stable");
                     break;
+                case "update":
+                    _ = DownloadAndApplyUpdateAsync();
+                    break;
             }
         }
         catch (Exception ex)
@@ -108,6 +117,12 @@ public partial class LauncherWindow : Window
     }
 
     // ── C# → HTML ────────────────────────────────────────────
+    private void PostJson(object payload)
+    {
+        try { WebView.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(payload)); }
+        catch (Exception ex) { Log.Write("PostJson failed: " + ex.Message); }
+    }
+
     private void PostState()
     {
         try
@@ -116,15 +131,20 @@ public partial class LauncherWindow : Window
                 .Select(p => new { name = p.Name, path = p.Path, modified = FormatModified(p.Modified) })
                 .ToList();
 
-            var state = new
+            bool updateAvailable = _latestRelease != null
+                && Versioning.Compare(_latestRelease.Version, Versioning.Normalize(GetInstalledVersionInfo().Version)) > 0;
+
+            PostJson(new
             {
                 type = "state",
                 version = GetInstalledVersionInfo().Version,
                 channel = _config.UpdateChannel ?? "stable",
                 updateStatus = _updateStatus ?? "Проверка обновлений…",
+                updateAvailable,
+                updateVersion = _latestRelease?.Version,
+                busy = _busy,
                 projects
-            };
-            WebView.CoreWebView2?.PostWebMessageAsJson(JsonSerializer.Serialize(state));
+            });
         }
         catch (Exception ex)
         {
@@ -166,23 +186,27 @@ public partial class LauncherWindow : Window
         _ = CheckUpdatesAsync();
     }
 
+    // ── update check + download + self-update ────────────────
     private async Task CheckUpdatesAsync()
     {
         try
         {
             var release = await ReleaseManifestClient.FetchFromRepoManifestAsync(_http, _config.GitHubRepo, _config.UpdateChannel);
+            _latestRelease = release;
+
+            string installed = Versioning.Normalize(GetInstalledVersionInfo().Version);
             if (release == null)
             {
                 _updateStatus = "Не удалось проверить обновления";
-                return;
             }
-
-            string installed = Versioning.Normalize(GetInstalledVersionInfo().Version);
-            string latest = Versioning.Normalize(release.Version);
-            if (Versioning.Compare(latest, installed) > 0)
+            else if (Versioning.Compare(release.Version, installed) > 0)
+            {
                 _updateStatus = $"Доступно обновление v{release.Version}";
+            }
             else
+            {
                 _updateStatus = $"Вы используете последнюю версию (v{installed})";
+            }
         }
         catch
         {
@@ -191,6 +215,168 @@ public partial class LauncherWindow : Window
         finally
         {
             Dispatcher.Invoke(PostState);
+        }
+    }
+
+    private async Task DownloadAndApplyUpdateAsync()
+    {
+        if (_busy || _latestRelease == null) return;
+        _busy = true;
+        Dispatcher.Invoke(PostState);
+
+        string tempDir = Path.Combine(Path.GetTempPath(), "RustCuiStudioUpdate_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        string downloadPath = Path.Combine(tempDir, _latestRelease.AssetName);
+
+        try
+        {
+            await DownloadWithProgressAsync(_latestRelease.DownloadUrl, downloadPath, _latestRelease.Size);
+
+            if (!string.IsNullOrWhiteSpace(_latestRelease.ZipSha256))
+            {
+                string? sha = ComputeFileSha256(downloadPath);
+                if (sha == null || !string.Equals(sha, _latestRelease.ZipSha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Контрольная сумма архива не совпала. Обновление отменено.");
+            }
+
+            PostJson(new { type = "progress", percent = 100, text = "Распаковка…" });
+
+            string extractStage = Path.Combine(tempDir, "extracted");
+            ZipFile.ExtractToDirectory(downloadPath, extractStage, overwriteFiles: true);
+            string sourceAppDir = Directory.Exists(Path.Combine(extractStage, "app"))
+                ? Path.Combine(extractStage, "app")
+                : extractStage;
+
+            UpdateService.KillRunningStudio();
+            UpdateService.ApplyUpdateAtomically(_appDir, sourceAppDir);
+
+            string? dllSha = ComputeFileSha256(Path.Combine(_appDir, "RustCuiStudio.dll"));
+            var vInfo = new UpdateService.VersionFile
+            {
+                Version = _latestRelease.Version,
+                UpdatedAt = DateTime.UtcNow.ToString("O"),
+                AppSha256 = dllSha ?? _latestRelease.AppSha256
+            };
+            File.WriteAllText(_versionPath, JsonSerializer.Serialize(vInfo, PrettyJsonOpts));
+
+            Log.Write($"Update v{_latestRelease.Version} installed");
+            _updateStatus = $"Версия v{_latestRelease.Version} установлена";
+
+            // Self-update the launcher stub (applies on next start).
+            await SelfUpdateLauncherAsync(_latestRelease);
+
+            _latestRelease = null;
+        }
+        catch (Exception ex)
+        {
+            Log.Write("Update failed: " + ex);
+            _updateStatus = "Ошибка обновления: " + ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            try { if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true); } catch { }
+            Dispatcher.Invoke(PostState);
+        }
+    }
+
+    private async Task DownloadWithProgressAsync(string url, string dest, long totalBytes)
+    {
+        using var resp = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+        resp.EnsureSuccessStatusCode();
+        totalBytes = resp.Content.Headers.ContentLength ?? totalBytes;
+
+        await using var src = await resp.Content.ReadAsStreamAsync();
+        await using var dst = File.Create(dest);
+
+        byte[] buffer = new byte[81920];
+        long totalRead = 0;
+        int read;
+        while ((read = await src.ReadAsync(buffer)) > 0)
+        {
+            await dst.WriteAsync(buffer.AsMemory(0, read));
+            totalRead += read;
+            if (totalBytes > 0)
+            {
+                int pct = (int)Math.Min(100, (double)totalRead / totalBytes * 100.0);
+                PostJson(new { type = "progress", percent = pct, text = $"Загружено {totalRead / 1048576.0:F1} / {totalBytes / 1048576.0:F1} МБ" });
+            }
+        }
+    }
+
+    private async Task SelfUpdateLauncherAsync(ReleaseManifestClient.ReleaseInfo release)
+    {
+        if (string.IsNullOrWhiteSpace(release.LauncherDownloadUrl)) return;
+
+        string launcherVer = GetLauncherVersion();
+        if (Versioning.Compare(release.Version, launcherVer) <= 0) return;
+
+        string launcherPath = Path.Combine(_baseDir, "RustCuiLauncher.exe");
+        if (!File.Exists(launcherPath)) return;
+
+        // If the running process IS this file, it's locked and can't be replaced here.
+        string? runningPath = Environment.ProcessPath;
+        if (runningPath != null && string.Equals(Path.GetFullPath(runningPath), Path.GetFullPath(launcherPath), StringComparison.OrdinalIgnoreCase))
+            return;
+
+        string newPath = launcherPath + ".new";
+        try
+        {
+            using var resp = await _http.GetAsync(release.LauncherDownloadUrl);
+            resp.EnsureSuccessStatusCode();
+            await using var src = await resp.Content.ReadAsStreamAsync();
+            await using var dst = File.Create(newPath);
+            await src.CopyToAsync(dst);
+
+            if (!string.IsNullOrWhiteSpace(release.LauncherSha256))
+            {
+                string? sha = ComputeFileSha256(newPath);
+                if (sha == null || !string.Equals(sha, release.LauncherSha256, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Хеш лаунчера не совпал с манифестом.");
+            }
+
+            string backupPath = launcherPath + ".old";
+            try { if (File.Exists(backupPath)) File.Delete(backupPath); } catch { }
+            try { File.Move(launcherPath, backupPath); } catch { }
+            File.Move(newPath, launcherPath);
+
+            Log.Write($"Launcher self-updated to v{release.Version} (applies on next start)");
+            PostJson(new { type = "restartRequired", text = "Лаунчер обновится после перезапуска" });
+        }
+        catch (Exception ex)
+        {
+            Log.Write("Launcher self-update failed: " + ex);
+            try { if (File.Exists(newPath)) File.Delete(newPath); } catch { }
+        }
+    }
+
+    private string GetLauncherVersion()
+    {
+        try
+        {
+            string? path = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(path))
+            {
+                var fvi = FileVersionInfo.GetVersionInfo(path);
+                if (!string.IsNullOrWhiteSpace(fvi.FileVersion))
+                    return Versioning.Normalize(fvi.FileVersion);
+            }
+        }
+        catch { }
+        return "0.0.0";
+    }
+
+    private static string? ComputeFileSha256(string path)
+    {
+        try
+        {
+            using var fs = File.OpenRead(path);
+            byte[] hash = SHA256.HashData(fs);
+            return Convert.ToHexString(hash).ToLowerInvariant();
+        }
+        catch
+        {
+            return null;
         }
     }
 

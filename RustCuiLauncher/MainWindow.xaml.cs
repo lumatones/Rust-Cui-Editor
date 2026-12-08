@@ -307,13 +307,17 @@ public partial class MainWindow : Window
                 return;
             }
 
-            // Prefer the curated notes from latest.json when both sources describe
-            // the same version; GitHub release bodies may be generic.
-            if (fromManifest != null
-                && Versioning.Compare(fromManifest.Version, candidate.Version) == 0
-                && !string.IsNullOrWhiteSpace(fromManifest.Notes))
+            // Prefer the curated notes and launcher self-update info from latest.json
+            // when both sources describe the same version. GitHub release assets carry
+            // no launcher download URL/SHA — only the manifest does.
+            if (fromManifest != null && Versioning.Compare(fromManifest.Version, candidate.Version) == 0)
             {
-                candidate = candidate with { Notes = fromManifest.Notes };
+                candidate = candidate with
+                {
+                    Notes = !string.IsNullOrWhiteSpace(fromManifest.Notes) ? fromManifest.Notes : candidate.Notes,
+                    LauncherSha256 = fromManifest.LauncherSha256 ?? candidate.LauncherSha256,
+                    LauncherDownloadUrl = fromManifest.LauncherDownloadUrl ?? candidate.LauncherDownloadUrl
+                };
             }
 
             var installed = GetInstalledVersionInfo();

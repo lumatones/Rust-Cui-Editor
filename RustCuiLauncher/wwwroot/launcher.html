@@ -79,7 +79,15 @@
   .status { position: absolute; bottom: 0; left: 0; right: 0; z-index: 6; display: flex; align-items: center; gap: 12px; padding: 13px 26px; border-top: 1px solid var(--stroke); background: rgba(6,5,10,.6); font-size: 12px; color: var(--muted); }
   .status .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(140,200,60,.6); animation: pulse 2s infinite; }
   @keyframes pulse { 70% { box-shadow: 0 0 0 9px rgba(140,200,60,0);} 100% { box-shadow: 0 0 0 0 rgba(140,200,60,0);} }
-  .status .sp { margin-left: auto; }
+  .status .sp { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .update-btn { display: none; font-size: 12px; font-weight: 700; padding: 7px 16px; border-radius: 9px; background: linear-gradient(180deg, var(--green), #6f9f2f); color: #07140a; border: none; cursor: pointer; }
+  .update-btn.show { display: inline-flex; }
+  .progress-wrap { display: none; align-items: center; gap: 10px; }
+  .progress-wrap.show { display: flex; }
+  .progress-track { width: 180px; height: 6px; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; }
+  .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--rust-hi), #f4a261); border-radius: 99px; transition: width .2s; }
+  .toast { position: fixed; top: 78px; left: 50%; transform: translateX(-50%); z-index: 8; padding: 10px 20px; border-radius: 10px; background: rgba(20,24,30,.95); border: 1px solid rgba(212,85,63,.5); color: #ffd9cf; font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .3s; }
+  .toast.show { opacity: 1; }
 
   .arrows { position: absolute; left: 0; right: 0; top: 53%; display: flex; justify-content: space-between; padding: 0 20px; z-index: 6; pointer-events: none; }
   .arrows button { pointer-events: auto; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--stroke); background: rgba(255,255,255,.05); color: #fff; font-size: 20px; cursor: pointer; transition: transform .2s, background .2s; }
@@ -126,8 +134,16 @@
 
   <div class="status">
     <span class="dot"></span> <span id="updateLabel">Проверка обновлений…</span>
-    <span class="sp" id="countLabel"></span>
+    <span class="sp">
+      <span class="progress-wrap" id="progressWrap">
+        <span id="progressText"></span>
+        <span class="progress-track"><span class="progress-fill" id="progressFill"></span></span>
+      </span>
+      <button class="update-btn" id="btnUpdate">⬆ Обновить</button>
+      <span id="countLabel"></span>
+    </span>
   </div>
+  <div class="toast" id="toast"></div>
 </section>
 
 <script>
@@ -219,8 +235,29 @@
   }));
 
   // ── receive state from C# ─────────────────────────────────
+  function toast(text) {
+    const t = document.getElementById('toast');
+    t.textContent = text;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove('show'), 4000);
+  }
+
   onHost(msg => {
-    if (!msg || msg.type !== 'state') return;
+    if (!msg) return;
+    if (msg.type === 'progress') {
+      document.getElementById('progressWrap').classList.add('show');
+      document.getElementById('progressFill').style.width = (msg.percent || 0) + '%';
+      document.getElementById('progressText').textContent = msg.text || '';
+      return;
+    }
+    if (msg.type === 'restartRequired') {
+      toast(msg.text || 'Лаунчер обновится после перезапуска');
+      document.getElementById('progressWrap').classList.remove('show');
+      return;
+    }
+    if (msg.type !== 'state') return;
+
     state.version = msg.version || '—';
     state.channel = msg.channel || 'stable';
     state.projects = Array.isArray(msg.projects) ? msg.projects : [];
@@ -228,9 +265,12 @@
     document.getElementById('updateLabel').textContent = msg.updateStatus || 'Обновления проверены';
     document.getElementById('countLabel').textContent = 'Проектов: ' + state.projects.length;
     document.querySelectorAll('#channel span').forEach(x => x.classList.toggle('on', x.dataset.ch === state.channel));
+    document.getElementById('btnUpdate').classList.toggle('show', !!msg.updateAvailable && !msg.busy);
+    if (msg.busy) document.getElementById('progressWrap').classList.add('show');
     buildCarousel();
   });
 
+  document.getElementById('btnUpdate').addEventListener('click', () => post({ type: 'update' }));
   post({ type: 'ready' });
   (function loop(){ update(); requestAnimationFrame(loop); })();
 </script>
