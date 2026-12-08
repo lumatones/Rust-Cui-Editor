@@ -1,12 +1,12 @@
 {
-  "notes": "Rust CUI Studio v1.4.0: Ctrl+S быстрое сохранение .cs с тихой перезаписью, кэш иконок /item-icon/, Carbon ImageDatabase + валидация, Roslyn-импорт helper-методов/Dictionary/LINQ Skip+Take, строгий TypeScript IR + модули, Web Worker, инкрементальный рендер канваса, префабы с вариантами, декомпозиция лаунчера и проверка прав в инсталляторе.",
-  "assetName": "RustCuiStudio-Portable-v1.4.0.zip",
-  "launcherSha256": "cbf85ea160cd961a3857a540f4d573ce45559acb84a09deb66ee5fe7293ed319",
-  "updatedAt": "2026-12-07T16:40:22.5256240Z",
-  "launcherDownloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
-  "downloadUrl": "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.4.0.zip",
-  "version": "1.4.0",
-  "zipSha256": "348e4e04e8a585b1efa08853a50fa85ad52666f0740639aa57575754127c02bc",
-  "appSha256": "1f979d76ae8506d4abe1be13201199ca3d9c4ba950d8ab601d4630e23875ddce",
-  "size": 22777024
+    "appSha256":  "2966426ce46348bc56609628004cec4eb08c34f043e363149076a4251bf2694d",
+    "downloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiStudio-Portable-v1.4.1.zip",
+    "launcherDownloadUrl":  "https://raw.githubusercontent.com/lumatones/Rust-Cui-Editor/main/updates/RustCuiLauncher.exe",
+    "size":  22262218,
+    "version":  "1.4.1",
+    "notes":  "Rust CUI Studio v1.4.1 — новый 3D-лаунчер.\n\n- Полностью переработан лаунчер: WebView2-окно с 3D-каруселью недавних проектов (глубина, автоповорот, перетаскивание).\n- Запуск студии и открытие проекта в один клик (RustCuiStudio.exe / --open).\n- Версия, канал Stable/Beta и фоновая проверка обновлений прямо в лаунчере.",
+    "assetName":  "RustCuiStudio-Portable-v1.4.1.zip",
+    "updatedAt":  "2026-12-08T11:56:04.0713456Z",
+    "zipSha256":  "49ca80f6947f6f7852c09723b6fd74e10e28b99196f1df57ad82af2e78f42cbd",
+    "launcherSha256":  "8c50819347e367958013a4da26dc14503660a893f44b2703ca236250029a0cbb"
 }
